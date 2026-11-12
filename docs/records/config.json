@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "name": "market_data_dwndr",
+  "mainBranch": "main",
+  "docsDir": "docs",
+  "tracks": [],
+  "stages": [
+    {
+      "id": "build",
+      "name": "the build",
+      "weight": 100
+    }
+  ],
+  "commands": {
+    "test": [
+      "sh",
+      "-c",
+      "echo 'no check is set for this repository yet; set one with repo_configure' >&2; exit 1"
+    ],
+    "env": {},
+    "unset": []
+  },
+  "fingerprint": {
+    "paths": [
+      "."
+    ],
+    "exclude": [
+      "docs/records"
+    ]
+  },
+  "identity": {
+    "name": "tamagami-hi",
+    "email": "193059379+tamagami-hi@users.noreply.github.com"
+  },
+  "records": {
+    "dir": "docs/records",
+    "commitPrefix": "records:",
+    "commit": true
+  },
+  "locks": [
+    "landing"
+  ],
+  "context": "records"
+}
