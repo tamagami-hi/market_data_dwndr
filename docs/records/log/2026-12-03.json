@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "date": "2026-12-03",
+  "events": [
+    {
+      "at": "2026-12-03T07:55:46.447Z",
+      "session": "0d94b2cd-2af7-460b-a46a-5e9aa7be14a0",
+      "track": "main",
+      "agent": "claude-opus-5-5",
+      "verb": "session_open"
+    },
+    {
+      "at": "2026-12-03T07:56:09.397Z",
+      "session": "0d94b2cd-2af7-460b-a46a-5e9aa7be14a0",
+      "track": "main",
+      "agent": "claude-opus-5-5",
+      "verb": "session_close"
+    }
+  ]
+}
