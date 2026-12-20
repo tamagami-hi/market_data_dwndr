@@ -6,6 +6,8 @@
 
 TickVault records one-second snapshots of Indian options and futures markets for historical replay. It consumes Zerodha Kite WebSocket updates, writes the latest market state to a custom binary format and verifies each daily Zstandard archive against the original bytes.
 
+**The strike list travels with every one-second index frame**, so a replay knows which contract each price belongs to even after the strike window moves. [See why that matters](#why-the-strike-list-travels-with-each-snapshot).
+
 [Run the codec tests](#try-the-codec-offline) · [Read the binary specification](docs/20-data-and-storage/bin-structure-spec.md) · [Set up the backend](backend/README.md)
 
 ## Technology stack
