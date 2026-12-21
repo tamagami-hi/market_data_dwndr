@@ -68,6 +68,8 @@ candles.changed.json                                  rewritten after a run, so 
 
 **Hard stop at 08:45 IST,** well before the 09:00 pre-open, whatever is left; it resumes the next evening from its checkpoints.
 
+**Spot files come first, for every day (added after engine 1.5.0, 2026-12-21).** Since 1.5.0 (SPEC-43) a candle run reads the `1MIN/INDEX` spot file of every session before its first day to build daily bars, and a missing spot file leaves every later day's daily bars unknown in those runs (named in their `warm_up_short` event). A spot file is one request a day per index, so the night should never end with a session's spot missing: fetch today's spots and India VIX before anything else that can be cut by the hard stop, and in the backfill fetch every missing day's spot files before that day's chains.
+
 **Rate budget:** at most 4 requests a second and 80,000 a day, under Dhan's 5 and 100,000, so live trading keeps headroom if the limits are per account. If Dhan answers rate-limited, it pauses and slows down; two such pauses in a night stop the run for that night.
 
 **Size of a night (estimate):** about 2,000 equities, about 200 futures, up to about 202 option contracts per index chain and fewer per stock chain: roughly 25,000 to 40,000 requests, about 2 to 3 hours at 4 a second. The backfill uses the rest of the window.
@@ -116,7 +118,7 @@ The downloader keeps one table from Dhan's instrument master to FYERS symbols, a
 
 **What a nightly FYERS job needs:**
 1. **A forward walk.** Today a restart reuses a series' coverage record only when its first window ends at the same run-date boundary; a new run date walks each series again and rereads its kept answers (hours on `beonedge`). A nightly mode would ask each series only for the days after its last covered candle up to yesterday (or today after the close), and append to its coverage record. This is the main code change.
-2. **Each night's scope, in order:** contracts that expired today on the expired endpoint (fixed strikes, every listed strike, with IV and Greeks), then the nearest-expiry chains' live contracts (`history-oi`), the spots and India VIX, the futures, and every stock's cash candles. Same stages, same `_raw`, `_coverage` and `_state`.
+2. **Each night's scope, in order:** contracts that expired today on the expired endpoint (fixed strikes, every listed strike, with IV and Greeks), then the nearest-expiry chains' live contracts (`history-oi`), the spots and India VIX, the futures, and every stock's cash candles. Same stages, same `_raw`, `_coverage` and `_state`. Since engine 1.5.0 a candle run's daily bars read every earlier session's spot file, so a night cut short must not leave a session without its spot; if the stages are reordered, spots go first (§3).
 3. **Then `frames --from <day> --to <day>`** for stages 1 to 4 at `1MIN`, which writes the same `INDEX`, `CHAIN`, `FUTURES` and `EQUITY` day files and rewrites `candles.changed.json`, so strategy space's `market_scan` picks them up. No new format.
 4. **Scheduling on `beonedge`:** the operator logs in each evening after the close with `login.sh` (the login is never automated), then a timer or cron entry starts `download` and `frames`; the token lasts to 06:30, so the run must finish overnight.
 5. **The backfill first:** one run for 3 Dec 2026 to today (about 13 trading days) with the same forward walk.
