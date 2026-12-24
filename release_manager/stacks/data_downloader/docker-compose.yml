@@ -105,12 +105,12 @@ services:
   # - It runs only when .env has COMPOSE_PROFILES=candles. Without that line, compose
   #   ignores this whole block. Every value it reads has a default here, so a .env that
   #   does not know them stays valid.
-  # - It has the owner of the candle folder as its user, that one folder as its mount, and
-  #   the few values it needs by name, not the backend's .env.
+  # - It has the owner of the candle folder as its user, that one folder as its mount, a
+  #   network of its own, and the few values it needs by name, not the backend's .env.
   # - Past its memory limit the system ends this container and no other.
-  # - create_host_path is true on purpose: a missing bind folder fails the whole
-  #   `compose up`, and with it a deploy of the live stack. The job itself refuses a folder
-  #   that does not hold the candles.
+  # - The folder is written here and not taken from .env, and create_host_path is true: a
+  #   mount that fails would fail the whole `compose up`, and with it a deploy of the live
+  #   stack. The job itself refuses a folder that does not hold the candles.
   candles:
     container_name: market-data-dwndr-candles
     <<: *service-security
@@ -125,20 +125,26 @@ services:
     cpus: 1.0
     cpu_shares: 128
     oom_score_adj: 500
+    pids_limit: 128
+    networks:
+      - candles
     environment:
       KITE_TOKEN_BROKER_URL: ${KITE_TOKEN_BROKER_URL:-}
       DHAN_CLIENT_ID: ${DHAN_CLIENT_ID:-}
       DHAN_TOKEN_BROKER_TOTP_SEED: ${DHAN_TOKEN_BROKER_TOTP_SEED:-}
       DHAN_TOKEN_BROKER_CF_CLIENT_ID: ${DHAN_TOKEN_BROKER_CF_CLIENT_ID:-}
       DHAN_TOKEN_BROKER_CF_CLIENT_SECRET: ${DHAN_TOKEN_BROKER_CF_CLIENT_SECRET:-}
-      DHAN_CANDLES_PATH: ${DHAN_CANDLES_PATH:-/srv/data/DATA_DOWNLOADER/OHLC}
+      DHAN_CANDLES_PATH: /srv/data/DATA_DOWNLOADER/OHLC
       DHAN_CANDLES_FROM: ${DHAN_CANDLES_FROM:-}
       MARKET_HOLIDAYS: ${MARKET_HOLIDAYS:-}
     volumes:
       - type: bind
-        source: ${DHAN_CANDLES_PATH:-/srv/data/DATA_DOWNLOADER/OHLC}
-        target: ${DHAN_CANDLES_PATH:-/srv/data/DATA_DOWNLOADER/OHLC}
+        source: /srv/data/DATA_DOWNLOADER/OHLC
+        target: /srv/data/DATA_DOWNLOADER/OHLC
         bind:
           create_host_path: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=256m
+
+networks:
+  candles: {}

@@ -56,13 +56,15 @@ def dry_run(store: Store, sessions: Sessions, now: datetime, *, per_day: int = P
     ends = datetime.combine(morning, QUIET_FROM, IST)
     mcx_over = datetime.combine(begins.date(), MCX_OVER, IST)
     works, held = due_works(store, sessions, begins), store.held_all()
-    night = due_works(store, sessions, mcx_over) if begins < mcx_over else works
+    # A run after midnight finds MCX's day over already.
+    is_evening = begins < mcx_over < ends
+    night = due_works(store, sessions, mcx_over) if is_evening else works
     needs = Counter()
     for work in works:
         needs[work.phase] += _requests(work, held)
     needs[Phase.MCX] = sum(_requests(w, held) for w in night if w.phase is Phase.MCX)
 
-    clock = _Clock(begins, sessions, per_day)
+    clock = _Clock(begins, sessions, per_day, store.requests(begins.date()))
     lines = [
         f"What the job would ask for {session:%A} {session.day} {session:%B %Y}, "
         f"from {begins:%H:%M}. Nothing is asked now.",
@@ -80,9 +82,9 @@ def dry_run(store: Store, sessions: Sessions, now: datetime, *, per_day: int = P
     for phase in Phase:
         if needs[phase] and phase not in (Phase.MCX, Phase.REST):
             row(phase, ends)
-    if begins < mcx_over and needs[Phase.REST] and clock.now < mcx_over:
-        row(Phase.REST, mcx_over)
-    if begins < mcx_over:
+    if is_evening:
+        if needs[Phase.REST] and clock.now < mcx_over:
+            row(Phase.REST, mcx_over)
         clock.now = max(clock.now, mcx_over)
     for phase in (Phase.MCX, Phase.REST):
         if needs[phase]:

@@ -148,6 +148,33 @@ def test_a_passing_refusal_says_when_to_ask_again(hold, answer, wait):
     assert later.value.retry_at == NOW + wait
 
 
+@pytest.mark.parametrize("error", ["locked", "rate_limited"])
+def test_a_locked_source_is_left_alone_even_after_a_restart(hold, error):
+    clock = Clock()
+    service = Service(_refusal(429, error, 540), TokenGrant("A", None))
+    with pytest.raises(NoToken):
+        _keeper(service, hold, clock).token()
+
+    clock.now = NOW + 500
+    with pytest.raises(NoToken) as later:
+        _keeper(service, hold, clock).token()
+    assert (service.asked, later.value.retry_at) == (1, NOW + 540)
+
+    clock.now = NOW + 541
+    assert _keeper(service, hold, clock).token() == "A"
+
+
+def test_an_odd_answer_to_a_good_code_is_no_refused_code(hold):
+    service = Service(_refusal(200, None), TokenGrant("A", None))
+    keeper = _keeper(service, hold)
+
+    with pytest.raises(NoToken) as odd:
+        keeper.token()
+
+    assert odd.value.retry_at == NOW + 60
+    assert not hold.exists()
+
+
 def test_renew_fetches_even_while_the_old_token_lives(hold):
     service = Service(TokenGrant("A", NOW + DAY), TokenGrant("B", NOW + 2 * DAY))
     keeper = _keeper(service, hold)

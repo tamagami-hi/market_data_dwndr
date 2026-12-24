@@ -1,7 +1,7 @@
 """The job as a service: when to run, when to fetch the token, and what to do after a fault.
 
-It never ends by itself. A container that exits is started again at once, and a loop of
-restarts would send code after code to the token service.
+Once started it never ends by itself: a fault is told and the job goes on later. It only
+refuses to start, before any code is sent, when a setting or the folder is wrong.
 """
 
 from __future__ import annotations
@@ -9,12 +9,14 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import date, datetime
 from pathlib import Path
 
 from app.candles_dhan.files import write_json
 from app.candles_dhan.ist import DAY, at, ist_time
 from app.candles_dhan.report import as_json, as_text
+from app.candles_dhan.run import Report
 from app.candles_dhan.sessions import MCX_OVER, OPENS, TOKEN_AT, Sessions
 from app.candles_dhan.token import NoToken
 
@@ -65,15 +67,23 @@ class Service:
             report = self._run.once()
         except Exception as exc:  # noqa: BLE001 - whatever it is, the job goes on later
             logger.exception("the run failed")
-            self._say(f"the run failed ({type(exc).__name__}: {exc}); trying again later")
-            return self._clock() + AFTER_A_FAULT_SECONDS
-        kept = as_json(report, self._waiting())
-        write_json(self._report_path, kept)
-        self._say(as_text(kept))
+            again = self._clock() + AFTER_A_FAULT_SECONDS
+            stopped = f"the run failed ({type(exc).__name__}: {exc})"
+            self._tell(Report(began=now.timestamp(), ended=self._clock(), stopped=stopped), again)
+            return again
+        self._tell(report, report.resume_at)
         moments = [self._next_token_time(), *self._closings()]
         if report.resume_at is not None:
             moments.append(report.resume_at)
         return max(min(moments), self._clock() + LEAST_WAIT_SECONDS)
+
+    def _tell(self, report: Report, resume_at: float | None) -> None:
+        kept = as_json(replace(report, resume_at=resume_at), self._waiting())
+        self._say(as_text(kept))
+        try:
+            write_json(self._report_path, kept)
+        except OSError as exc:
+            self._say(f"the report could not be written ({exc})")
 
     def _renew_token(self) -> None:
         """At 08:31:37 each morning, by when the account has been logged in."""

@@ -34,6 +34,8 @@ MAX_ATTEMPTS = 3
 STEP_MARGIN_SECONDS = 1.0
 # A longer wait than this is not a wait the service documents.
 MAX_RETRY_AFTER_SECONDS = 3_600
+# No broker's token lives longer than some days.
+MAX_LIFETIME_SECONDS = 30 * 86_400
 USER_AGENT = f"market-data-dwndr/{__version__}"
 # Error codes the token API documents; anything else is reported as "unknown".
 KNOWN_ERRORS = frozenset(
@@ -191,23 +193,27 @@ def _seconds_until_step(step: int, now: float) -> float:
 def _post(http, url: str, headers: dict[str, str], body: bytes) -> tuple[int, bytes, float | None]:
     """POST and read a bounded, uncompressed body."""
     with http.stream("POST", url, headers=headers, content=body) as response:
+        # The status goes with it: a refusal is one however it is wrapped.
+        invalid = TokenServiceError(
+            "external token service response is invalid", status=response.status_code
+        )
         content_length = response.headers.get("content-length")
         if content_length and int(content_length) > MAX_BROKER_RESPONSE_BYTES:
-            raise TokenServiceError("external token service response is invalid")
+            raise invalid
         content_encoding = response.headers.get("content-encoding")
         if content_encoding and content_encoding.lower() != "identity":
-            raise TokenServiceError("external token service response is invalid")
+            raise invalid
         content = bytearray()
         for chunk in response.iter_bytes():
             content.extend(chunk)
             if len(content) > MAX_BROKER_RESPONSE_BYTES:
-                raise TokenServiceError("external token service response is invalid")
+                raise invalid
         retry_after = _retry_after(response.headers.get("retry-after"))
         return response.status_code, bytes(content), retry_after
 
 
 def _retry_after(text: str | None) -> float | None:
-    if not text or not text.isdigit():
+    if not text or not (text.isascii() and text.isdigit()):
         return None
     seconds = int(text)
     return float(seconds) if 0 < seconds <= MAX_RETRY_AFTER_SECONDS else None
@@ -226,7 +232,7 @@ def _grant_from(content: bytes, request: TokenRequest, now: float) -> TokenGrant
 def _expiry_from(expires_in: object, now: float) -> float | None:
     if isinstance(expires_in, bool) or not isinstance(expires_in, int | float):
         return None
-    return now + expires_in if expires_in > 0 else None
+    return now + expires_in if 0 < expires_in <= MAX_LIFETIME_SECONDS else None
 
 
 def _error_from(content: bytes) -> str:

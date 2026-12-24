@@ -69,6 +69,7 @@ TRIAL_NAMES = (
     "CRUDEOIL",
     "GOLD",
 )
+TRIAL_SESSIONS_BACK = 2
 _NOT_IN_A_SMALL_TRIAL = frozenset({Phase.LATER, Phase.REST})
 # A trial is watched: it does not sit waiting for longer than this.
 MOST_TRIAL_WAIT_SECONDS = 20 * 60.0
@@ -199,7 +200,8 @@ def _trial(options, settings: CandleSettings, tools: Tools) -> int:
     if request is None:
         raise Refused(f"{', '.join(ACCOUNT_NAMES)} are not set: the trial needs the account")
     sessions = Sessions(settings.holidays)
-    since = options.since or sessions.last_closed(ist_time(tools.clock()))
+    # Some days back, so that there are days FYERS has written to compare with.
+    since = options.since or sessions.sessions_back(ist_time(tools.clock()), TRIAL_SESSIONS_BACK)
     with asking(root), Store(into) as store:
         wanted = None if options.whole else _is_in_trial
         builder = _builder(

@@ -82,6 +82,24 @@ def test_after_midnight_the_rest_leaves_the_evening_its_share(tmp_path):
     assert int(after[-3]) == pytest.approx(4 * 60 * 2.7 + 100, abs=10)
 
 
+def test_in_the_small_hours_mcx_is_due_at_once_and_nothing_runs_into_the_market(tmp_path):
+    with _with_far_expiries(tmp_path, 3_000) as store:
+        text = dry_run(store, Sessions(), datetime(2026, 12, 30, 0, 30, tzinfo=IST), per_day=60_100)
+
+    rows = {line[:40].strip(): line.split()[-3:] for line in text.splitlines()}
+    assert rows["MCX"] == ["1", "00:30", "00:30"]
+    assert rows["all other expiries"][-1] == "08:55"
+    assert text.count("all other expiries") == 2  # its row, and its first titles
+
+
+def test_what_was_asked_today_counts(tmp_path):
+    with _with_far_expiries(tmp_path, 1_000) as store:
+        store.count_requests(TUE, 500)
+        text = dry_run(store, Sessions(), _at("16:00"), per_day=600)
+
+    assert "902 more wait" in text
+
+
 def test_it_changes_nothing(tmp_path):
     with _store(tmp_path) as store:
         before = store.held_all()

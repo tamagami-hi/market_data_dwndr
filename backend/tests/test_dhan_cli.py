@@ -123,7 +123,7 @@ def test_the_trial_writes_apart_compares_and_touches_nothing_else(tmp_path, acco
     assert list((into / "_state" / "dhan" / "work").rglob("*.zst"))  # every answer is kept
     assert not list(mine.iterdir())
     assert not (tmp_path / "ohlc" / "candles.changed.json").exists()
-    assert "nothing to compare" in bench.text
+    assert bench.text.count("nothing to compare") == 3  # the last three sessions
 
 
 def test_the_whole_trial_asks_as_a_real_night_would(tmp_path, account):

@@ -36,7 +36,7 @@ Configuration is via **pydantic-settings** reading a `.env` file (typed, validat
 | `DHAN_TOKEN_BROKER_CF_CLIENT_ID` | with the client ID | `••••.access` | Cloudflare Access service token Client ID for this account's requests |
 | `DHAN_TOKEN_BROKER_CF_CLIENT_SECRET` | with the client ID | `••••` | That service token's Client Secret |
 | `DHAN_CANDLES_FROM` | – | `2027-01-02` | The first day the candle job writes files for: the day after FYERS' last. Empty: it asks and keeps the answers, and writes no file |
-| `DHAN_CANDLES_PATH` | – | `/srv/data/DATA_DOWNLOADER/OHLC` | The candle folder StrategySpace reads (the default) |
+| `DHAN_CANDLES_PATH` | – | `/srv/data/DATA_DOWNLOADER/OHLC` | The candle folder StrategySpace reads (the default). For a run outside the container; on the VPS the compose file sets it |
 | `COMPOSE_PROFILES` | – | `candles` | On the VPS only: starts the candle job's container with the stack. Compose reads it, no program does |
 | `KITE_TOKEN_BROKER_PASSCODE` | with `KITE_RATE_BROKER_URL` | `••••` | `x-token-passcode` for the Calspread risk-free-rate endpoint; it is not a Kite credential |
 | `RELEASE_MAINTENANCE_TOKEN` | release | `••••` | At least 32 characters; authenticates the internal capture drain API |

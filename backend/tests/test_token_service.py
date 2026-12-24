@@ -85,7 +85,7 @@ def test_a_grant_carries_the_token_and_when_it_ends():
     assert service.bodies == [{"client_id": "1100000001", "totp": code}]
 
 
-@pytest.mark.parametrize("expires_in", [None, "soon", -5, 0, True])
+@pytest.mark.parametrize("expires_in", [None, "soon", -5, 0, True, 10**400])
 def test_an_unreadable_lifetime_is_unknown_and_never_fails_the_grant(expires_in):
     grant = _ask(Service(_grant(expires_in=expires_in)))
 
@@ -116,6 +116,26 @@ def test_no_token_yet_says_how_long_to_wait():
         _ask(Service(answer))
 
     assert early.value.retry_after == 120
+
+
+def test_a_garbled_retry_after_never_costs_a_good_token():
+    answer = httpx.Response(200, json=_grant().json(), headers={"Retry-After": b"\xb2"})
+
+    assert _ask(Service(answer)).access_token == "JWT"
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        httpx.Response(401, content=b"x" * 9_000),
+        httpx.Response(403, content=b"page", headers={"Content-Encoding": "br"}),
+    ],
+)
+def test_a_refusal_in_an_odd_wrapping_is_still_a_refusal(answer):
+    with pytest.raises(TokenServiceError) as refused:
+        _ask(Service(answer))
+
+    assert refused.value.status == answer.status_code
 
 
 @pytest.mark.parametrize("header", ["soon", "-3", "", "99999999"])

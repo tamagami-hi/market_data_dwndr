@@ -130,10 +130,24 @@ def test_a_halt_without_a_time_waits_for_the_next_natural_moment(tmp_path):
 def test_an_unforeseen_error_is_logged_and_tried_again_later(tmp_path):
     desk = Desk(tmp_path, at(MON, "16:00"), OSError("disk full"))
 
-    desk.until(MON, "17:00")
+    desk.clock.now = desk.service.step()
+    kept = json.loads((tmp_path / "last-run.json").read_text())
+    assert "disk full" in kept["stopped"]
 
+    desk.until(MON, "17:00")
     assert desk.run.begun[:2] == ["Mon 16:00", "Mon 16:10"]
     assert any("disk full" in line for line in desk.said)
+
+
+def test_a_report_that_cannot_be_written_does_not_end_the_service(tmp_path, monkeypatch):
+    def refuse(*_):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr("app.candles_dhan.service.write_json", refuse)
+    desk = Desk(tmp_path, at(MON, "16:00"))
+
+    assert desk.service.step() > desk.clock.now
+    assert any("No space left" in line for line in desk.said)
 
 
 def test_the_last_run_is_kept_for_the_status_command(tmp_path):

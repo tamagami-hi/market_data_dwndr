@@ -30,7 +30,9 @@ LOCKED_SECONDS = 10 * 60.0
 NOT_YET_SECONDS = 5 * 60.0
 SAME_TOKEN_SECONDS = 5 * 60.0
 UNREACHABLE_SECONDS = 60.0
-SERVER_ERROR = 500
+ACCEPTED, SERVER_ERROR = 200, 500
+# Refusals of the moment, not of the code.
+_PASSING = ("locked", "rate_limited")
 
 
 class NoToken(Exception):
@@ -95,21 +97,26 @@ class TokenKeeper:
     def _check_hold(self) -> None:
         hold = read_json(self._hold_path) or {}
         until = hold.get("until")
-        if isinstance(until, int | float) and self._clock() < until:
-            raise NoToken(
-                "the token service refused the last code; no other is sent for 15 minutes "
-                "(check DHAN_CLIENT_ID and the seed)",
-                None,
-            )
+        if not isinstance(until, int | float) or self._clock() >= until:
+            return
+        if hold.get("why") in _PASSING:
+            raise NoToken("the token service asked us to wait", until)
+        raise NoToken(
+            "the token service refused the last code; no other is sent for 15 minutes "
+            "(check DHAN_CLIENT_ID and the seed)",
+            None,
+        )
 
     def _refusal(self, exc: TokenServiceError) -> NoToken:
         now = self._clock()
         if isinstance(exc, NoTokenYet):
             wait = exc.retry_after or NOT_YET_SECONDS
             return NoToken("the token service has no Dhan token yet today", now + wait)
-        if exc.error in ("locked", "rate_limited"):
-            return NoToken(str(exc), now + (exc.retry_after or LOCKED_SECONDS))
-        if exc.status is None or exc.status >= SERVER_ERROR:
+        if exc.error in _PASSING:
+            until = now + (exc.retry_after or LOCKED_SECONDS)
+            write_json(self._hold_path, {"until": until, "why": exc.error})
+            return NoToken(str(exc), until)
+        if exc.status in (None, ACCEPTED) or exc.status >= SERVER_ERROR:
             return NoToken(str(exc), now + UNREACHABLE_SECONDS)
         write_json(self._hold_path, {"until": now + WRONG_CODE_HOLD_SECONDS, "why": exc.error})
         return NoToken(str(exc), None)

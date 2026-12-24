@@ -50,6 +50,11 @@ def test_the_last_session_is_the_last_trading_day_that_has_closed(moment, sessio
     assert SESSIONS.last_closed(_at(moment)) == date.fromisoformat(session)
 
 
+def test_sessions_are_counted_back_over_holidays_and_weekends():
+    assert SESSIONS.sessions_back(_at("2026-12-28T17:00:00"), 0) == date(2026, 12, 28)
+    assert SESSIONS.sessions_back(_at("2026-12-28T17:00:00"), 2) == date(2026, 12, 23)
+
+
 @pytest.mark.parametrize(
     ("moment", "day"),
     [

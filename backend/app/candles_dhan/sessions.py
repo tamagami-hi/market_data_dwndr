@@ -39,6 +39,15 @@ class Sessions:
             day -= DAY
         return day
 
+    def sessions_back(self, now: datetime, count: int) -> date:
+        """The trading day ``count`` sessions before the last closed one."""
+        day = self.last_closed(now)
+        for _ in range(count):
+            day -= DAY
+            while not self.is_trading_day(day):
+                day -= DAY
+        return day
+
     def last_mcx_closed(self, now: datetime) -> date:
         """The last weekday MCX is done with. It trades on some of NSE's holidays."""
         day = now.date() if now.time() >= MCX_OVER else now.date() - DAY
