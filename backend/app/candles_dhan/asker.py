@@ -23,10 +23,10 @@ from app.candles_dhan.client import (
     TokenRefused,
 )
 from app.candles_dhan.instruments import Instrument
-from app.candles_dhan.ist import DAY, day_start, ist_day, ist_time
+from app.candles_dhan.ist import DAY, at, day_start, ist_day, ist_time
 from app.candles_dhan.order import first_day, windows
-from app.candles_dhan.pace import DayIsFull, Pace
-from app.candles_dhan.sessions import Sessions
+from app.candles_dhan.pace import EVENING_SHARE, DayIsFull, EveningsShare, Pace
+from app.candles_dhan.sessions import OPENS, Sessions
 from app.candles_dhan.store import Held
 from app.candles_dhan.token import NoToken
 
@@ -111,6 +111,7 @@ class Asker:
         self._last_refused: str | None = None
         self._refused_in_a_row = 0
         self._down_in_a_row = 0
+        self._can_wait = False
 
     def stop(self) -> None:
         self._stop.set()
@@ -124,8 +125,12 @@ class Asker:
         self._halt = None
         self._refused_in_a_row = self._down_in_a_row = 0
 
-    def outcomes(self, jobs: Iterable[Job]) -> Iterator[Outcome]:
-        """Every job's outcome as it comes, then the halt if there was one."""
+    def outcomes(self, jobs: Iterable[Job], *, can_wait: bool = False) -> Iterator[Outcome]:
+        """Every job's outcome as it comes, then the halt if there was one.
+
+        ``can_wait``: before a trading day's evening these leave it its share of requests.
+        """
+        self._can_wait = can_wait
         waiting = iter(jobs)
         pending: set[Future[Outcome]] = set()
         with ThreadPoolExecutor(self._workers) as pool:
@@ -186,11 +191,16 @@ class Asker:
 
     def _turn(self) -> None:
         self._check()
+        today, evening = ist_day(self._clock()), None
+        if self._can_wait and self._sessions.is_trading_day(today):
+            evening = at(today, OPENS)
         try:
-            self._pace.take()
+            is_before = evening is not None and self._clock() < evening
+            self._pace.take(leave=EVENING_SHARE if is_before else 0)
         except DayIsFull as exc:
-            tomorrow = day_start(ist_day(self._clock()) + DAY)
-            raise Halt(str(exc), tomorrow) from exc
+            raise Halt(str(exc), day_start(today + DAY)) from exc
+        except EveningsShare as exc:
+            raise Halt(str(exc), evening) from exc
         self._check()
 
     def _check(self) -> None:

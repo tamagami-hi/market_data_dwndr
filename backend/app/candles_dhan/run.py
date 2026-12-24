@@ -11,31 +11,30 @@ import time
 from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 
 import numpy as np
 
 from app.candles_dhan.answers import AnswerError
 from app.candles_dhan.asker import WORKERS, Asker, Halt, Job, Outcome
+from app.candles_dhan.due import due_works
 from app.candles_dhan.instruments import (
     CASH_SEGMENT,
     INDEX_SEGMENT,
-    MCX_SEGMENT,
     Instrument,
     ListError,
 )
 from app.candles_dhan.ist import at, ist_day, ist_time
 from app.candles_dhan.names import spot_index
-from app.candles_dhan.order import Phase, Work, is_nightly, plan
+from app.candles_dhan.order import Phase, Work, is_nightly
 from app.candles_dhan.pace import Pace
-from app.candles_dhan.sessions import MCX_OVER, OPENS, SATURDAY, Sessions
+from app.candles_dhan.sessions import OPENS, Sessions
 from app.candles_dhan.store import Store
 
 logger = logging.getLogger(__name__)
 
 # Strikes asked first, to learn whether Dhan still serves an expiry on its last evening.
 PROBES = 6
-LATE_DAYS = 7
 LIST_WAIT_SECONDS = 10 * 60.0
 FIRST_WAIT_SECONDS = 10 * 60.0
 MOST_FIRST_WAITS = 6
@@ -115,7 +114,8 @@ class Run:
         try:
             self._learn_list(now)
             whole = self._ask_first(session)
-            for work in self._works(now, session, mcx_day):
+            for work in self._works(now):
+                self._end_if_a_day_closed(session, mcx_day)
                 self._do(work if whole or work.through != session else _partly(work))
                 if work.phase in _BUILD_AFTER:
                     self._write_days(session, mcx_day)
@@ -132,7 +132,7 @@ class Run:
         """Ask, keep every answer, and return each instrument's candles."""
         counts = self.report.phases.setdefault(phase, Counter())
         found: dict[Instrument, np.ndarray] = {}
-        for outcome in self._asker.outcomes(jobs):
+        for outcome in self._asker.outcomes(jobs, can_wait=phase is Phase.REST):
             rows = self._keep(outcome)
             if outcome.answers and rows is not None:
                 found[outcome.job.item] = rows
@@ -147,32 +147,9 @@ class Run:
 
     # --- the plan -----------------------------------------------------------------------
 
-    def _works(self, now: datetime, session: date, mcx_day: date) -> list[Work]:
-        today = now.date()
-        trades_on_mcx = today.weekday() < SATURDAY and OPENS <= now.time() < MCX_OVER
-        evening_of = today if trades_on_mcx and self._early_done != today else None
-        works = plan(
-            [
-                *(i for i in self.store.instruments(session) if i.segment != MCX_SEGMENT),
-                *(i for i in self.store.instruments(mcx_day) if i.segment == MCX_SEGMENT),
-            ],
-            self.store.held_all(),
-            session=session,
-            mcx_day=mcx_day,
-            evening_of=evening_of,
-            finish=self.sessions.is_before_a_break(session),
-            late=self._late(session, mcx_day),
-        )
+    def _works(self, now: datetime) -> list[Work]:
+        works = due_works(self.store, self.sessions, now, early_done=self._early_done)
         return [narrowed for work in works if (narrowed := self._only(work)) is not None]
-
-    def _late(self, session: date, mcx_day: date) -> list[Instrument]:
-        """What expired in the last days without having been answered for its last day."""
-        first = min(session, mcx_day) - timedelta(days=LATE_DAYS)
-        return [
-            i
-            for i in self.store.expired_unheld(first, max(session, mcx_day))
-            if i.expiry < (mcx_day if i.segment == MCX_SEGMENT else session)
-        ]
 
     def _learn_list(self, now: datetime) -> None:
         """Fetch the day's list, and once more after four: contracts are added each day."""
@@ -223,6 +200,15 @@ class Run:
                 "No day file is written; the raw answers are kept"
             )
         return True
+
+    def _end_if_a_day_closed(self, session: date, mcx_day: date) -> None:
+        """A run of many hours: what has just closed comes before the rest of its plan."""
+        now = self._now()
+        if (self.sessions.last_closed(now), self.sessions.last_mcx_closed(now)) != (
+            session,
+            mcx_day,
+        ):
+            raise Halt("a day has closed", now.timestamp())
 
     # --- one phase ------------------------------------------------------------------------
 

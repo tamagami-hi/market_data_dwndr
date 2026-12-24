@@ -15,12 +15,18 @@ from app.candles_dhan.ist import ist_day
 
 PER_SECOND = 2.7
 PER_DAY = 80_000
+# Kept back for a trading day's evening: a monthly expiry needs about 55,000.
+EVENING_SHARE = 60_000
 REFUSED_WAIT_SECONDS = 60.0
 SLOWER = 1.5
 
 
 class DayIsFull(Exception):
     """The day's share of requests is used up; the next starts at midnight."""
+
+
+class EveningsShare(Exception):
+    """What is left of the day's share is kept for its evening."""
 
 
 class Pace:
@@ -46,8 +52,8 @@ class Pace:
         self._refusals = 0
         self._waiting_until = 0.0
 
-    def take(self) -> None:
-        """Wait for this request's turn."""
+    def take(self, *, leave: int = 0) -> None:
+        """Wait for this request's turn. ``leave``: how many of the day's it must not touch."""
         with self._lock:
             now = self._clock()
             today = ist_day(now)
@@ -55,6 +61,8 @@ class Pace:
                 self._day, self._asked = today, self._asked_before.get(today, 0)
             if self._asked >= self._per_day:
                 raise DayIsFull(f"{self._per_day:,} requests were asked on {today}")
+            if leave and self._asked >= self._per_day - leave:
+                raise EveningsShare(f"{leave:,} requests are kept for the evening")
             turn = max(now, self._next)
             self._next = turn + self._gap
             self._asked += 1

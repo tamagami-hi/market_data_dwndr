@@ -357,6 +357,51 @@ def test_the_days_share_ends_the_run_until_midnight(bench):
     assert report.resume_at == at(WED, "00:00")
 
 
+def _add_far_expiries(b, count):
+    """Many contracts nobody's day file waits for: the last phase of a night."""
+    b.list_rows += [
+        option("BSE", 1_000 + n, f"S{n:03}", "2027-01-28", 100, "CE", kind="OPTSTK")
+        for n in range(count)
+    ]
+
+
+def test_a_long_night_plans_afresh_when_mcx_closes(bench):
+    b = bench(now=at(TUE, "23:55"))
+    _add_far_expiries(b, 400)
+
+    report = b.run.once()
+
+    assert report.stopped == "a day has closed"
+    assert report.resume_at == pytest.approx(b.clock.now)
+    assert at(TUE, "23:56") <= b.clock.now < at(TUE, "23:57")
+    before = len(b.dhan.asked)
+    b.run.once()
+    assert b.dhan.ids()[before] == 300  # MCX's expiring future, before the rest goes on
+
+
+def test_before_an_evening_the_rest_leaves_the_days_share_to_what_expires(bench):
+    b = bench(now=at(WED, "02:00"), per_day=60_020)
+    _add_far_expiries(b, 400)
+
+    report = b.run.once()
+
+    assert "evening" in report.stopped
+    assert report.resume_at == at(WED, "16:00")
+    assert b.store.requests(WED) == 20  # 15 that a day file waits for, and 5 of the rest
+
+
+def test_on_a_day_without_an_evening_session_the_rest_may_use_all_of_it(bench):
+    saturday = date(2027, 1, 2)
+    b = bench(now=at(saturday, "10:00"), per_day=50)
+    for security, price in ((13, 25_300.0), (21, 14.0)):
+        b.dhan.candles[("IDX_I", security)] += _rows(date(2027, 1, 1), price)
+    _add_far_expiries(b, 400)
+
+    b.run.once()
+
+    assert b.store.requests(saturday) == 50
+
+
 def test_the_quiet_hours_end_the_run_wherever_it_is(bench):
     b = bench(now=at(WED, "08:54"))
     b.dhan.before = lambda ask, token: b.clock.sleep(25)
