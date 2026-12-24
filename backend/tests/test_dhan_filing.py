@@ -72,6 +72,24 @@ def test_later_contracts_join_a_file_and_nothing_in_it_is_lost(evenings, tmp_pat
     assert {symbol: after[symbol] for symbol in before} == before
 
 
+def test_a_later_answer_that_lacks_a_minute_does_not_take_it_from_the_file(evenings, tmp_path):
+    job = evenings(source="dhan")
+    key = ("NSE_FNO", next(i.security for i in market.contracts() if i.fyers.endswith("JANFUT")))
+    whole = job.dhan.candles[key]
+    job.on(MON)
+    before = _wide(tmp_path, "NSE/NIFTY", MON)["NSE:NIFTY27JANFUT"]
+
+    # On Tuesday Dhan gives Monday again, without its 12:00 and with another 09:15.
+    changed = [[r[0], 1.0, 1.0, 1.0, 1.0, 1, 1] if r[0] == at(MON, "09:15") else r for r in whole]
+    job.dhan.candles[key] = [r for r in changed if r[0] != at(MON, "12:00")]
+    job.on(TUE)
+
+    after = _wide(tmp_path, "NSE/NIFTY", MON)["NSE:NIFTY27JANFUT"]
+    assert [row[0] for row in after] == [row[0] for row in before]
+    assert after[0][2:6] == (100, 100, 100, 100)
+    assert after[1:] == before[1:]
+
+
 def test_a_wide_file_of_fyers_is_left_as_it_is(evenings, tmp_path):
     name = f"1MIN/FNO/NSE/IDEA/2026/{MON}.bin.zst"
     theirs = _fyers_tree()[name]
