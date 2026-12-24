@@ -83,7 +83,7 @@ In order: lock → release folder → backup tree → disk space → versions �
 cd /srv/dev_stack/DATA_DOWNLOADER && DD_VERSION=$(jq -r .version version.json) docker compose -p data-downloader up -d --no-deps candles
 ```
 
-**See what it did:**
+**See what it did,** and whether the week is complete (what was due, what is held, what is missing and why):
 
 ```bash
 docker exec market-data-dwndr-candles python -m app.candles_dhan status
@@ -93,7 +93,7 @@ docker exec market-data-dwndr-candles python -m app.candles_dhan status
 docker logs --tail 60 market-data-dwndr-candles
 ```
 
-**What it would ask next** (nothing is asked):
+**What it would ask next** (nothing is asked; from 08:55 to 16:00 on a trading day it counts with the job's own list, since nothing is downloaded then):
 
 ```bash
 docker exec market-data-dwndr-candles python -m app.candles_dhan plan
@@ -105,7 +105,7 @@ docker exec market-data-dwndr-candles python -m app.candles_dhan plan
 docker stop market-data-dwndr-candles
 ```
 
-**A trial** writes to `OHLC/_trial/dhan` and compares with FYERS' files of the same day. The job and a trial never ask at the same time, so stop the job first if it runs. After 16:00 on a trading day, about half an hour:
+**A trial** writes to `OHLC/_trial/dhan` and compares with FYERS' files of the same day. The job and a trial never ask at the same time, so stop the job first if it runs. After 16:00 on a trading day, at any hour on a holiday or a weekend, about half an hour:
 
 ```bash
 cd /srv/dev_stack/DATA_DOWNLOADER && DD_VERSION=$(jq -r .version version.json) docker compose -p data-downloader run --rm --no-deps candles python -m app.candles_dhan trial
