@@ -50,26 +50,39 @@ STOCKS = (
     Listed("NSE:21STCENMGM-BE", "NSE", "equity", "21STCENMGM", 21, series="BE"),
     Listed("NSE:NEVERTRADED-SM", "NSE", "equity", "NEVERTRADED", 22, series="SM"),
 )
-# Underlying: exchange, spot, first strike, strike step, strikes, expiries (date, monthly).
+QUIET_EXPIRY = date(2027, 1, 28)
+# Underlying: exchange, spot, first strike, strike step, expiries (date, monthly, strikes).
 CHAINS = {
     "NIFTY": (
         "NSE",
         25_010.0,
         22_000.0,
         50.0,
-        121,
-        ((date(2026, 12, 29), True), (date(2027, 1, 5), False), (date(2027, 1, 25), True)),
+        (
+            (date(2026, 12, 29), True, 121),
+            (date(2027, 1, 5), False, 20),
+            (date(2027, 1, 25), True, 20),
+        ),
     ),
     "SENSEX": (
         "BSE",
-        82_849.9,
+        82_850.0,  # exactly between two strikes
         82_000.0,
         100.0,
-        20,
-        ((date(2026, 12, 31), True), (date(2027, 1, 7), False)),
+        (
+            (date(2026, 12, 31), True, 20),
+            (date(2027, 1, 7), False, 20),
+            (QUIET_EXPIRY, True, 12),
+        ),
     ),
-    "M&M": ("NSE", 3_655.0, 3_500.0, 50.0, 7, ((date(2026, 12, 29), True),)),
-    "IDEA": ("NSE", 12.4, 7.5, 0.5, 21, ((date(2026, 12, 29), True), (date(2027, 1, 25), True))),
+    "M&M": ("NSE", 3_655.0, 3_500.0, 50.0, ((date(2026, 12, 29), True, 7),)),
+    "IDEA": (
+        "NSE",
+        12.4,
+        7.5,
+        0.5,
+        ((date(2026, 12, 29), True, 21), (date(2027, 1, 25), True, 21)),
+    ),
 }
 FUTURES = {
     "NIFTY": (date(2026, 12, 29), date(2027, 1, 25), date(2027, 2, 23)),
@@ -91,8 +104,8 @@ def _code(expiry: date, monthly: bool) -> str:
 def contracts() -> list[Listed]:
     found = []
     security = 40_000
-    for name, (exchange, _, first, step, count, expiries) in CHAINS.items():
-        for expiry, monthly in expiries:
+    for name, (exchange, _, first, step, expiries) in CHAINS.items():
+        for expiry, monthly, count in expiries:
             for n in range(count):
                 strike = first + n * step
                 for side in ("CE", "PE"):
@@ -160,6 +173,8 @@ def _option_rows(item: Listed, number: int, day: date) -> list[list]:
     place = item.security % 11
     if place == 3:  # listed, never traded
         return []
+    if item.expiry == QUIET_EXPIRY and number == 2:  # not one trade in the whole expiry
+        return []
     if place == 5 and number < 2:  # first trades on the second day, after the open
         return []
     clock = [*CLOCK, LAST_OPTION_MINUTE]
@@ -172,3 +187,34 @@ def _option_rows(item: Listed, number: int, day: date) -> list[list]:
     base = 5 + place + (item.expiry - day).days / 4
     volume = 0 if place == 9 else 25 * (place + 1)
     return [_row(at(day, c), base, n, volume, 1_000 * place) for n, c in enumerate(clock)]
+
+
+# --- the same market as Dhan tells it ---------------------------------------------------
+
+
+def dhan_rows(day: date) -> list[dict[str, str]]:
+    """Dhan's list on ``day``: what has not expired."""
+    from dhan_world import future, index, option, stock
+
+    rows = [index(i.exchange, i.security, i.called) for i in INDICES]
+    rows += [stock(i.security, i.name, series=i.series) for i in STOCKS]
+    for item in contracts():
+        if item.expiry < day:
+            continue
+        given = (item.exchange, item.security, item.name, item.expiry.isoformat())
+        of_stock = item.name in {s.name for s in STOCKS}
+        if item.kind == "future":
+            rows.append(future(*given, kind="FUTSTK" if of_stock else "FUTIDX"))
+        else:
+            kind, flag = "OPTSTK" if of_stock else "OPTIDX", "M" if item.monthly else "W"
+            rows.append(option(*given, item.strike, item.side, kind=kind, flag=flag))
+    return rows
+
+
+def dhan_candles() -> dict[tuple[str, int], list]:
+    """Every instrument's candles by Dhan's segment and id."""
+    segments = {"index": "IDX_I", "equity": "NSE_EQ"}
+    return {
+        (segments.get(item.kind, f"{item.exchange}_FNO"), item.security): candles(item)
+        for item in everything()
+    }
