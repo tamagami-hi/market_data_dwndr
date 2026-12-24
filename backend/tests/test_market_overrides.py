@@ -147,13 +147,19 @@ def test_calendar_without_installed_store_is_unchanged():
 def _registry() -> SessionRegistry:
     calendar = TradingCalendar(market_open="09:10", market_close="15:40")
     deriv = MarketSession(
-        SESSION_EQUITY_DERIV, parse_hhmm("09:15"), parse_hhmm("15:40"),
-        pre_open_start=parse_hhmm("09:00"), pre_open_end=parse_hhmm("09:15"),
+        SESSION_EQUITY_DERIV,
+        parse_hhmm("09:15"),
+        parse_hhmm("15:40"),
+        pre_open_start=parse_hhmm("09:00"),
+        pre_open_end=parse_hhmm("09:15"),
         capture_pre_open=True,
     )
     cash = MarketSession(
-        SESSION_EQUITY_CASH, parse_hhmm("09:15"), parse_hhmm("15:15"),
-        cas_start=parse_hhmm("15:15"), cas_end=parse_hhmm("15:35"),
+        SESSION_EQUITY_CASH,
+        parse_hhmm("09:15"),
+        parse_hhmm("15:15"),
+        cas_start=parse_hhmm("15:15"),
+        cas_end=parse_hhmm("15:35"),
     )
     return SessionRegistry(
         calendar,
@@ -176,9 +182,10 @@ def test_registry_owes_only_the_special_window_on_a_special_day(store):
     windows = registry.scheduled_windows_on("NIFTY", date.fromisoformat(SUNDAY))
     assert windows == ((_ms(SUNDAY, 14, 20), _ms(SUNDAY, 15, 30)),)
     assert registry.auction_windows_on("CASH", date.fromisoformat(SUNDAY)) == ()
-    assert registry.scheduled_seconds_between(
-        "NIFTY", _ms(SUNDAY, 0, 0), _ms(SUNDAY, 23, 0)
-    ) == 70 * 60
+    assert (
+        registry.scheduled_seconds_between("NIFTY", _ms(SUNDAY, 0, 0), _ms(SUNDAY, 23, 0))
+        == 70 * 60
+    )
 
 
 def test_registry_regular_day_is_untouched_by_special_sessions(store):
@@ -223,15 +230,18 @@ def test_automation_fetches_token_starts_capture_and_runs_eod_on_special_day(sto
     state, actions = _decide(_ms(SUNDAY, 13, 0), state)
     assert actions == (ACTION_FETCH_BROKER_TOKEN,)
 
-    state, actions = _decide(_ms(SUNDAY, 14, 14), state, has_valid_session=True,
-                             is_capture_ready=True)
+    state, actions = _decide(
+        _ms(SUNDAY, 14, 14), state, has_valid_session=True, is_capture_ready=True
+    )
     assert actions == ()
-    state, actions = _decide(_ms(SUNDAY, 14, 15), state, has_valid_session=True,
-                             is_capture_ready=True)
+    state, actions = _decide(
+        _ms(SUNDAY, 14, 15), state, has_valid_session=True, is_capture_ready=True
+    )
     assert actions == (ACTION_START_CAPTURE,)
 
-    state, actions = _decide(_ms(SUNDAY, 15, 30), state, has_valid_session=True,
-                             is_capture_running=True)
+    state, actions = _decide(
+        _ms(SUNDAY, 15, 30), state, has_valid_session=True, is_capture_running=True
+    )
     assert actions == (ACTION_STOP_CAPTURE,)
     state, actions = _decide(_ms(SUNDAY, 15, 32), state, has_valid_session=True)
     assert actions == (ACTION_STOP_CAPTURE, ACTION_RUN_EOD)
@@ -291,10 +301,14 @@ def test_api_writes_require_the_operator_token(store, tmp_path):
     client = _client(_FakeService(tmp_path, _ms(SUNDAY, 9, 30)))
     body = {"date": SUNDAY, "open": "14:20", "close": "15:30"}
     assert client.put("/api/calendar/special-sessions", json=body).status_code == 401
-    assert client.put(
-        "/api/calendar/special-sessions", json=body,
-        headers={"X-Release-Maintenance-Token": "wrong"},
-    ).status_code == 401
+    assert (
+        client.put(
+            "/api/calendar/special-sessions",
+            json=body,
+            headers={"X-Release-Maintenance-Token": "wrong"},
+        ).status_code
+        == 401
+    )
     assert client.post("/api/calendar/fetch-token").status_code == 401
 
 
@@ -302,8 +316,13 @@ def test_api_adds_special_session_and_reports_today(store, tmp_path):
     client = _client(_FakeService(tmp_path, _ms(SUNDAY, 9, 30)))
     response = client.put(
         "/api/calendar/special-sessions",
-        json={"date": SUNDAY, "open": "14:20", "close": "15:30",
-              "token_fetch_at": "13:00", "note": "Diwali"},
+        json={
+            "date": SUNDAY,
+            "open": "14:20",
+            "close": "15:30",
+            "token_fetch_at": "13:00",
+            "note": "Diwali",
+        },
         headers=AUTH,
     )
     assert response.status_code == 200, response.text
@@ -322,9 +341,7 @@ def test_api_adds_special_session_and_reports_today(store, tmp_path):
 
 def test_api_rejects_past_dates_and_invalid_windows(store, tmp_path):
     client = _client(_FakeService(tmp_path, _ms(SUNDAY, 9, 30)))
-    past = client.post(
-        "/api/calendar/holidays", json={"date": "2026-11-01"}, headers=AUTH
-    )
+    past = client.post("/api/calendar/holidays", json={"date": "2026-11-01"}, headers=AUTH)
     assert past.status_code == 422
     bad = client.put(
         "/api/calendar/special-sessions",

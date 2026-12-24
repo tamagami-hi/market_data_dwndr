@@ -54,9 +54,7 @@ STALE_EXIT_MS = 60_000
 
 def at(hour: int, minute: int, second: int = 0) -> int:
     """Epoch ms for an IST wall-clock time on the drill's trading date."""
-    return int(
-        datetime(2026, 8, 10, hour, minute, second, tzinfo=IST).timestamp() * 1000
-    )
+    return int(datetime(2026, 8, 10, hour, minute, second, tzinfo=IST).timestamp() * 1000)
 
 
 class Clock:
@@ -267,9 +265,7 @@ def test_open_begins_persistence_and_loss_accounting_from_the_scheduled_point(ri
         assert scan.frames == 30
         assert scan.first_timestamp_ms == at(9, 15)
         assert scan.last_timestamp_ms == at(9, 15, 29)
-        assert scan.timestamps == tuple(
-            at(9, 15) + step * INTERVAL_MS for step in range(30)
-        )
+        assert scan.timestamps == tuple(at(9, 15) + step * INTERVAL_MS for step in range(30))
 
     with IndexBinReader(rig.index_path) as reader:
         # Sequences are contiguous across consecutive written seconds. They do not start at

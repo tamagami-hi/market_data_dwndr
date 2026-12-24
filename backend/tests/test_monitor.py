@@ -221,8 +221,12 @@ def test_monitor_reports_stale_feed_and_degrades_heartbeat(tmp_path):
 
     now = writer.last_write_ms or 0  # a frame was written "just now"
     engine = CaptureEngine(
-        {"NIFTY": table}, None, {"NIFTY": writer}, None,
-        clock=lambda: now, stale_after_ms=5_000,
+        {"NIFTY": table},
+        None,
+        {"NIFTY": writer},
+        None,
+        clock=lambda: now,
+        stale_after_ms=5_000,
     )
     # Feed content last changed 10s ago -> stale even though a frame was just written.
     engine.freshness.start(now - 10_000)
@@ -257,9 +261,7 @@ def test_monitor_heartbeat_goes_stale(tmp_path):
     writer.stop()
 
     now = (writer.last_write_ms or 0) + 5_000  # 5s later -> stale
-    monitor = CaptureMonitor(
-        {"NIFTY": table}, None, {"NIFTY": writer}, None, clock=lambda: now
-    )
+    monitor = CaptureMonitor({"NIFTY": table}, None, {"NIFTY": writer}, None, clock=lambda: now)
     entry = monitor.per_underlying()[0]
     assert entry["heartbeat_ok"] is False
     assert entry["frames_written"] == 1

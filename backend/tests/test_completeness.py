@@ -100,9 +100,7 @@ def test_multiple_scheduled_windows_are_summed():
 
 
 def test_a_stale_window_attributes_its_gap_to_the_feed():
-    result = reconcile(
-        [window(0, 100)], frames((0, 40), (70, 100)), stale_windows=[window(40, 70)]
-    )
+    result = reconcile([window(0, 100)], frames((0, 40), (70, 100)), stale_windows=[window(40, 70)])
 
     assert result.by_cause()[CAUSE_STALE] == 30
     assert result.by_cause()[CAUSE_UNCLASSIFIED] == 0
@@ -119,9 +117,7 @@ def test_a_gap_with_no_explanation_stays_unclassified_rather_than_guessed():
 
 def test_one_gap_split_between_stale_and_unexplained_seconds():
     """Causes must not bleed across each other: the run breaks where the cause changes."""
-    result = reconcile(
-        [window(0, 100)], frames((0, 40), (80, 100)), stale_windows=[window(40, 60)]
-    )
+    result = reconcile([window(0, 100)], frames((0, 40), (80, 100)), stale_windows=[window(40, 60)])
 
     causes = result.by_cause()
     assert causes[CAUSE_STALE] == 20
@@ -142,9 +138,7 @@ def test_downtime_is_attributed_when_the_process_was_not_running():
 
 
 def test_downtime_classification_leaves_stale_gaps_alone():
-    result = reconcile(
-        [window(0, 100)], frames((0, 40), (70, 100)), stale_windows=[window(40, 70)]
-    )
+    result = reconcile([window(0, 100)], frames((0, 40), (70, 100)), stale_windows=[window(40, 70)])
     attributed = classify_downtime(result, [window(0, 100)])
 
     assert attributed.by_cause()[CAUSE_STALE] == 30
@@ -179,7 +173,6 @@ def test_the_loss_invariant_holds_for_a_messy_session():
     assert attributed.reconciles
     assert attributed.captured_pct == 80.0
     assert attributed.data_loss_pct == 20.0
-
 
 
 # --- end to end: a real .bin file is the only evidence ------------------------

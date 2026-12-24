@@ -152,9 +152,7 @@ def test_header_written_once_across_reopen(tmp_path):
 def test_append_before_header_raises(tmp_path):
     path = tmp_path / "2026-07-21.bin"
     n = _SAMPLE_STRIKES.shape[0]
-    frame = IndexFrame(
-        0, 0, 0, 0, RawBlock.zeros(n), _SAMPLE_STRIKES, RawBlock.zeros(n)
-    )
+    frame = IndexFrame(0, 0, 0, 0, RawBlock.zeros(n), _SAMPLE_STRIKES, RawBlock.zeros(n))
     with writer.IndexBinWriter(path) as w:
         with pytest.raises(RuntimeError):
             w.append_frame(frame)

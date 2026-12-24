@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
 
-from app.candles_dhan.client import Account
-
 IST = timezone(timedelta(hours=5, minutes=30))
 COLUMNS = (
     "EXCH_ID",
@@ -122,7 +120,8 @@ class FakeDhan:
     def __init__(self, candles: dict[tuple[str, int], list]):
         self.candles = candles
         self.asked: list = []
-        self.account = lambda token: Account("Active")
+        # What the profile call answers, where a test does not leave it to say "Active".
+        self.account = None
         # Called before each answer; may raise, or return a Reply of its own.
         self.before = lambda ask, token: None
 
@@ -141,7 +140,10 @@ class FakeDhan:
         return Reply(json.dumps(answer([r for r in rows if first <= r[0] <= last])))
 
     def profile(self, token):
-        return self.account(token)
+        # Not at the top: ``make.py`` reads this module where the app is not installed.
+        from app.candles_dhan.client import Account
+
+        return self.account(token) if self.account else Account("Active")
 
     def ids(self) -> list[int]:
         return [ask.instrument.security_id for ask in self.asked]

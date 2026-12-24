@@ -105,9 +105,7 @@ async def test_token_bucket_bursts_then_throttles():
         t["now"] += d
         slept.append(d)
 
-    bucket = TokenBucket(
-        rate_per_second=1.0, burst=2, clock=lambda: t["now"], sleep=fake_sleep
-    )
+    bucket = TokenBucket(rate_per_second=1.0, burst=2, clock=lambda: t["now"], sleep=fake_sleep)
     await bucket.acquire()  # token 2 -> 1
     await bucket.acquire()  # token 1 -> 0
     await bucket.acquire()  # empty -> must wait ~1s
@@ -152,9 +150,7 @@ async def test_client_retries_then_succeeds():
     slept: list[float] = []
     bucket = TokenBucket(1000.0, burst=100)
     client = HistoricalClient(fetcher, bucket, sleep=lambda d: slept.append(d) or _noop())
-    candles = await client.fetch_window(
-        123, "minute", datetime(2026, 7, 21), datetime(2026, 7, 22)
-    )
+    candles = await client.fetch_window(123, "minute", datetime(2026, 7, 21), datetime(2026, 7, 22))
     assert attempts["n"] == 2  # retried once
     assert len(candles) == 1 and isinstance(candles[0], Candle)
     assert slept  # backoff slept at least once

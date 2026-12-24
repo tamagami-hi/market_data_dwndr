@@ -187,7 +187,6 @@ def test_routes_degrade_when_unavailable():
     assert client.get("/api/capture/status").json() == {"available": False, "running": False}
 
 
-
 async def test_auth_failure_invalidates_session_and_allows_automatic_restart():
     from app.kite.errors import KiteAuthenticationError
 

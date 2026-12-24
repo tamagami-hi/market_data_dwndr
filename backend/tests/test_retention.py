@@ -20,8 +20,13 @@ def _write_index_file(path, n_frames=4):
         for i in range(n_frames):
             w.append_frame(
                 IndexFrame(
-                    1000 + i, i, 0, 0,
-                    RawBlock.zeros(2), strikes.copy(), RawBlock.zeros(2),
+                    1000 + i,
+                    i,
+                    0,
+                    0,
+                    RawBlock.zeros(2),
+                    strikes.copy(),
+                    RawBlock.zeros(2),
                 )
             )
 

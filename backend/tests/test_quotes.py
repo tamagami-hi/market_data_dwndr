@@ -61,7 +61,5 @@ def test_fetch_ltp_raises_on_error_status():
 
 
 def test_fetch_ltp_omits_missing_prices():
-    resp = FakeResp(
-        json_body={"status": "success", "data": {"BSE:SENSEX": {"last_price": None}}}
-    )
+    resp = FakeResp(json_body={"status": "success", "data": {"BSE:SENSEX": {"last_price": None}}})
     assert fetch_ltp(FakeClient(resp), "k", "t", ["BSE:SENSEX"]) == {}

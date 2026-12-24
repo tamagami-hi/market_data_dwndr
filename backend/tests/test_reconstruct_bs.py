@@ -94,9 +94,7 @@ def test_reconstruct_skips_grossly_subintrinsic_no_fallback():
     header = IndexHeader("2026-07-21", "NIFTY", "2026-08-28", 0.0691)
     calls = RawBlock.zeros(1)
     calls.columns["ltp"][0] = 100  # 1.00 rupee for a ~10000-point ITM call
-    frame = IndexFrame(
-        1_753_070_400_000, 0, 30000 * 100, 1500, calls, strikes, RawBlock.zeros(1)
-    )
+    frame = IndexFrame(1_753_070_400_000, 0, 30000 * 100, 1500, calls, strikes, RawBlock.zeros(1))
     out = reconstruct_greeks(frame, header)
     assert math.isnan(out["calls"]["iv"][0])  # below intrinsic -> no IV, no fallback
 

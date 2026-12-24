@@ -126,7 +126,6 @@ async def test_reconnect_replaces_ticker_and_resubscribes():
     assert bridge.connected is True
 
 
-
 async def test_auth_error_from_ticker_thread_signals_event():
     bridge, _ = _make_bridge([1])
     bridge.bind_loop(asyncio.get_running_loop())
@@ -144,9 +143,7 @@ async def test_non_auth_close_does_not_signal_auth_failure():
     bridge, _ = _make_bridge([1])
     bridge.bind_loop(asyncio.get_running_loop())
 
-    thread = threading.Thread(
-        target=lambda: bridge._on_close(None, 1006, "connection reset")
-    )
+    thread = threading.Thread(target=lambda: bridge._on_close(None, 1006, "connection reset"))
     thread.start()
     thread.join()
     await asyncio.sleep(0)

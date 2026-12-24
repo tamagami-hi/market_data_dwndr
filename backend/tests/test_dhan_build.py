@@ -20,7 +20,7 @@ from app.candles_dhan.run import Run
 from app.candles_dhan.sessions import Sessions
 from app.candles_dhan.store import Store
 
-FIXTURE = Path(__file__).parent / "fixtures" / "dhan_candles" / "tree.json.gz"
+FIXTURES = Path(__file__).parent / "fixtures" / "dhan_candles"
 MON, TUE, WED = market.DAYS
 
 
@@ -29,8 +29,8 @@ def without_disk_syncs(monkeypatch) -> None:
     monkeypatch.setattr("app.candles_dhan.store.SYNCHRONOUS", "OFF")
 
 
-def _fyers_tree() -> dict[str, bytes]:
-    packed = json.loads(gzip.decompress(FIXTURE.read_bytes()))
+def _fyers_tree(name: str = "tree") -> dict[str, bytes]:
+    packed = json.loads(gzip.decompress((FIXTURES / f"{name}.json.gz").read_bytes()))
     return {path: base64.b64decode(data) for path, data in packed.items()}
 
 
@@ -136,6 +136,25 @@ def test_three_evenings_of_dhan_give_the_same_tree_as_fyers(evenings, tmp_path):
 
     ours, theirs = _tree(tmp_path), _fyers_tree()
     assert sorted(ours) == sorted(theirs)
+    assert [path for path in theirs if ours[path] != theirs[path]] == []
+
+
+def test_mcx_gives_the_same_files_as_strategyspaces_own_command(evenings, tmp_path):
+    job = evenings()
+    job.run._fetch_list = lambda: listing(
+        [*market.dhan_rows(job.today), *market.dhan_commodities(job.today)]
+    ).encode()
+    job.dhan.candles |= {
+        ("MCX_COMM", item.security): market.commodity_candles(item) for item in market.commodities()
+    }
+
+    for day in market.DAYS:
+        assert job.on(day, "23:57").stopped is None
+
+    ours = {name: data for name, data in _tree(tmp_path).items() if "/MCX/" in name}
+    theirs = _fyers_tree("mcx")
+    assert sorted(ours) == sorted(theirs)
+    assert len(theirs) == 12
     assert [path for path in theirs if ours[path] != theirs[path]] == []
 
 

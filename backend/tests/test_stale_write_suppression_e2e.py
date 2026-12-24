@@ -200,10 +200,12 @@ def test_stale_suppression_is_reflected_in_the_dashboard_metrics(rig):
 
     engine, clock, index_path, _stock_path = rig
     start = clock.now
-    bridge = ScriptedBridge([
-        *[[_spot_tick(24_500 + i)] for i in range(5)],
-        *([None] * 15),
-    ])
+    bridge = ScriptedBridge(
+        [
+            *[[_spot_tick(24_500 + i)] for i in range(5)],
+            *([None] * 15),
+        ]
+    )
     asyncio.run(_drive(engine, bridge, clock))
     engine.stop_writers()
 
@@ -246,13 +248,15 @@ def test_the_file_itself_records_where_seconds_were_skipped(rig):
     from the ``.bin`` alone, without the telemetry JSON that a process restart can wipe.
     """
     engine, clock, index_path, _stock_path = rig
-    bridge = ScriptedBridge([
-        *[[_spot_tick(24_500 + i)] for i in range(3)],
-        *([None] * 8),
-        *[[_spot_tick(24_700 + i)] for i in range(3)],
-        *([None] * 8),
-        *[[_spot_tick(24_900 + i)] for i in range(3)],
-    ])
+    bridge = ScriptedBridge(
+        [
+            *[[_spot_tick(24_500 + i)] for i in range(3)],
+            *([None] * 8),
+            *[[_spot_tick(24_700 + i)] for i in range(3)],
+            *([None] * 8),
+            *[[_spot_tick(24_900 + i)] for i in range(3)],
+        ]
+    )
     asyncio.run(_drive(engine, bridge, clock))
     engine.stop_writers()
 

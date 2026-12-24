@@ -57,8 +57,7 @@ DAY = date(2026, 9, 1)
 def at(hour: int, minute: int, second: int = 0) -> int:
     """Epoch ms for an IST wall-clock time on the reference trading day."""
     return int(
-        datetime(DAY.year, DAY.month, DAY.day, hour, minute, second, tzinfo=IST).timestamp()
-        * 1000
+        datetime(DAY.year, DAY.month, DAY.day, hour, minute, second, tzinfo=IST).timestamp() * 1000
     )
 
 
@@ -227,9 +226,7 @@ def test_auction_is_captured_but_is_not_continuous_owed_time():
     assert cash.scheduled_seconds() == 21_600  # 09:15-15:15
     assert cash.auction_seconds() == 1_200  # 15:15-15:35, tracked separately
     # The auction is NOT inside the completeness denominator...
-    assert cash.scheduled_seconds_between(
-        _registry().calendar, at(15, 15), at(15, 35)
-    ) == 0
+    assert cash.scheduled_seconds_between(_registry().calendar, at(15, 15), at(15, 35)) == 0
     # ...but frames are still expected, so closing-price discovery is persisted.
     local = datetime(DAY.year, DAY.month, DAY.day, 15, 25, tzinfo=IST)
     assert cash.is_capture_expected_at(local) is True
@@ -531,7 +528,6 @@ def test_process_envelope_is_not_a_session():
     assert registry.scheduled_seconds_between("NIFTY", at(9, 10), at(9, 15)) == 0
 
 
-
 # --------------------------------------------------------------------------- #
 # The engine wiring, end to end: legs are tracked and gated by their own session.
 # --------------------------------------------------------------------------- #
@@ -556,8 +552,14 @@ def _index_engine(now_ms_value: int):
     token_map[256_265] = Role(ROLE_SPOT)
     token_map[264_969] = Role(ROLE_VIX)
     chain = OptionChain(
-        "NIFTY", "2026-09-01", 2_250_000, 2_250_000,
-        strikes, call_tokens, put_tokens, token_map,
+        "NIFTY",
+        "2026-09-01",
+        2_250_000,
+        2_250_000,
+        strikes,
+        call_tokens,
+        put_tokens,
+        token_map,
     )
     table = IndexTable(chain, 0.0526, "2026-09-01")
     registry = _registry()

@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
-from datetime import date
+from dataclasses import replace
+from datetime import date, timedelta
 
 import dhan_tree as market
 import pytest
-from dhan_world import at
+from dhan_world import at, listing
 from test_dhan_build import (
     MON,
     TUE,
@@ -19,9 +20,12 @@ from test_dhan_build import (
     without_disk_syncs,
 )
 
-from app.candles_dhan import build
-from app.candles_dhan.client import Reply
-from app.candles_dhan.dayfile import read_candles_file
+from app.candles_dhan import build, shelf
+from app.candles_dhan.book import Book
+from app.candles_dhan.client import Ask, Reply
+from app.candles_dhan.dayfile import CandleHeader, candles_file, read_candles_file
+from app.candles_dhan.filing import Filing
+from app.candles_dhan.store import Store
 
 
 @pytest.fixture(autouse=True)
@@ -233,6 +237,52 @@ def test_mcx_has_its_wide_file_and_its_futures_and_a_day_of_its_own(evenings, tm
     assert _work(tmp_path) == []
 
 
+# --- candles of a live future that FYERS' files leave out ---------------------------------
+
+
+def _fyers_wide_without(tmp_path, *symbols):
+    """FYERS' wide file of NIFTY for the day before the first, as ``fno`` writes it: of a live
+    future it takes only the days after the last expiry."""
+    path = tmp_path / f"1MIN/FNO/NSE/NIFTY/2026/{market.BEFORE}.bin.zst"
+    header, rows = read_candles_file(path.read_bytes())
+    held = [
+        (i, r) for i, r in zip(header.instruments, rows, strict=True) if i.symbol not in symbols
+    ]
+    names = tuple(i for i, _ in held)
+    path.write_bytes(candles_file(replace(header, instruments=names), [r for _, r in held]))
+    return path
+
+
+def test_a_futures_candles_that_fyers_left_out_are_kept_and_named(evenings, tmp_path):
+    job = evenings(source="dhan")
+    path = _fyers_wide_without(tmp_path, "NSE:NIFTY27JANFUT", "NSE:NIFTY27FEBFUT")
+    before = path.read_bytes()
+
+    report = job.on(MON)
+
+    assert path.read_bytes() == before  # a day of FYERS' is never written again
+    assert _work(tmp_path) == ["NSE_FNO.jsonl.zst"]
+    [note] = [n for n in report.notes if "futures" in n]
+    assert "2 futures" in note and str(market.BEFORE) in note
+    [january] = [
+        i
+        for i in job.store.instruments(MON)
+        if i.name == "NIFTY" and i.is_future and i.expiry == date(2027, 1, 25)
+    ]
+    assert len(job.store.rows(january, market.BEFORE, market.BEFORE)) > 0
+
+
+def test_an_option_fyers_file_does_not_hold_is_named_but_holds_nothing_up(evenings, tmp_path):
+    job = evenings(source="dhan")
+    path = _fyers_wide_without(tmp_path, "NSE:NIFTY26DEC25050CE")
+    assert path.is_file()
+
+    report = job.on(MON)
+
+    assert _work(tmp_path) == []
+    assert any("options or stocks that Dhan has candles of" in note for note in report.notes)
+
+
 def test_the_fallbacks_candles_are_filed_before_its_answers_go(tmp_path):
     from test_dhan_rolling import Dropped
 
@@ -260,3 +310,50 @@ def test_a_week_away_from_the_market_costs_only_what_expired(evenings, tmp_path)
     assert f"1MIN/EQUITY/NSE/2026/{TUE}.bin.zst" not in different
     assert f"1MIN/CHAIN/BSE/SENSEX/2026/{TUE}.bin.zst" not in different
     assert date(2026, 12, 29) == TUE
+
+
+# --- the cost of the check ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize("since", [date(2027, 1, 25), date(2026, 12, 28)])
+def test_each_file_is_opened_a_few_times_however_many_instruments_are_checked(
+    tmp_path, monkeypatch, since
+):
+    """The first evening brings weeks of days for every contract: opening a day's file again
+    for each of them would take hours."""
+    from dhan_world import answer, index, option, stock
+
+    last = date(2027, 1, 25)
+    days = [d for n in range(28, 0, -1) if (d := last - timedelta(days=n)).weekday() < 5]
+    rows = [index("NSE", 13, "NIFTY"), *(stock(100 + n, f"S{n}") for n in range(12))]
+    rows += [option("NSE", 500 + n, "NIFTY", str(last), 20_000 + n, "CE") for n in range(12)]
+    candles = [(at(day, "10:00"), 1.0, 1.0, 1.0, 1.0, 1, 1) for day in days]
+    opened = []
+    real = shelf.read_candles_file
+    with Store(tmp_path) as store:
+        store.save_list(last, listing(rows).encode())
+        place = shelf.Shelf(tmp_path)
+        book = Book(store, place)
+        items = [i for i in store.instruments(last) if i.kind != "INDEX"]
+        for item in items:
+            ask = Ask.candles(item, days[0], last)
+            reply = Reply(json.dumps(answer(candles)))
+            store.keep(ask, reply, session=last, asked_at=1, whole=True)
+        for day in days:
+            for folder, name in (("EQUITY", ""), ("FNO", "NIFTY")):
+                held = [
+                    (book.entry(i), book.answered(i, day))
+                    for i in items
+                    if bool(i.expiry) == bool(name)
+                ]
+                entries = tuple(entry for entry, _ in held)
+                header = CandleHeader(f"{day}", folder, "NSE", name, "dhan", entries)
+                place.put(
+                    place.path(folder, "NSE", name, day), candles_file(header, [r for _, r in held])
+                )
+        monkeypatch.setattr(shelf, "read_candles_file", lambda data: opened.append(1) or real(data))
+        filing = Filing(store, place, book, since, candles_file)
+        filing.clear(last)
+
+        assert (filing.notes, store.packs()) == ([], [])
+    assert len(opened) <= 2 * 2 * len(days)

@@ -222,12 +222,23 @@ def test_ticks_per_sec_is_a_trailing_rate_not_a_lifetime_average():
     engine = CaptureEngine({}, None, {}, None)
     clock = {"now": 0}
     bridge = SimpleNamespace(
-        dropped_batches=0, reconnects=0, batches_received=0, ticks_received=0,
-        token_refreshes=0, last_token_refresh_ms=None, connected=True,
+        dropped_batches=0,
+        reconnects=0,
+        batches_received=0,
+        ticks_received=0,
+        token_refreshes=0,
+        last_token_refresh_ms=None,
+        connected=True,
     )
     monitor = CaptureMonitor(
-        {}, None, {}, None, engine=engine, bridge=bridge,
-        clock=lambda: clock["now"], capture_start_ms=0,
+        {},
+        None,
+        {},
+        None,
+        engine=engine,
+        bridge=bridge,
+        clock=lambda: clock["now"],
+        capture_start_ms=0,
     )
 
     # Steady 100 ticks/sec for 5 seconds.
@@ -284,8 +295,14 @@ def test_per_underlying_reports_elapsed_loss_not_day_progress(tmp_path):
     writer.stop(join=True)
 
     monitor = CaptureMonitor(
-        {"NIFTY": table}, None, {"NIFTY": writer}, None,
-        engine=engine, clock=lambda: 11_000, expected_frames=23_700, capture_start_ms=0,
+        {"NIFTY": table},
+        None,
+        {"NIFTY": writer},
+        None,
+        engine=engine,
+        clock=lambda: 11_000,
+        expected_frames=23_700,
+        capture_start_ms=0,
     )
     row = monitor.per_underlying()[0]
 
@@ -294,8 +311,8 @@ def test_per_underlying_reports_elapsed_loss_not_day_progress(tmp_path):
     assert row["session_frames_expected"] == 10
     assert row["session_loss_pct"] == 0.0
     # Progress: only 10 of 23,700 frames of the full day so far.
-    assert row["frame_loss_pct"] > 99          # the old, alarming-looking number
-    assert row["day_complete_pct"] < 1         # ...is really just day progress
+    assert row["frame_loss_pct"] > 99  # the old, alarming-looking number
+    assert row["day_complete_pct"] < 1  # ...is really just day progress
 
 
 def test_broadcast_messages_carry_pipeline_latency():
@@ -306,7 +323,6 @@ def test_broadcast_messages_carry_pipeline_latency():
     assert msg == {"type": "X", "payload": {"a": 1}, "meta": {"pipeline_ms": 12}}
     # No meta key at all when none is supplied (keeps existing messages byte-identical).
     assert protocol.envelope("X", {"a": 1}) == {"type": "X", "payload": {"a": 1}}
-
 
 
 # --- stale data must never reach the .bin files -------------------------------
@@ -477,7 +493,6 @@ def test_stale_suppression_survives_a_restart(tmp_path):
     assert engine2.first_grid_ms == 1_000
 
 
-
 # --- session-scheduled loss accounting (§17) ----------------------------------
 #
 # The denominator must come from the session schedule, not from what the process managed
@@ -508,8 +523,7 @@ def _ist(hour, minute, day=10):
     from zoneinfo import ZoneInfo
 
     return int(
-        datetime(2026, 8, day, hour, minute, tzinfo=ZoneInfo("Asia/Kolkata")).timestamp()
-        * 1000
+        datetime(2026, 8, day, hour, minute, tzinfo=ZoneInfo("Asia/Kolkata")).timestamp() * 1000
     )
 
 

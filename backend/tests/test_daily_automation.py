@@ -24,9 +24,7 @@ from app.session_service import SessionService
 
 
 def _ms(day: int, hour: int, minute: int, second: int = 0) -> int:
-    return int(
-        datetime(2026, 7, day, hour, minute, second, tzinfo=IST_FALLBACK).timestamp() * 1000
-    )
+    return int(datetime(2026, 7, day, hour, minute, second, tzinfo=IST_FALLBACK).timestamp() * 1000)
 
 
 def _decision(
@@ -80,9 +78,7 @@ def test_broker_polling_is_strictly_windowed_and_rate_limited():
 
 def test_capture_window_starts_ready_session_and_stops_before_eod():
     state = AutomationState()
-    state, actions = _decision(
-        _ms(21, 9, 0), state, has_session=True, is_capture_ready=True
-    )
+    state, actions = _decision(_ms(21, 9, 0), state, has_session=True, is_capture_ready=True)
     assert actions == (ACTION_START_CAPTURE,)
 
     state, actions = _decision(
@@ -238,9 +234,7 @@ def test_acquire_session_falls_back_to_prior_rate_when_fetch_unavailable(tmp_pat
 def test_rejected_previous_token_falls_back_to_broker_and_reuses_rate(tmp_path):
     save_session(
         tmp_path,
-        SessionState(
-            "2026-07-20", "OLD", 0.065, 1, 1, risk_free_rate_as_of="2026-07-20"
-        ),
+        SessionState("2026-07-20", "OLD", 0.065, 1, 1, risk_free_rate_as_of="2026-07-20"),
     )
     validated: list[str] = []
 
@@ -345,9 +339,7 @@ async def test_automation_dispatches_broker_start_stop_then_eod_in_order(tmp_pat
 
         def acquire_broker_session(self):
             events.append("broker")
-            session_holder["state"] = SimpleNamespace(
-                access_token="TOKEN", capture_ready=True
-            )
+            session_holder["state"] = SimpleNamespace(access_token="TOKEN", capture_ready=True)
             return session_holder["state"]
 
     class FakeCapture:
@@ -589,9 +581,7 @@ async def test_eod_is_skipped_when_capture_cannot_prove_writer_flush(tmp_path):
     )
 
 
-async def test_automation_loop_survives_and_redacts_unexpected_tick_error(
-    tmp_path, caplog
-):
+async def test_automation_loop_survives_and_redacts_unexpected_tick_error(tmp_path, caplog):
     settings = SimpleNamespace(
         timezone="Asia/Kolkata",
         market_open="09:00",
@@ -625,18 +615,13 @@ async def test_automation_loop_survives_and_redacts_unexpected_tick_error(
     await asyncio.wait_for(automation.run(stop_event), timeout=0.2)
 
     assert calls == 2
-    assert automation.status()["last_error"] == (
-        "daily automation tick failed; retrying"
-    )
+    assert automation.status()["last_error"] == ("daily automation tick failed; retrying")
     assert "SESSION_SECRET_MUST_NOT_ESCAPE" not in caplog.text
-
 
 
 def test_configured_market_holiday_never_polls_or_captures():
     state = AutomationState()
-    calendar = TradingCalendar(
-        holidays={"2026-07-21"}, market_open="09:00", market_close="15:30"
-    )
+    calendar = TradingCalendar(holidays={"2026-07-21"}, market_open="09:00", market_close="15:30")
 
     for hour, minute in ((8, 30), (9, 0), (12, 0), (15, 30)):
         state, actions = decide_automation(
@@ -653,9 +638,7 @@ def test_configured_market_holiday_never_polls_or_captures():
 
 
 def test_invalidating_current_session_preserves_rate_and_rejects_stale_token(tmp_path):
-    state = SessionState(
-        "2026-07-21", "EXPIRED", 0.065, 1, 1, risk_free_rate_as_of="2026-07-20"
-    )
+    state = SessionState("2026-07-21", "EXPIRED", 0.065, 1, 1, risk_free_rate_as_of="2026-07-20")
     save_session(tmp_path, state)
     service = SessionService(
         _settings(tmp_path),

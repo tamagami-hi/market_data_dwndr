@@ -150,14 +150,10 @@ def test_same_count_different_strikes_are_distinguishable(tmp_path):
         assert len(reader) == 4
         for i in (0, 1):
             np.testing.assert_array_equal(reader.frame(i).strikes, axis_a)
-            np.testing.assert_array_equal(
-                reader.frame(i).calls.columns["ltp"], axis_a + 1
-            )
+            np.testing.assert_array_equal(reader.frame(i).calls.columns["ltp"], axis_a + 1)
         for i in (2, 3):
             np.testing.assert_array_equal(reader.frame(i).strikes, axis_b)
-            np.testing.assert_array_equal(
-                reader.frame(i).calls.columns["ltp"], axis_b + 2
-            )
+            np.testing.assert_array_equal(reader.frame(i).calls.columns["ltp"], axis_b + 2)
 
 
 def test_an_oscillating_axis_returns_to_its_original_strikes(tmp_path):
@@ -212,26 +208,20 @@ def test_random_access_resolves_the_axis_on_both_sides_of_a_transition(tmp_path)
 
 def test_a_wing_that_does_not_match_the_strike_vector_is_rejected():
     strikes = _axis(5)
-    frame = IndexFrame(
-        1_000, 0, 0, 0, RawBlock.zeros(5), strikes, RawBlock.zeros(4)
-    )
+    frame = IndexFrame(1_000, 0, 0, 0, RawBlock.zeros(5), strikes, RawBlock.zeros(4))
     with pytest.raises(ValueError, match="length != 5"):
         encode_index_frame(frame)
 
 
 def test_a_strike_vector_that_does_not_match_the_wings_is_rejected():
-    frame = IndexFrame(
-        1_000, 0, 0, 0, RawBlock.zeros(5), _axis(4), RawBlock.zeros(5)
-    )
+    frame = IndexFrame(1_000, 0, 0, 0, RawBlock.zeros(5), _axis(4), RawBlock.zeros(5))
     with pytest.raises(ValueError, match="length != 4"):
         encode_index_frame(frame)
 
 
 def test_an_unsorted_axis_is_rejected():
     strikes = _axis(5)[::-1].copy()  # descending
-    frame = IndexFrame(
-        1_000, 0, 0, 0, RawBlock.zeros(5), strikes, RawBlock.zeros(5)
-    )
+    frame = IndexFrame(1_000, 0, 0, 0, RawBlock.zeros(5), strikes, RawBlock.zeros(5))
     with pytest.raises(ValueError, match="strictly ascending"):
         encode_index_frame(frame)
 
@@ -239,26 +229,20 @@ def test_an_unsorted_axis_is_rejected():
 def test_a_duplicated_strike_is_rejected():
     """Two positions claiming one strike makes the axis ambiguous."""
     strikes = np.array([100, 200, 200, 300, 400], dtype=np.int64)
-    frame = IndexFrame(
-        1_000, 0, 0, 0, RawBlock.zeros(5), strikes, RawBlock.zeros(5)
-    )
+    frame = IndexFrame(1_000, 0, 0, 0, RawBlock.zeros(5), strikes, RawBlock.zeros(5))
     with pytest.raises(ValueError, match="strictly ascending"):
         encode_index_frame(frame)
 
 
 def test_an_axis_above_the_maximum_is_rejected():
     n = MAX_STRIKES_PER_FRAME + 1
-    frame = IndexFrame(
-        1_000, 0, 0, 0, RawBlock.zeros(n), _axis(n), RawBlock.zeros(n)
-    )
+    frame = IndexFrame(1_000, 0, 0, 0, RawBlock.zeros(n), _axis(n), RawBlock.zeros(n))
     with pytest.raises(ValueError, match=f"above the {MAX_STRIKES_PER_FRAME} maximum"):
         encode_index_frame(frame)
 
 
 def test_an_empty_axis_is_rejected():
-    frame = IndexFrame(
-        1_000, 0, 0, 0, RawBlock.zeros(0), _axis(0), RawBlock.zeros(0)
-    )
+    frame = IndexFrame(1_000, 0, 0, 0, RawBlock.zeros(0), _axis(0), RawBlock.zeros(0))
     with pytest.raises(ValueError, match="must carry its axis"):
         encode_index_frame(frame)
 
@@ -400,7 +384,12 @@ def test_a_day_with_axis_changes_compresses_to_one_archive(tmp_path):
 
     with IndexBinReader(zst) as reader:
         assert [reader.frame(i).axis_length() for i in range(len(reader))] == [
-            94, 94, 92, 92, 101, 101,
+            94,
+            94,
+            92,
+            92,
+            101,
+            101,
         ]
         for i in range(len(reader)):
             frame = reader.frame(i)

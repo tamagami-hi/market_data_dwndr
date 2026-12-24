@@ -122,6 +122,39 @@ def contracts() -> list[Listed]:
     return found
 
 
+def commodities() -> list[Listed]:
+    """MCX: two underlyings, each with two futures and options on the nearer one."""
+    found, security = [], 60_000
+    for name, first, step, options, futures in (
+        ("CRUDEOIL", 5_300.0, 50.0, date(2027, 1, 14), (date(2027, 1, 19), date(2027, 2, 19))),
+        ("GOLDM", 98_500.0, 100.0, date(2026, 12, 29), (date(2027, 1, 5), date(2027, 2, 5))),
+    ):
+        for expiry in futures:
+            symbol = f"MCX:{name}{_code(expiry, True)}FUT"
+            found.append(Listed(symbol, "MCX", "future", name, security, "", "", expiry))
+            security += 1
+        for n in range(4):
+            for side in ("CE", "PE"):
+                strike = first + n * step
+                symbol = f"MCX:{name}{_code(options, True)}{strike:g}{side}"
+                given = (security, "", "", options, strike, side)
+                found.append(Listed(symbol, "MCX", "option", name, *given))
+                security += 1
+    return found
+
+
+def commodity_candles(item: Listed) -> list[list]:
+    """From nine in the morning to five to midnight, over every day."""
+    rows = []
+    for number, day in enumerate((BEFORE, *DAYS)):
+        if day > item.expiry or (item.security % 7 == 3 and number == 2):
+            continue
+        clock = ("09:00", "09:01", "17:30", "23:29", "23:54")[item.security % 3 :]
+        base = 5_000.0 if item.kind == "future" else 40.0 + item.security % 9
+        rows += [_row(at(day, c), base + number, n, 10 * n, 500 + n) for n, c in enumerate(clock)]
+    return rows
+
+
 def everything() -> list[Listed]:
     return [*INDICES, *STOCKS, *contracts()]
 
@@ -208,6 +241,22 @@ def dhan_rows(day: date) -> list[dict[str, str]]:
         else:
             kind, flag = "OPTSTK" if of_stock else "OPTIDX", "M" if item.monthly else "W"
             rows.append(option(*given, item.strike, item.side, kind=kind, flag=flag))
+    return rows
+
+
+def dhan_commodities(day: date) -> list[dict[str, str]]:
+    """MCX's part of Dhan's list on ``day``."""
+    from dhan_world import future, option
+
+    rows = []
+    for item in commodities():
+        if item.expiry < day:
+            continue
+        given = ("MCX", item.security, item.name, item.expiry.isoformat())
+        if item.kind == "future":
+            rows.append(future(*given, kind="FUTCOM", segment="M"))
+        else:
+            rows.append(option(*given, item.strike, item.side, kind="OPTFUT", segment="M"))
     return rows
 
 

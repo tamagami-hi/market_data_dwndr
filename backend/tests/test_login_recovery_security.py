@@ -109,17 +109,13 @@ def test_wrong_credential_is_rejected(tmp_path, verb, path, body):
 def test_a_valid_origin_is_not_sufficient_on_its_own(tmp_path):
     """The Origin header is browser-only and forgeable; it must not authorize anything."""
     client = _client(_service(tmp_path), token=None)
-    response = client.post(
-        "/api/auth/login/start", headers={"Origin": "http://localhost:3000"}
-    )
+    response = client.post("/api/auth/login/start", headers={"Origin": "http://localhost:3000"})
     assert response.status_code == 401
 
 
 def test_login_url_also_requires_the_operator_credential(tmp_path):
     """It discloses the configured KITE_API_KEY and only an operator needs it."""
-    assert _client(_service(tmp_path), token=None).get(
-        "/api/auth/login-url"
-    ).status_code == 401
+    assert _client(_service(tmp_path), token=None).get("/api/auth/login-url").status_code == 401
 
 
 def test_routes_fail_closed_when_no_operator_credential_is_configured(tmp_path):
@@ -155,9 +151,7 @@ def test_browser_oauth_recovery_still_works_for_an_authorized_operator(tmp_path)
         service.settings.state_dir,
         SessionState(service.trading_date(), "ACCESS", 0.07, 1, 1),
     )
-    response = client.post(
-        "/api/auth/login", json={"request_token": "rt", "risk_free_rate": 0.07}
-    )
+    response = client.post("/api/auth/login", json={"request_token": "rt", "risk_free_rate": 0.07})
     assert response.status_code == 200
     assert response.json()["authenticated"] is True
 
@@ -165,9 +159,7 @@ def test_browser_oauth_recovery_still_works_for_an_authorized_operator(tmp_path)
 def test_an_unauthorized_login_is_stopped_before_the_token_exchange(tmp_path):
     """401 rather than 502: rejection happens before any upstream Kite contact."""
     client = _client(_service(tmp_path), token=None)
-    response = client.post(
-        "/api/auth/login", json={"request_token": "rt", "risk_free_rate": 0.07}
-    )
+    response = client.post("/api/auth/login", json={"request_token": "rt", "risk_free_rate": 0.07})
     assert response.status_code == 401
 
 

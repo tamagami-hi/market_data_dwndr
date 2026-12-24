@@ -30,8 +30,14 @@ def test_assemble_and_write_index_history(tmp_path):
     strikes = [2_450_000, 2_460_000]  # paise
     cal = TradingCalendar()
     contracts = [
-        ContractSeries("CE", 2_450_000, [_candle(_ms(9, 15), 120.0, oi=500, vol=10),
-                                         _candle(_ms(9, 16), 121.0, oi=510, vol=12)]),
+        ContractSeries(
+            "CE",
+            2_450_000,
+            [
+                _candle(_ms(9, 15), 120.0, oi=500, vol=10),
+                _candle(_ms(9, 16), 121.0, oi=510, vol=12),
+            ],
+        ),
         ContractSeries("PE", 2_460_000, [_candle(_ms(9, 15), 88.0, oi=700)]),
     ]
     frames_by_date = assemble_index_history(strikes, contracts, cal)
@@ -60,8 +66,7 @@ def test_assemble_and_write_index_history(tmp_path):
 def test_assemble_and_write_stock_history(tmp_path):
     cal = TradingCalendar()
     refs = [
-        StockRef("RELIANCE", "RELIANCE", 738561, 250,
-                 [FutureRef(1001, "2026-07-31", 250)]),
+        StockRef("RELIANCE", "RELIANCE", 738561, 250, [FutureRef(1001, "2026-07-31", 250)]),
     ]
     series = [
         StockContractSeries(0, "spot", [_candle(_ms(9, 15), 2950.0, oi=0, vol=100)]),

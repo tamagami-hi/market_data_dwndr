@@ -129,7 +129,6 @@ def test_bootstrap_raises_when_nothing_discovered(tmp_path):
         )
 
 
-
 def test_bootstrap_propagates_rest_authentication_failure(tmp_path):
     from app.kite.errors import KiteAuthenticationError
 
@@ -145,7 +144,6 @@ def test_bootstrap_propagates_rest_authentication_failure(tmp_path):
             quote_fn=rejected_quote,
             clock=lambda: 1_753_070_400_000,
         )
-
 
 
 # --- restart-first recovery wiring --------------------------------------------
@@ -232,7 +230,6 @@ def test_arm_delay_of_zero_arms_at_market_open(tmp_path):
     assert engine.recovery_armed(_at("09:00")) is False
 
 
-
 # --- subscription planning ----------------------------------------------------
 
 
@@ -287,7 +284,6 @@ def test_subscription_capacity_is_exposed_in_transport_telemetry(tmp_path):
     assert "queue_depth" in transport
 
 
-
 def test_each_artifact_reports_its_own_phase_freshness_and_capture_state(tmp_path):
     """§20: a frozen index is invisible in the global signals, so artifacts answer for
     themselves — phase, whether a frame is owed, and their own last-update age."""
@@ -330,7 +326,6 @@ def test_an_artifact_outside_its_session_reports_inactive_without_being_a_fault(
         assert entry["capture_active"] is False
     # And the global feed health is INACTIVE rather than alarming.
     assert ctx.monitor.global_metrics(entries)["feed_health"] == "INACTIVE"
-
 
 
 # --- consolidated index-F&O domain --------------------------------------------
@@ -428,7 +423,6 @@ def test_index_fno_can_be_disabled_without_affecting_anything_else(tmp_path):
     # The existing domains are still present.
     assert "NIFTY" in ctx.engine.artifact_names()
     assert "STOCKS" in ctx.engine.artifact_names()
-
 
 
 def test_index_fno_appears_as_just_another_artifact_in_the_status_payload(tmp_path):

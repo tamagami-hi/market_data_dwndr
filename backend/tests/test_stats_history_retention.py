@@ -37,10 +37,22 @@ def _summary(index: int) -> dict:
         "missing_seconds": 100 - index % 100,
         "stale_feed_seconds": 100 - index % 100,
         "streams": [
-            {"underlying": name, "frames_written": 23_000, "frame_loss_pct": 0.4,
-             "file_bytes": 450_000_000}
-            for name in ("NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "SENSEX", "BANKEX",
-                         "STOCKS", "INDICES_FnO")
+            {
+                "underlying": name,
+                "frames_written": 23_000,
+                "frame_loss_pct": 0.4,
+                "file_bytes": 450_000_000,
+            }
+            for name in (
+                "NIFTY",
+                "BANKNIFTY",
+                "FINNIFTY",
+                "MIDCPNIFTY",
+                "SENSEX",
+                "BANKEX",
+                "STOCKS",
+                "INDICES_FnO",
+            )
         ],
     }
 
@@ -193,9 +205,7 @@ def test_the_paginated_endpoint_validates_its_parameters(monkeypatch, tmp_path, 
 
 def test_dashboard_stats_still_carry_only_the_recent_thirty(monkeypatch, tmp_path):
     _seed_history(tmp_path, 40)
-    monkeypatch.setattr(
-        stats_api, "get_settings", lambda: SimpleNamespace(stats_dir=tmp_path)
-    )
+    monkeypatch.setattr(stats_api, "get_settings", lambda: SimpleNamespace(stats_dir=tmp_path))
     payload = collect_stats(SimpleNamespace())
     assert len(payload["session_history"]) == 30
     assert payload["session_history"][0]["trading_date"] == _day(39)

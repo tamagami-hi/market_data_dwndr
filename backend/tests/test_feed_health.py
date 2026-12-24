@@ -64,17 +64,13 @@ def test_transport_staleness_outranks_artifact_staleness():
 
 def test_nothing_expected_is_inactive_not_unhealthy():
     """§23: market phase and feed health are independent. Silence off-session is fine."""
-    health = _classify(
-        capture_expected=False, transport_age_ms=900_000, content_age_ms=900_000
-    )
+    health = _classify(capture_expected=False, transport_age_ms=900_000, content_age_ms=900_000)
     assert health == HEALTH_INACTIVE
     assert is_fault(HEALTH_INACTIVE) is False
 
 
 def test_recovery_pending_outranks_the_underlying_signal():
-    health = _classify(
-        transport_age_ms=90_000, content_age_ms=90_000, recovery_pending=True
-    )
+    health = _classify(transport_age_ms=90_000, content_age_ms=90_000, recovery_pending=True)
     assert health == HEALTH_RECOVERY_PENDING
     assert is_fault(health) is True
 
@@ -82,10 +78,7 @@ def test_recovery_pending_outranks_the_underlying_signal():
 def test_recovery_abandoned_outranks_everything_including_inactive():
     """Once the budget is spent the operator must keep seeing it, even after the close."""
     assert _classify(recovery_abandoned=True) == HEALTH_RECOVERY_ABANDONED
-    assert (
-        _classify(capture_expected=False, recovery_abandoned=True)
-        == HEALTH_RECOVERY_ABANDONED
-    )
+    assert _classify(capture_expected=False, recovery_abandoned=True) == HEALTH_RECOVERY_ABANDONED
 
 
 def test_a_startup_with_no_signals_yet_is_healthy_not_alarming():

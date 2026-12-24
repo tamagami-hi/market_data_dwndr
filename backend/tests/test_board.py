@@ -14,17 +14,35 @@ from app.stocks.board import (
 
 def _eq(symbol: str, token: int, lot: int) -> Instrument:
     return Instrument(
-        instrument_token=token, exchange_token=token, tradingsymbol=symbol, name=symbol,
-        last_price=0.0, expiry="", strike=0.0, tick_size=0.05, lot_size=lot,
-        instrument_type="EQ", segment="NSE", exchange="NSE",
+        instrument_token=token,
+        exchange_token=token,
+        tradingsymbol=symbol,
+        name=symbol,
+        last_price=0.0,
+        expiry="",
+        strike=0.0,
+        tick_size=0.05,
+        lot_size=lot,
+        instrument_type="EQ",
+        segment="NSE",
+        exchange="NSE",
     )
 
 
 def _fut(name: str, token: int, expiry: str, lot: int) -> Instrument:
     return Instrument(
-        instrument_token=token, exchange_token=token, tradingsymbol=f"{name}{expiry}FUT",
-        name=name, last_price=0.0, expiry=expiry, strike=0.0, tick_size=0.05, lot_size=lot,
-        instrument_type="FUT", segment="NFO-FUT", exchange="NFO",
+        instrument_token=token,
+        exchange_token=token,
+        tradingsymbol=f"{name}{expiry}FUT",
+        name=name,
+        last_price=0.0,
+        expiry=expiry,
+        strike=0.0,
+        tick_size=0.05,
+        lot_size=lot,
+        instrument_type="FUT",
+        segment="NFO-FUT",
+        exchange="NFO",
     )
 
 
@@ -95,7 +113,6 @@ def test_build_board_token_map_routing():
     assert token_map[1003].leg == "fut_far"
     # NIFTY future token was excluded from the board entirely.
     assert 3001 not in token_map
-
 
 
 # --- STOCK_UNIVERSE parsing + discovery bootstrap ----------------------------

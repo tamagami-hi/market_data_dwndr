@@ -51,9 +51,7 @@ def test_a_universe_within_budget_stays_on_one_connection():
 
 def test_crossing_the_safe_threshold_plans_shards_without_reaching_the_hard_limit():
     """The margin exists so the decision arrives before a subscribe is rejected."""
-    plan = plan_subscriptions(
-        {"ALL": _tokens(1, 2_800)}, limit=3_000, safety_margin_pct=10
-    )
+    plan = plan_subscriptions({"ALL": _tokens(1, 2_800)}, limit=3_000, safety_margin_pct=10)
 
     assert plan.over_safe_threshold is True  # 2800 > 2700
     assert plan.token_count < plan.limit  # ...but still under the broker's hard limit
@@ -138,7 +136,6 @@ def test_room_for_an_index_fno_domain_is_answerable_from_the_plan():
     )
     assert with_index_fno.token_count == 1_640
     assert with_index_fno.over_safe_threshold is False
-
 
 
 # --- capacity guard for the deployed six-index universe -----------------------

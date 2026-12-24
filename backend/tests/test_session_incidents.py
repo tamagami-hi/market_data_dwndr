@@ -193,7 +193,11 @@ async def _replay_2026_11_05(tmp_path) -> SimpleNamespace:
     final_summary = {k: v for k, v in PROD_SUMMARY.items() if k != "escalations"}
     final_summary["escalations"] = 0  # what the engine reported that day
     last = _process(
-        settings, clock, tokens=2000, run_fn=run_until_stopped, feed_live=True,
+        settings,
+        clock,
+        tokens=2000,
+        run_fn=run_until_stopped,
+        feed_live=True,
         summary=final_summary,
     )
     clock.now = _t(14, 10, 45)
@@ -210,17 +214,32 @@ async def _replay_2026_11_05(tmp_path) -> SimpleNamespace:
             "data_loss_pct": 13.79,
             "worst_artifact": "NIFTY",
             "artifact_count": 8,
-            "artifacts": {"NIFTY": {"scheduled_seconds": 23_100, "captured_seconds": 19_914,
-                                    "missing_seconds": 3_186, "gap_count": 3}},
+            "artifacts": {
+                "NIFTY": {
+                    "scheduled_seconds": 23_100,
+                    "captured_seconds": 19_914,
+                    "missing_seconds": 3_186,
+                    "gap_count": 3,
+                }
+            },
         },
     )
     incidents.record_incident(
-        tmp_path, DAY, incidents.KIND_EOD, _t(15, 42), status="ok", files=8,
-        archive_data_loss_pct=13.79, worst_artifact="NIFTY", artifact_count=8,
+        tmp_path,
+        DAY,
+        incidents.KIND_EOD,
+        _t(15, 42),
+        status="ok",
+        files=8,
+        archive_data_loss_pct=13.79,
+        worst_artifact="NIFTY",
+        artifact_count=8,
     )
     incidents.record_incident(tmp_path, DAY, incidents.KIND_PROCESS_START, _t(18, 53))
     [row] = describe_rows(
-        stats_store.session_history(tmp_path), settings=settings, stats_dir=tmp_path,
+        stats_store.session_history(tmp_path),
+        settings=settings,
+        stats_dir=tmp_path,
         now_ms=_t(23, 0),
     )
     return SimpleNamespace(row=row, ledger=incidents.load_incidents(tmp_path, DAY))
@@ -278,7 +297,8 @@ async def test_replay_ledger_collapses_the_loop_without_losing_a_single_count(tm
     assert ledger["counts"]["process_start"] == 104
     assert ledger["counts"]["capture_failed"] == 102
     loop = next(
-        e for e in ledger["entries"]
+        e
+        for e in ledger["entries"]
         if e["kind"] == "capture_failed" and e["exception"] == "TickerConnectFailed"
     )
     assert loop["count"] == 100
@@ -304,10 +324,24 @@ COLLAPSE_GAP = incidents.COLLAPSE_WINDOW_MS + 1
 
 
 def test_repeats_far_apart_stay_separate_incidents(tmp_path):
-    incidents.append_incident(tmp_path, DAY, incidents.KIND_CAPTURE_FAILED, _t(10, 23),
-                              exception="CaptureStalledError", feed_live=True, process_exit=True)
-    incidents.append_incident(tmp_path, DAY, incidents.KIND_CAPTURE_FAILED, _t(14, 10),
-                              exception="CaptureStalledError", feed_live=True, process_exit=True)
+    incidents.append_incident(
+        tmp_path,
+        DAY,
+        incidents.KIND_CAPTURE_FAILED,
+        _t(10, 23),
+        exception="CaptureStalledError",
+        feed_live=True,
+        process_exit=True,
+    )
+    incidents.append_incident(
+        tmp_path,
+        DAY,
+        incidents.KIND_CAPTURE_FAILED,
+        _t(14, 10),
+        exception="CaptureStalledError",
+        feed_live=True,
+        process_exit=True,
+    )
     entries = incidents.load_incidents(tmp_path, DAY)["entries"]
     assert [e["count"] for e in entries] == [1, 1]
 
@@ -329,12 +363,26 @@ def test_recording_never_raises(tmp_path):
 
 
 def test_ledger_round_trips_as_json(tmp_path):
-    incidents.append_incident(tmp_path, DAY, incidents.KIND_CAPTURE_START, 1,
-                              tokens=5, skipped_indices=("NIFTY",), quote_error_type=None)
+    incidents.append_incident(
+        tmp_path,
+        DAY,
+        incidents.KIND_CAPTURE_START,
+        1,
+        tokens=5,
+        skipped_indices=("NIFTY",),
+        quote_error_type=None,
+    )
     raw = json.loads(incidents.incident_ledger_path(tmp_path, DAY).read_text())
     assert raw["entries"][0]["skipped_indices"] == ["NIFTY"]
-    incidents.append_incident(tmp_path, DAY, incidents.KIND_CAPTURE_START, 2,
-                              tokens=5, skipped_indices=["NIFTY"], quote_error_type=None)
+    incidents.append_incident(
+        tmp_path,
+        DAY,
+        incidents.KIND_CAPTURE_START,
+        2,
+        tokens=5,
+        skipped_indices=["NIFTY"],
+        quote_error_type=None,
+    )
     assert incidents.load_incidents(tmp_path, DAY)["entries"][0]["count"] == 2
 
 
@@ -375,12 +423,23 @@ def test_a_maintenance_window_is_attributed_to_maintenance():
 
 def test_a_dataset_skipped_all_day_degrades_an_otherwise_complete_day():
     ledger = _ledger(
-        (incidents.KIND_CAPTURE_START, _t(9, 10), {"tokens": 1900, "skipped_indices": ["NIFTY"],
-                                                   "skip_reasons": {"NIFTY": "spot must be > 0"}}),
+        (
+            incidents.KIND_CAPTURE_START,
+            _t(9, 10),
+            {
+                "tokens": 1900,
+                "skipped_indices": ["NIFTY"],
+                "skip_reasons": {"NIFTY": "spot must be > 0"},
+            },
+        ),
         (incidents.KIND_CAPTURE_STOPPED, _t(15, 40), {"reason": "market_close", "clean": True}),
     )
-    summary = {"trading_date": DAY, "scheduled_seconds": 23_100,
-               "scheduled_seconds_elapsed": 23_100, "captured_seconds": 23_100}
+    summary = {
+        "trading_date": DAY,
+        "scheduled_seconds": 23_100,
+        "scheduled_seconds_elapsed": 23_100,
+        "captured_seconds": 23_100,
+    }
     row = describe_session(summary, ledger=ledger, window=WINDOW, now_ms=_t(23, 0))
     assert row["completeness_pct"] == 100.0
     assert row["outcome"] == OUTCOME_DEGRADED
@@ -396,20 +455,32 @@ def test_without_a_ledger_engine_buckets_are_kept_and_counts_are_unknown():
 
 
 def test_a_worse_archive_figure_decides_the_outcome():
-    summary = {"trading_date": DAY, "scheduled_seconds": 23_100,
-               "scheduled_seconds_elapsed": 23_100, "captured_seconds": 23_100}
-    reconciliation = {"trading_date": DAY, "data_loss_pct": 7.5, "worst_artifact": "STOCKS",
-                      "artifact_count": 8, "artifacts": {}}
-    row = describe_session(summary, reconciliation=reconciliation, window=WINDOW,
-                           now_ms=_t(23, 0))
+    summary = {
+        "trading_date": DAY,
+        "scheduled_seconds": 23_100,
+        "scheduled_seconds_elapsed": 23_100,
+        "captured_seconds": 23_100,
+    }
+    reconciliation = {
+        "trading_date": DAY,
+        "data_loss_pct": 7.5,
+        "worst_artifact": "STOCKS",
+        "artifact_count": 8,
+        "artifacts": {},
+    }
+    row = describe_session(summary, reconciliation=reconciliation, window=WINDOW, now_ms=_t(23, 0))
     assert row["outcome"] == OUTCOME_PARTIAL
     assert row["outcome_basis"] == "archive"
     assert row["archive_completeness_pct"] == 92.5
 
 
 def test_an_unfinished_day_is_measured_against_elapsed_time():
-    summary = {"trading_date": DAY, "scheduled_seconds": 23_100,
-               "scheduled_seconds_elapsed": 3_600, "captured_seconds": 3_600}
+    summary = {
+        "trading_date": DAY,
+        "scheduled_seconds": 23_100,
+        "scheduled_seconds_elapsed": 3_600,
+        "captured_seconds": 3_600,
+    }
     row = describe_session(summary, window=WINDOW, now_ms=_t(10, 15))
     assert row["final"] is False
     assert row["completeness_basis_seconds"] == 3_600
@@ -449,9 +520,11 @@ def test_session_window_reports_an_operator_special_session(tmp_path):
     store = MarketOverrideStore(tmp_path / "market_calendar.json")
     market_overrides.install(store)
     try:
-        store.save(store.load().with_special(
-            SpecialSession.create("2026-11-08", "14:20", "15:30", "13:00", 5, "Diwali muhurat")
-        ))
+        store.save(
+            store.load().with_special(
+                SpecialSession.create("2026-11-08", "14:20", "15:30", "13:00", 5, "Diwali muhurat")
+            )
+        )
         window = session_window_for(_settings(tmp_path), "2026-11-08")
     finally:
         market_overrides.install(None)
@@ -467,8 +540,11 @@ def test_a_restart_into_a_usable_session_ends_the_token_wait():
         (incidents.KIND_CAPTURE_START, _t(9, 10), {"tokens": 2034, "skipped_indices": []}),
         (incidents.KIND_AUTH_STATE, _t(10, 0), {"state": "NO_SESSION", "error": None}),
         (incidents.KIND_CAPTURE_START, _t(10, 1), {"tokens": 2034, "skipped_indices": []}),
-        (incidents.KIND_CAPTURE_FAILED, _t(12, 0),
-         {"exception": "CaptureStalledError", "feed_live": True, "process_exit": True}),
+        (
+            incidents.KIND_CAPTURE_FAILED,
+            _t(12, 0),
+            {"exception": "CaptureStalledError", "feed_live": True, "process_exit": True},
+        ),
         (incidents.KIND_CAPTURE_START, _t(12, 1), {"tokens": 2034, "skipped_indices": []}),
     )
     analysis = analyze_incidents(ledger, [(_t(9, 15), _t(15, 40))], _t(23, 0))

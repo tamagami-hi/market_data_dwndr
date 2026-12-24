@@ -95,8 +95,7 @@ def test_index_table_sequence_increments():
 
 def _depth5(base_price: float):
     return [
-        {"price": base_price - i * 0.05, "quantity": 100 + i, "orders": i + 1}
-        for i in range(5)
+        {"price": base_price - i * 0.05, "quantity": 100 + i, "orders": i + 1} for i in range(5)
     ]
 
 

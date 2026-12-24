@@ -6,6 +6,7 @@ It imports that checkout's ``tools/fyers`` (nothing in it is changed), feeds it 
 market of ``tests/dhan_tree.py`` as FYERS answers, and keeps the files it writes:
 
     tree.json.gz     every day file of the market: path -> base64
+    mcx.json.gz      the same for MCX's commodities
     writers.json     small single files with the candles they were made from
 """
 
@@ -33,11 +34,15 @@ from tools.fyers.candles import (  # noqa: E402
 )
 from tools.fyers.chain import candle, side  # noqa: E402
 from tools.fyers.chainfile import ChainFrame, ChainHeader, encode_chain  # noqa: E402
-from tools.fyers.dayfile import frames_of, write_day  # noqa: E402
+from tools.fyers.dayfile import frames_of  # noqa: E402
 from tools.fyers.expiries import write_expiries  # noqa: E402
+from tools.fyers.fno import write_fno  # noqa: E402
+from tools.fyers.fno_command import LEVEL  # noqa: E402
+from tools.fyers.fnobook import places_of  # noqa: E402
+from tools.fyers.fnorecords import Range  # noqa: E402
 from tools.fyers.frames import write_frames  # noqa: E402
 from tools.fyers.groups import CHAIN, groups  # noqa: E402
-from tools.fyers.ist import day_end, day_start, ist_day  # noqa: E402
+from tools.fyers.ist import day_end, day_start  # noqa: E402
 from tools.fyers.kept import KeptPlaces  # noqa: E402
 from tools.fyers.ladder import STEPS  # noqa: E402
 from tools.fyers.masters import (  # noqa: E402
@@ -50,7 +55,7 @@ from tools.fyers.masters import (  # noqa: E402
     Listing,
     Master,
 )
-from tools.fyers.names import folder_name  # noqa: E402
+from tools.fyers.names import roots  # noqa: E402
 from tools.fyers.rawstore import Raw, Zstd  # noqa: E402
 
 MINUTE = STEPS[0]
@@ -99,17 +104,20 @@ def fill(raw: Raw) -> None:
     for item in market.everything():
         rows = market.candles(item)
         if item.expiry is None:
+            state = "ok" if rows else "no_data"
+            body = {"s": state, "candles": [row[:6] for row in rows]}
             key = f"1MIN/history/{item.fyers}/{span}"
-            rows = [row[:6] for row in rows]
+            raw.keep(key, json.dumps(body), state, len(rows))
         else:
             place = f"{spots[(item.exchange, item.name)]}/{item.expiry}/{item.fyers}"
-            key = f"1MIN/history-oi/{place}/{span}"
-        state = "ok" if rows else "no_data"
-        body = {"s": state, "candles": rows}
-        if item.expiry is not None:
-            names = ("timestamp", "open", "high", "low", "close", "volume", "open_interest")
-            body["columns"] = list(names)
-        raw.keep(key, json.dumps(body), state, len(rows))
+            keep_contract(raw, f"1MIN/history-oi/{place}/{span}", rows)
+
+
+def keep_contract(raw: Raw, key: str, rows: list) -> None:
+    names = ("timestamp", "open", "high", "low", "close", "volume", "open_interest")
+    state = "ok" if rows else "no_data"
+    body = {"s": state, "candles": rows, "columns": list(names)}
+    raw.keep(key, json.dumps(body), state, len(rows))
 
 
 def tree() -> dict[str, str]:
@@ -126,42 +134,47 @@ def tree() -> dict[str, str]:
             if group.segment == CHAIN:
                 index = [item for _, item in group.selected(places)]
                 write_expiries(raw, out, group, index, MINUTE, (first, last), codec, say)
-        write_wide(out, codec)
-        return {
-            path.relative_to(out).as_posix(): base64.b64encode(path.read_bytes()).decode()
-            for path in sorted((out / "1MIN").rglob("*.zst"))
-        }
+        found = read_tree(out)
+    spots = {(i.exchange, i.name): i.fyers for i in (*market.INDICES, *market.STOCKS)}
+    held = [
+        (spots[(item.exchange, item.name)], item, market.candles(item))
+        for item in market.contracts()
+    ]
+    return dict(sorted((found | wide(held, lists)).items()))
 
 
-def write_wide(out: Path, codec: ZstdChecked) -> None:
-    """The FNO files (E32): every contract that traded, sorted by symbol."""
-    lines: dict[tuple, dict[str, tuple]] = {}
-    for item in market.contracts():
-        for row in market.candles(item):
-            day = ist_day(row[0])
-            if day in market.DAYS:
-                line = lines.setdefault((item.exchange, item.name, day), {})
-                line.setdefault(item.fyers, (item, []))[1].append(row)
-    for (exchange, name, day), held in lines.items():
-        listed = tuple(
-            Instrument(
-                symbol,
-                item.kind,
-                item.expiry.isoformat(),
-                round(item.strike * 100),
-                item.side,
-            )
-            for symbol, (item, _) in sorted(held.items())
-        )
-        header = CandleHeader("1MIN", f"{day}", "FNO", exchange, name, "fyers", listed)
-        table = {
-            symbol: {
-                row[0]: [7, *(round(p * 100) for p in row[1:5]), *row[5:], *GREEKS] for row in rows
-            }
-            for symbol, (_, rows) in held.items()
-        }
-        path = out / "1MIN" / "FNO" / exchange / folder_name(name) / f"{day:%Y}"
-        write_day(path / f"{day}.bin.zst", header, table, codec)
+def commodities() -> dict[str, str]:
+    held = [(f"MCX:{i.name}", i, market.commodity_candles(i)) for i in market.commodities()]
+    return wide(held, {})
+
+
+def read_tree(out: Path) -> dict[str, str]:
+    return {
+        path.relative_to(out).as_posix(): base64.b64encode(path.read_bytes()).decode()
+        for path in sorted((out / "1MIN").rglob("*.zst"))
+    }
+
+
+def wide(held: list[tuple], lists: dict[str, Master]) -> dict[str, str]:
+    """What ``tools.fyers fno`` writes, FNO and MCX's futures alone.
+
+    Every contract is kept as an answer of the ``expired`` endpoint, which gives each by
+    itself. Of a live future ``fno`` takes only the days after the last expiry, because
+    FYERS' history of one is by rank; the market here has no such copies.
+    """
+    with tempfile.TemporaryDirectory() as folder:
+        out = Path(folder)
+        raw = Raw(out, Zstd())
+        for underlying, item, rows in held:
+            last = min(item.expiry, market.DAYS[-1])
+            span = f"{day_start(market.BEFORE)}-{day_end(last)}"
+            place = f"{underlying}/{item.expiry}/{item.fyers}"
+            keep_contract(raw, f"1MIN/expired/{place}/{span}", rows)
+        places = KeptPlaces(raw, MINUTE)
+        chosen = places_of(places.underlyings, roots(lists))
+        span = Range(market.DAYS[0], market.DAYS[-1])
+        write_fno(raw, out, out, places, chosen, span, ZstdChecked(LEVEL), say)
+        return read_tree(out)
 
 
 def cells(rows: list[list]) -> dict[int, list]:
@@ -248,10 +261,10 @@ def writer_cases() -> list[dict]:
 
 def main() -> None:
     (HERE / "writers.json").write_text(json.dumps(writer_cases(), indent=1) + "\n")
-    found = tree()
-    packed = gzip.compress(json.dumps(found, indent=1).encode(), mtime=0)
-    (HERE / "tree.json.gz").write_bytes(packed)
-    print(len(found), "day files,", len(packed), "bytes")
+    for name, found in (("tree", tree()), ("mcx", commodities())):
+        packed = gzip.compress(json.dumps(found, indent=1).encode(), mtime=0)
+        (HERE / f"{name}.json.gz").write_bytes(packed)
+        print(name, len(found), "day files,", len(packed), "bytes")
 
 
 main()

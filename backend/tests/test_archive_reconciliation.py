@@ -186,16 +186,10 @@ def test_a_missing_file_is_a_total_loss_not_an_absent_obligation(tmp_path):
 
 def test_the_reconciliation_record_is_persisted_and_keyed_by_date(tmp_path):
     stats = tmp_path / "stats"
-    stats_store.record_reconciliation(
-        stats, {"trading_date": "2026-08-27", "data_loss_pct": 1.9}
-    )
-    stats_store.record_reconciliation(
-        stats, {"trading_date": "2026-08-28", "data_loss_pct": 14.69}
-    )
+    stats_store.record_reconciliation(stats, {"trading_date": "2026-08-27", "data_loss_pct": 1.9})
+    stats_store.record_reconciliation(stats, {"trading_date": "2026-08-28", "data_loss_pct": 14.69})
     # Re-recording a date replaces it rather than duplicating.
-    stats_store.record_reconciliation(
-        stats, {"trading_date": "2026-08-28", "data_loss_pct": 14.7}
-    )
+    stats_store.record_reconciliation(stats, {"trading_date": "2026-08-28", "data_loss_pct": 14.7})
 
     history = stats_store.load_reconciliation_history(stats)
     assert [r["trading_date"] for r in history] == ["2026-08-27", "2026-08-28"]
@@ -254,7 +248,6 @@ def test_session_summary_merges_generations_instead_of_replacing_them(tmp_path):
     assert row["generations"] == 2
 
 
-
 def test_the_2026_08_28_session_reconciles_to_the_real_loss_not_the_reported_one(tmp_path):
     """The regression this whole change exists for, reproduced at production scale.
 
@@ -267,7 +260,7 @@ def test_the_2026_08_28_session_reconciles_to_the_real_loss_not_the_reported_one
     (``last_grid_ms - first_grid_ms``) begins at the first frame the process wrote and so
     shrank to fit the outage. This asserts the archive-derived figure sees all of it.
     """
-    open_ms = 1_788_000_000_000              # stands in for 09:15:00
+    open_ms = 1_788_000_000_000  # stands in for 09:15:00
     session = ((open_ms, open_ms + 23_100_000),)  # 23,100 owed seconds
     late_start_s = 3_239
     gaps = {  # (offset from the first frame, length) — the three restart holes

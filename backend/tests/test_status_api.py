@@ -126,8 +126,16 @@ def test_status_unconfigured_backend():
 def test_collect_status_handles_capture_not_running():
     session, automation, _ = _running_state()
     controller = SimpleNamespace(
-        status=lambda: {"available": True, "running": False, "indices": [], "tokens": 0,
-                        "trading_date": None, "stocks": 0, "skipped_indices": [], "error": None},
+        status=lambda: {
+            "available": True,
+            "running": False,
+            "indices": [],
+            "tokens": 0,
+            "trading_date": None,
+            "stocks": 0,
+            "skipped_indices": [],
+            "error": None,
+        },
         monitor_snapshot=lambda: None,
     )
     snapshot = collect_status(

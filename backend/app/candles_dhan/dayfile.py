@@ -1,6 +1,6 @@
 """The two day-file schemas StrategySpace reads: ``candles`` v2 and ``candle-chain`` v1.
 
-A file is one zstd stream (level 17, checksum on) of ``[u32 length][payload]`` records: a
+A file is one zstd stream (checksum on) of ``[u32 length][payload]`` records: a
 header, then one frame for each minute in which anything has a candle. Every frame of a
 file has the same size, so the frames are one numpy array over the file's own buffer.
 
@@ -26,6 +26,9 @@ TIMEFRAME = "1MIN"
 SOURCE = "dhan"
 SUFFIX = ".bin.zst"
 ZSTD_LEVEL = 17
+# The wide files and MCX's: 17 takes fifteen times as long there and saves 6 to 9%.
+WIDE_LEVEL = 9
+WIDE, MCX = "FNO", "MCX"
 MAX_STRIKES = 101
 CANDLES_SCHEMA, CANDLES_VERSION = "candles", 2
 CHAIN_SCHEMA, CHAIN_VERSION = "candle-chain", 1
@@ -106,7 +109,8 @@ def candles_file(header: CandleHeader, rows: Sequence[np.ndarray]) -> bytes:
     frame = _candles_frame(len(rows))
     body, frames = _body(_candles_header(header), frame, stamps)
     _fill(frames, "", rows, stamps)
-    return _compress(body)
+    is_wide = header.segment == WIDE or header.exchange == MCX
+    return _compress(body, WIDE_LEVEL if is_wide else ZSTD_LEVEL)
 
 
 def chain_file(
@@ -360,8 +364,8 @@ def _fill_spot(frames: np.ndarray, prefix: str, rows: np.ndarray, stamps: np.nda
     frames[f"{prefix}flags"][at] = rows["flags"] & SPOT_FLAGS
 
 
-def _compress(body: bytearray) -> bytes:
-    return zstandard.ZstdCompressor(level=ZSTD_LEVEL, write_checksum=True).compress(body)
+def _compress(body: bytearray, level: int = ZSTD_LEVEL) -> bytes:
+    return zstandard.ZstdCompressor(level=level, write_checksum=True).compress(body)
 
 
 def _check_axis(strikes: Sequence[int]) -> None:

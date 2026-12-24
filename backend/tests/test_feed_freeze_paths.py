@@ -52,8 +52,14 @@ def _chain(n: int = 3) -> OptionChain:
     token_map[999_999] = Role(ROLE_SPOT)
     token_map[264_969] = Role(ROLE_VIX)
     return OptionChain(
-        "NIFTY", "2026-09-01", 2_250_000, 2_250_000,
-        strikes, call_tokens, put_tokens, token_map,
+        "NIFTY",
+        "2026-09-01",
+        2_250_000,
+        2_250_000,
+        strikes,
+        call_tokens,
+        put_tokens,
+        token_map,
     )
 
 
@@ -409,7 +415,6 @@ def test_send_timeout_is_short_enough_for_a_1hz_dashboard():
     assert 0 < SEND_TIMEOUT_S <= 5.0
 
 
-
 # --------------------------------------------------------------------------- #
 # 5. Ticker: an open-but-unsubscribed socket is a zombie, not a connection
 # --------------------------------------------------------------------------- #
@@ -507,9 +512,7 @@ async def test_an_exhausted_reconnect_ladder_flags_the_feed_unrecoverable(monkey
 
     monkeypatch.setattr("app.kite.ticker.RECOVERY_CONFIRM_TIMEOUT_S", 0.02)
     created: list[_Ticker] = []
-    bridge = TickerBridge(
-        "key", "tok", [1], ticker_factory=_factory(created, fail_all="subscribe")
-    )
+    bridge = TickerBridge("key", "tok", [1], ticker_factory=_factory(created, fail_all="subscribe"))
     bridge.bind_loop(asyncio.get_running_loop())
     bridge._start_ticker()
 
@@ -537,9 +540,7 @@ async def test_only_one_recovery_ladder_runs_at_a_time(monkeypatch):
 
     monkeypatch.setattr("app.kite.ticker.RECOVERY_CONFIRM_TIMEOUT_S", 0.02)
     created: list[_Ticker] = []
-    bridge = TickerBridge(
-        "key", "tok", [1], ticker_factory=_factory(created, fail_all="subscribe")
-    )
+    bridge = TickerBridge("key", "tok", [1], ticker_factory=_factory(created, fail_all="subscribe"))
     bridge.bind_loop(asyncio.get_running_loop())
     bridge._schedule_recovery("first")
     first = bridge._recovery_task

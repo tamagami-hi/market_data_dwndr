@@ -29,6 +29,8 @@ EXPIRY, WIDE = "EXPIRY", "FNO"
 
 Contents = dict[str, tuple[HeaderInstrument, np.ndarray]]
 _REMEMBERED = 4
+# The names alone are small: enough for every day one answer reaches back to.
+_NAMES_REMEMBERED = 100
 
 
 class Shelf:
@@ -36,6 +38,7 @@ class Shelf:
         self.out = out
         self.source = source
         self._read: OrderedDict[Path, tuple[str | None, Contents]] = OrderedDict()
+        self._names: OrderedDict[Path, tuple[str | None, frozenset[str]]] = OrderedDict()
 
     def path(self, folder: str, exchange: str, name: str, day: date) -> Path:
         place = self.out / TIMEFRAME / folder / exchange
@@ -53,6 +56,7 @@ class Shelf:
     def put(self, path: Path, data: bytes) -> bool:
         """Place a file under a free name, or over one of our own. False: it is another's."""
         self._read.pop(path, None)
+        self._names.pop(path, None)
         return place_new(path, data) or place_own(path, data, self.source)
 
     def read(self, path: Path) -> tuple[str | None, Contents]:
@@ -76,6 +80,17 @@ class Shelf:
             self._read.popitem(last=False)
         return found
 
+    def names(self, path: Path) -> tuple[str | None, frozenset[str]]:
+        """Who wrote a ``candles`` file and which instruments are in it, as ``read`` does."""
+        if path in self._names:
+            self._names.move_to_end(path)
+            return self._names[path]
+        source, found = self.read(path)
+        self._names[path] = source, frozenset(found)
+        if len(self._names) > _NAMES_REMEMBERED:
+            self._names.popitem(last=False)
+        return self._names[path]
+
     def contents(self, path: Path) -> Contents:
         """What a file of our own holds; nothing when it is missing or another's."""
         source, found = self.read(path)
@@ -84,3 +99,4 @@ class Shelf:
     def look_again(self) -> None:
         """Forget what was read, so that the next look is at the disk."""
         self._read.clear()
+        self._names.clear()

@@ -194,17 +194,15 @@ def test_router_returns_200_when_ok():
 
 
 def test_router_returns_503_when_dead():
-    resp = _client(
-        _state(capture_controller=_controller(has_failed=True))
-    ).get("/health")
+    resp = _client(_state(capture_controller=_controller(has_failed=True))).get("/health")
     assert resp.status_code == 503
     assert resp.json()["status"] == "dead"
 
 
 def test_router_returns_200_when_degraded():
     snap = {"global": {"stale": True}}
-    resp = _client(
-        _state(capture_controller=_controller(running=True, snapshot=snap))
-    ).get("/health")
+    resp = _client(_state(capture_controller=_controller(running=True, snapshot=snap))).get(
+        "/health"
+    )
     assert resp.status_code == 200
     assert resp.json()["status"] == "degraded"

@@ -174,7 +174,7 @@ def test_a_reconnect_does_not_reset_the_escalation_deadline():
     engine.freshness.start(0)
     engine.freshness.observe(TICK, 0)
 
-    engine.observe_feed_health(6_000)   # spell starts
+    engine.observe_feed_health(6_000)  # spell starts
     engine.observe_feed_health(17_000)  # spell 11 s -> in-process reconnect
     assert engine.reconnect_attempts == 1
     with pytest.raises(CaptureStalledError):
@@ -241,9 +241,7 @@ def test_an_open_session_with_capture_running_is_healthy():
 
 
 def test_a_rejected_broker_token_before_the_open_is_degraded_not_dead():
-    service = _Service(
-        auth_state=AUTH_BLOCKED, auth_blocked_seconds=600, market_phase=PHASE_CLOSED
-    )
+    service = _Service(auth_state=AUTH_BLOCKED, auth_blocked_seconds=600, market_phase=PHASE_CLOSED)
     payload, status = build_health(_state(service, _Controller(False)))
     assert status == 200, "degraded must not drive a restart loop"
     assert payload["status"] == "degraded"
@@ -278,8 +276,9 @@ def test_a_brief_start_delay_is_degraded_then_escalates_to_dead():
 
 
 def test_waiting_for_the_broker_outside_the_session_is_not_an_alarm():
-    service = _Service(auth_state=AUTH_NO_SESSION, auth_blocked_seconds=120,
-                       market_phase=PHASE_CLOSED)
+    service = _Service(
+        auth_state=AUTH_NO_SESSION, auth_blocked_seconds=120, market_phase=PHASE_CLOSED
+    )
     payload, status = build_health(_state(service, _Controller(False)))
     assert status == 200
     assert _check(payload, "broker_session")["status"] == "ok"

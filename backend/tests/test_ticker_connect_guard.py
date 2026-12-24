@@ -52,9 +52,7 @@ class LiveTicker(SilentTicker):
 
 
 def _bridge(ticker_cls, tokens=(1, 2, 3)) -> TickerBridge:
-    return TickerBridge(
-        "key", "tok", list(tokens), ticker_factory=lambda k, t: ticker_cls(k, t)
-    )
+    return TickerBridge("key", "tok", list(tokens), ticker_factory=lambda k, t: ticker_cls(k, t))
 
 
 async def test_a_confirmed_connection_sets_the_event_and_subscribes_everything():

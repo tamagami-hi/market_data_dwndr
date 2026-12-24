@@ -33,7 +33,10 @@ async def test_unrecoverable_feed_escalation_is_counted_and_recorded():
     """The ticker ladder's "escalating to a process restart" path bypassed the ledger."""
     recorded: list[int] = []
     engine = CaptureEngine(
-        {}, None, {}, None,
+        {},
+        None,
+        {},
+        None,
         escalation_recorder=lambda: recorded.append(1) or len(recorded),
     )
 
@@ -186,7 +189,10 @@ def test_a_restart_gap_counts_as_a_grid_gap_with_its_seconds_in_restart_downtime
     table = nifty_table()
     _write_frames(path, table, 60, start_ts=1_000_000, step=1_000)
     engine = CaptureEngine(
-        {"NIFTY": table}, None, {"NIFTY": build_index_writer(table, path)}, None,
+        {"NIFTY": table},
+        None,
+        {"NIFTY": build_index_writer(table, path)},
+        None,
         clock=lambda: 1_000_000 + 59_000 + 98_000,
     )
     engine.resume_from_disk(None)

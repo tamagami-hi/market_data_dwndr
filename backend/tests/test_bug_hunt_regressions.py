@@ -236,7 +236,13 @@ _REQUIRED = {
 
 
 _ISOLATED_PREFIXES = (
-    "EQUITY_", "MARKET_", "CAPTURE_", "AUTH_POLL", "RISK_FREE", "TIMEZONE", "KITE_TOKEN"
+    "EQUITY_",
+    "MARKET_",
+    "CAPTURE_",
+    "AUTH_POLL",
+    "RISK_FREE",
+    "TIMEZONE",
+    "KITE_TOKEN",
 )
 
 
@@ -279,8 +285,15 @@ def test_deployed_schedule_is_still_accepted(monkeypatch):
     [
         ({"RISK_FREE_RATE": "6.5"}, "less than or equal to 1"),
         ({"TIMEZONE": "Asia/Kolkatta"}, "unknown TIMEZONE"),
-        ({"CAPTURE_START_TIME": "09:10", "CAPTURE_END_TIME": "15:40",
-          "MARKET_OPEN": "15:40", "MARKET_CLOSE": "09:15"}, "MARKET_OPEN must be before"),
+        (
+            {
+                "CAPTURE_START_TIME": "09:10",
+                "CAPTURE_END_TIME": "15:40",
+                "MARKET_OPEN": "15:40",
+                "MARKET_CLOSE": "09:15",
+            },
+            "MARKET_OPEN must be before",
+        ),
         ({"EQUITY_CASH_CLOSE": "15:20"}, "invalid EQUITY_"),
     ],
 )

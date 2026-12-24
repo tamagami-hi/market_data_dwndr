@@ -105,9 +105,7 @@ def test_engine_resume_restores_frames_first_timestamp_and_carried_counters(tmp_
     engine = CaptureEngine({"NIFTY": table}, None, {"NIFTY": writer}, None, clock=lambda: now)
     assert engine.captures == 0 and engine.first_capture_ms is None
 
-    result = engine.resume_from_disk(
-        {"grid_gaps": 2, "grid_seconds_lost": 7, "stale_seconds": 3}
-    )
+    result = engine.resume_from_disk({"grid_gaps": 2, "grid_seconds_lost": 7, "stale_seconds": 3})
 
     assert result["resumed"] is True
     assert result["frames_on_disk"] == 600
@@ -179,8 +177,12 @@ def test_resumed_session_does_not_report_bogus_data_loss(tmp_path):
     engine.resume_from_disk(None)
 
     monitor = CaptureMonitor(
-        {"NIFTY": table}, None, {"NIFTY": writer}, None,
-        engine=engine, clock=lambda: now,
+        {"NIFTY": table},
+        None,
+        {"NIFTY": writer},
+        None,
+        engine=engine,
+        clock=lambda: now,
         capture_start_ms=engine.first_capture_ms,
     )
     entry = monitor.snapshot()["payload"]["per_underlying"][0]

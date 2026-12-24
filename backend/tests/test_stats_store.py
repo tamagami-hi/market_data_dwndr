@@ -105,7 +105,6 @@ def test_compression_history_is_never_capped(tmp_path):
     assert history[-1]["trading_date"] == "day-0399"
 
 
-
 # --- recovery escalation ledger -----------------------------------------------
 
 

@@ -224,9 +224,7 @@ def test_session_rejects_non_json_and_non_object():
 
 def test_session_message_type_is_carried_in_the_header():
     header = decode_header(
-        encode_header(
-            BusHeader(epoch=1, sequence=1, publish_unix_ns=1, message_type=MSG_SESSION)
-        )
+        encode_header(BusHeader(epoch=1, sequence=1, publish_unix_ns=1, message_type=MSG_SESSION))
     )
     assert header.message_type == MSG_SESSION
     assert header.count == 0

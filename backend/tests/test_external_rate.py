@@ -78,8 +78,7 @@ def test_unconfigured_rate_broker_returns_none_without_request():
     client = FakeClient(AssertionError("must not call broker"))
 
     assert (
-        fetch_external_risk_free_rate(_settings(kite_rate_broker_url=None), client=client)
-        is None
+        fetch_external_risk_free_rate(_settings(kite_rate_broker_url=None), client=client) is None
     )
 
 

@@ -18,8 +18,15 @@ def _write_index_file(path, n_frames=5):
         w.write_header(header)
         for i in range(n_frames):
             w.append_frame(
-                IndexFrame(1_753_070_400_000 + i * 1000, i, 2_456_705, 1234,
-                           RawBlock.zeros(n), strikes.copy(), RawBlock.zeros(n))
+                IndexFrame(
+                    1_753_070_400_000 + i * 1000,
+                    i,
+                    2_456_705,
+                    1234,
+                    RawBlock.zeros(n),
+                    strikes.copy(),
+                    RawBlock.zeros(n),
+                )
             )
 
 

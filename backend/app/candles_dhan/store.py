@@ -199,6 +199,14 @@ class Store(Catalogue):
         )
         return rows.fetchall()
 
+    def reach(self, segment: str) -> tuple[date, date] | None:
+        """The days between which a segment's answers with candles lie, not filed yet."""
+        [(first, last)] = self._db.execute(
+            "SELECT min(first), max(last) FROM answer WHERE segment = ? AND candles > 0",
+            (segment,),
+        )
+        return (date.fromisoformat(first), date.fromisoformat(last)) if first else None
+
     def oldest_unfiled(self) -> date | None:
         """The first day any answer that is not filed yet reaches back to."""
         [(day,)] = self._db.execute("SELECT min(first) FROM answer WHERE candles > 0")

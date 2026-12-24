@@ -54,7 +54,10 @@ async def test_job_downloads_all_windows(tmp_path):
     fetch_log: list = []
     progress: list = []
     job = HistoricalJob(
-        "jobA", _client(fetch_log), JobStore(tmp_path), interval="day",
+        "jobA",
+        _client(fetch_log),
+        JobStore(tmp_path),
+        interval="day",
         progress_cb=progress.append,
     )
     results = await job.run([111], _windows())

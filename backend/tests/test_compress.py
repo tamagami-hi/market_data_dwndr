@@ -59,12 +59,8 @@ def test_index_reindex_after_compression_identical(tmp_path):
             got = r.frame(i)
             assert got.timestamp_unix_ms == expected.timestamp_unix_ms
             assert got.spot_price == expected.spot_price
-            np.testing.assert_array_equal(
-                got.calls.columns["ltp"], expected.calls.columns["ltp"]
-            )
-            np.testing.assert_array_equal(
-                got.puts.columns["oi"], expected.puts.columns["oi"]
-            )
+            np.testing.assert_array_equal(got.calls.columns["ltp"], expected.calls.columns["ltp"])
+            np.testing.assert_array_equal(got.puts.columns["oi"], expected.puts.columns["oi"])
 
 
 def test_stock_reindex_after_compression_identical(tmp_path):
@@ -84,9 +80,7 @@ def test_stock_reindex_after_compression_identical(tmp_path):
         for i, expected in enumerate(frames):
             got = r.frame(i)
             for leg_got, leg_exp in zip(got.legs(), expected.legs(), strict=True):
-                np.testing.assert_array_equal(
-                    leg_got.scalars["ltp"], leg_exp.scalars["ltp"]
-                )
+                np.testing.assert_array_equal(leg_got.scalars["ltp"], leg_exp.scalars["ltp"])
                 np.testing.assert_array_equal(
                     leg_got.depth[4]["ask_orders"], leg_exp.depth[4]["ask_orders"]
                 )

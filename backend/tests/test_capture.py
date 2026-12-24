@@ -444,14 +444,18 @@ def test_index_writer_sync_roundtrips(tmp_path):
         for i in range(3):
             w.append_frame(
                 IndexFrame(
-                    1_000 + i, i, 100, 1234,
-                    RawBlock.zeros(2), strikes, RawBlock.zeros(2),
+                    1_000 + i,
+                    i,
+                    100,
+                    1234,
+                    RawBlock.zeros(2),
+                    strikes,
+                    RawBlock.zeros(2),
                 )
             )
     with IndexBinReader(path) as r:
         assert len(r) == 3
         assert r.frame(0).spot_price == 100
-
 
 
 # --- session-aware scheduling -------------------------------------------------
@@ -556,7 +560,6 @@ def test_leaving_the_session_clears_an_open_stale_spell():
     assert engine.escalations == 0
 
 
-
 # --- transport vs artifact staleness ------------------------------------------
 #
 # §16: restart-first recovery answers a dead TRANSPORT. One frozen dataset while packets
@@ -584,9 +587,11 @@ def _two_artifact_engine(**kwargs):
         "recovery_armed": lambda _now: True,
         "capture_expected": lambda _now: True,
     }
-    return CaptureEngine(
-        {"NIFTY": nifty}, matrix, {}, None, **{**defaults, **kwargs}
-    ), nifty, matrix
+    return (
+        CaptureEngine({"NIFTY": nifty}, matrix, {}, None, **{**defaults, **kwargs}),
+        nifty,
+        matrix,
+    )
 
 
 def test_apply_ticks_records_per_artifact_freshness():

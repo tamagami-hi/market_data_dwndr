@@ -46,8 +46,14 @@ def _chain(n: int = 3) -> OptionChain:
     token_map[256_265] = Role(ROLE_SPOT)
     token_map[264_969] = Role(ROLE_VIX)
     return OptionChain(
-        "NIFTY", "2026-09-01", 2_250_000, 2_250_000,
-        strikes, call_tokens, put_tokens, token_map,
+        "NIFTY",
+        "2026-09-01",
+        2_250_000,
+        2_250_000,
+        strikes,
+        call_tokens,
+        put_tokens,
+        token_map,
     )
 
 
@@ -438,9 +444,7 @@ def test_no_credentials_appear_in_session_or_status_payloads():
 
 def _worker_publisher(mode: str = "ok"):
     socket = FakeSocket(mode=mode)
-    publisher = BusPublisher(
-        "tcp://127.0.0.1:1", socket_factory=lambda: socket, queue_maxsize=4
-    )
+    publisher = BusPublisher("tcp://127.0.0.1:1", socket_factory=lambda: socket, queue_maxsize=4)
     assert publisher.open() is True
     return publisher, socket
 
@@ -484,9 +488,7 @@ def test_a_full_worker_queue_drops_instead_of_blocking_the_tick_path():
             super().send_multipart(parts, flags=flags)
 
     socket = Blocking()
-    publisher = BusPublisher(
-        "tcp://127.0.0.1:1", socket_factory=lambda: socket, queue_maxsize=2
-    )
+    publisher = BusPublisher("tcp://127.0.0.1:1", socket_factory=lambda: socket, queue_maxsize=2)
     assert publisher.open() is True
     try:
         accepted = sum(publisher.publish_ticks([_tick()]) for _ in range(60))
@@ -509,9 +511,7 @@ def test_capture_keeps_applying_while_the_worker_queue_is_full():
             super().send_multipart(parts, flags=flags)
 
     socket = Blocking()
-    publisher = BusPublisher(
-        "tcp://127.0.0.1:1", socket_factory=lambda: socket, queue_maxsize=1
-    )
+    publisher = BusPublisher("tcp://127.0.0.1:1", socket_factory=lambda: socket, queue_maxsize=1)
     assert publisher.open() is True
     engine, table = _engine()
     engine.set_bus(publisher)

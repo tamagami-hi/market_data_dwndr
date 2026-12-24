@@ -81,9 +81,7 @@ def test_a_stock_row_axis_change_is_refused(tmp_path):
     try:
         with pytest.raises(HeaderAxisMismatch) as excinfo:
             writer.write_header(
-                StockHeader(
-                    trading_date="2026-08-27", risk_free_rate=0.05, stocks=_stock_refs(6)
-                )
+                StockHeader(trading_date="2026-08-27", risk_free_rate=0.05, stocks=_stock_refs(6))
             )
     finally:
         writer.close()
@@ -120,13 +118,16 @@ def test_a_v2_index_header_declares_no_axis(tmp_path):
     path = tmp_path / "2026-08-27.bin"
     writer = IndexBinWriter(path)
     writer.open()
-    writer.write_header(
-        IndexHeader("2026-08-27", "NIFTY", "2026-09-01", 0.052603)
-    )
+    writer.write_header(IndexHeader("2026-08-27", "NIFTY", "2026-09-01", 0.052603))
     writer.append_frame(
         IndexFrame(
-            1_000, 0, 2_456_705, 1_234,
-            RawBlock.zeros(3), np.array([1, 2, 3], dtype="<i8") * 5_000, RawBlock.zeros(3),
+            1_000,
+            0,
+            2_456_705,
+            1_234,
+            RawBlock.zeros(3),
+            np.array([1, 2, 3], dtype="<i8") * 5_000,
+            RawBlock.zeros(3),
         )
     )
     writer.close()

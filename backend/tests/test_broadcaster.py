@@ -122,8 +122,21 @@ def test_index_messages_include_greeks_and_metrics():
     grid = msgs[1]["payload"]
     assert len(grid["strikes"]) == table.chain.n_strikes
     # block carries the full column set the frontend renders
-    for col in ("oi", "change_in_oi", "volume", "iv", "delta", "gamma", "theta",
-                "vega", "rho", "bid", "ask", "ltp", "change"):
+    for col in (
+        "oi",
+        "change_in_oi",
+        "volume",
+        "iv",
+        "delta",
+        "gamma",
+        "theta",
+        "vega",
+        "rho",
+        "bid",
+        "ask",
+        "ltp",
+        "change",
+    ):
         assert col in grid["calls"] and col in grid["puts"]
     assert "market_atm" in grid and "max_pain" in grid and "spot_atm" in grid
 
@@ -182,11 +195,25 @@ def test_stock_message_shape():
         assert len(leg["depth"]) == 5
         for level in leg["depth"]:
             assert set(level) == {
-                "bid_price", "bid_qty", "bid_orders", "ask_price", "ask_qty", "ask_orders",
+                "bid_price",
+                "bid_qty",
+                "bid_orders",
+                "ask_price",
+                "ask_qty",
+                "ask_orders",
             }
             assert len(level["bid_price"]) == len(names)
-        for field in ("ltp", "oi", "volume", "buy_quantity", "sell_quantity",
-                      "ohlc_open", "ohlc_high", "ohlc_low", "ohlc_close"):
+        for field in (
+            "ltp",
+            "oi",
+            "volume",
+            "buy_quantity",
+            "sell_quantity",
+            "ohlc_open",
+            "ohlc_high",
+            "ohlc_low",
+            "ohlc_close",
+        ):
             assert len(leg["scalars"][field]) == len(names)
 
     # Values land on the right row, with prices converted to rupees.
@@ -324,7 +351,6 @@ def test_display_worker_uses_copied_capture_frame_not_mutable_live_table():
     assert market_header["payload"]["spot"] == 24500.0
 
 
-
 # --- index-F&O board ---------------------------------------------------------
 #
 # The domain was captured to disk and reported in health telemetry from the start, but its
@@ -342,8 +368,9 @@ def _index_fno_matrix() -> IndexFnoMatrix:
 def test_index_fno_message_mirrors_the_stock_board_shape():
     """One display contract for both boards: same legs, same columnar encoding."""
     matrix = _index_fno_matrix()
-    matrix.apply_tick(_full_tick(1001, 24_600.0, oi=8_000, buy=_depth5(24_599.9),
-                                 sell=_depth5(24_600.1)))  # NIFTY fut_current
+    matrix.apply_tick(
+        _full_tick(1001, 24_600.0, oi=8_000, buy=_depth5(24_599.9), sell=_depth5(24_600.1))
+    )  # NIFTY fut_current
     matrix.apply_tick(_full_tick(1002, 24_700.0, oi=6_000))  # NIFTY fut_mid
 
     bc = Broadcaster({}, None, FakeHub(), index_fno_matrix=matrix)
@@ -364,7 +391,12 @@ def test_index_fno_message_mirrors_the_stock_board_shape():
         assert len(leg["depth"]) == 5
         for level in leg["depth"]:
             assert set(level) == {
-                "bid_price", "bid_qty", "bid_orders", "ask_price", "ask_qty", "ask_orders",
+                "bid_price",
+                "bid_qty",
+                "bid_orders",
+                "ask_price",
+                "ask_qty",
+                "ask_orders",
             }
             assert len(level["bid_price"]) == p["count"]
         for field in ("ltp", "oi", "volume", "ohlc_open", "ohlc_close"):
