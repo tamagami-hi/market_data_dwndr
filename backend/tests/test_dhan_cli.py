@@ -240,6 +240,26 @@ def test_the_trial_and_the_service_never_ask_at_the_same_time(tmp_path, account)
     assert "already asking" in bench.text
 
 
+def test_the_trial_says_whose_candles_its_futures_hold(tmp_path, account):
+    bench = Bench(at(MON, "16:05"))
+
+    bench.run("trial")
+    assert "no expired contract in FYERS' FUTURES files: BSE SENSEX, NSE M&M" in bench.text
+
+    bench.said.clear()
+    assert bench.run("futures") == 0
+    assert "Not compared" in bench.text
+
+
+def test_without_a_trial_there_are_no_futures_to_look_at(tmp_path):
+    bench = Bench(at(MON, "18:00"))
+
+    assert bench.run("futures") == 2
+
+    assert "holds no trial" in bench.text
+    assert not (tmp_path / "ohlc" / "_trial").exists()
+
+
 def test_compare_reads_the_trial_and_the_real_folder(tmp_path):
     bench = Bench(at(MON, "18:00"))
 

@@ -246,7 +246,7 @@ class DayBuilder:
             self._put(folder, exchange, path, listed, items, data)
 
     def _write_futures(self, listed: _Day, line: Line, items: list[Instrument]) -> None:
-        since = _listing_days(self._store.expiries(*line, {item.kind for item in items}))
+        since = listing_days(self._store.expiries(*line, {item.kind for item in items}))
         own = [i for i in items if i.expiry in since and listed.day > since[i.expiry]]
         self._write_candles(listed, FUTURES, line, _by_expiry(own))
 
@@ -396,7 +396,7 @@ def _by_expiry(items: Iterable[Instrument]) -> list[Instrument]:
     return sorted(items, key=lambda i: i.expiry)
 
 
-def _listing_days(expiries: Iterable[date]) -> dict[date, date]:
+def listing_days(expiries: Iterable[date]) -> dict[date, date]:
     """For the last expiry of each month, the day after which its future is its own.
 
     A future is listed three months ahead, when the month before the first of them expires.

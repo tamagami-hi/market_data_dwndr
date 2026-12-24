@@ -4,6 +4,7 @@ serve     run every evening and weekend, as the container does
 plan      the dry run: what the next session would ask; no account, nothing asked
 trial     a small or whole night into a folder of its own, compared with FYERS
 compare   a trial day against FYERS' files of the same day
+futures   whose candles the trial's live futures hold before the last expiry
 status    the last run in a few lines, and whether the week is complete
 """
 
@@ -38,6 +39,7 @@ from app.candles_dhan.instruments import INDEX, Instrument, ListError
 from app.candles_dhan.ist import IST, days_between, ist_day, ist_time
 from app.candles_dhan.order import Phase, Work
 from app.candles_dhan.pace import Pace
+from app.candles_dhan.ranks import whose_candles
 from app.candles_dhan.report import as_json, as_text
 from app.candles_dhan.run import Run
 from app.candles_dhan.service import Service
@@ -141,6 +143,10 @@ def _parser() -> argparse.ArgumentParser:
     against.add_argument("--into", type=Path, help="the trial's folder")
     against.set_defaults(command=_compare)
 
+    futures = commands.add_parser("futures", help="whose candles a trial's live futures hold")
+    futures.add_argument("--into", type=Path, help="the trial's folder")
+    futures.set_defaults(command=_futures)
+
     status = commands.add_parser("status", help="the last run in a few lines")
     status.set_defaults(command=_status)
     return parser
@@ -232,9 +238,11 @@ def _trial(options, settings: CandleSettings, tools: Tools) -> int:
         run = _run(settings, tools, store, builder, request, only=narrow)
         if not _until_done(run, builder, tools):
             return NOT_DONE
+        futures = whose_candles(store, root).text()
     for day in days_between(since, ist_day(tools.clock())):
         if sessions.is_trading_day(day):
             tools.say(compare(into, root, day).text())
+    tools.say(futures)
     return OK
 
 
@@ -253,6 +261,16 @@ def _until_done(run: Run, builder: DayBuilder, tools: Tools) -> bool:
 def _compare(options, settings: CandleSettings, tools: Tools) -> int:
     root = settings.dhan_candles_path
     tools.say(compare(options.into or root / TRIAL, root, options.day).text())
+    return OK
+
+
+def _futures(options, settings: CandleSettings, tools: Tools) -> int:
+    root = settings.dhan_candles_path
+    into = options.into or root / TRIAL
+    if not (into / STATE).is_dir():
+        raise Refused(f"{into} holds no trial")
+    with Store(into) as store:
+        tools.say(whose_candles(store, root).text())
     return OK
 
 

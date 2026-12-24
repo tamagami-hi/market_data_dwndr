@@ -111,6 +111,8 @@ docker stop market-data-dwndr-candles
 cd /srv/dev_stack/DATA_DOWNLOADER && DD_VERSION=$(jq -r .version version.json) docker compose -p data-downloader run --rm --no-deps candles python -m app.candles_dhan trial
 ```
 
+The trial ends with a line on the futures: whether Dhan gives a live contract its own candles or, as FYERS does, those of the contract that was in its place. **If it says "BY PLACE IN THE ROW", leave `DHAN_CANDLES_FROM` empty.** The command `futures` in place of `trial` says it again from the trial's answers.
+
 `trial --whole` asks for all a real night does, from about 16:00 to the next morning.
 
 A rollback to a release from before the job removes its container, since that release's compose file does not know it. Its files stay, and it goes on where it was after the next deploy.
