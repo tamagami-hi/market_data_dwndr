@@ -9,6 +9,9 @@ up: "[[Architecture-MOC]]"
 
 # Rust Algo Engine IPC (ZeroMQ Plan)
 
+> **Superseded for the transport:** the bus that was built uses TCP on a Docker network, not a
+> Unix socket; why is in `market_data_bus/README.md`. The Rust engine is not built.
+
 ## The Goal
 The current system uses Python to handle the high-I/O WebSocket ingest, 1 Hz snapshotting, and disk persistence. To execute trading strategies (Greek-based, expiry-based) with absolute minimal latency and maximum memory safety, order execution and strategy evaluation will be handled by a separate **Rust Algo Engine**.
 

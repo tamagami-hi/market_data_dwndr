@@ -1,5 +1,8 @@
 # Daily downloader automation PRD
 
+> **Historical (July 2026).** Built. Since then the token comes from the broker login service
+> ([[broker-session-authentication]]) and capture runs 09:10–15:40.
+
 ## Outcome
 
 Run the downloader unattended on the home VPS while preserving the selected daily

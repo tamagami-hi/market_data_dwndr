@@ -10,6 +10,9 @@ related: ["[[overview-and-scope]]", "[[tech-stack-and-efficiency]]", "[[bin-stru
 
 # Implementation Plan
 
+> **Historical (July 2026).** Every phase is built. For the code as it is see [[Code-Map]],
+> for the token [[broker-session-authentication]].
+
 ## Guiding principle: push-based, not pull-based
 
 Live capture is **WebSocket push-based only** (KiteTicker). REST is used *only* for

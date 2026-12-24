@@ -28,7 +28,8 @@ capture readiness, and whether the downloader is running. It does not start logi
 
 The broker login service is the sole Kite login/session authority. Repeating a lookup
 returns the same access token for the day (it lasts until 06:00 IST). Backend, WS, REST,
-and container restarts reuse that token; feed recovery never requests a different one. The
+and container restarts reuse that token. A stalled feed gets a new socket with the same one;
+only just before a restart is the service asked whether it has a different token. The
 risk-free rate is still fetched from the Calspread rate endpoint (env fallback).
 
 The commands below describe a legacy direct-login implementation that still exists in code.
@@ -79,7 +80,7 @@ Use TLS and API authentication before changing `HTTP_HOST` to a network-facing a
 ## Capture
 
 The FastAPI lifespan owns the production 1 Hz capture through `DailyAutomationService`:
-it retrieves or reuses a validated Calspread session, starts capture inside the configured market window,
+it asks the broker login service for the token or reuses a validated one, starts capture inside the configured market window,
 stops and flushes at close, and runs EOD archiving. The HTTP surface is intentionally
 read-only for normal operation:
 
@@ -99,9 +100,9 @@ md-capture
 md-capture --ignore-market-hours
 ```
 
-Production capture requires a validated Calspread session, normally retrieved automatically
-from the configured endpoint. In the target architecture, an unavailable or rejected session
-requires administrator login through Calspread; `md-login` is legacy implementation drift, not
+Production capture requires a validated Kite token, normally fetched automatically from the
+broker login service. When the service has none or Kite rejects it, an administrator logs the
+account in again from the broker login dashboard; `md-login` is a legacy recovery path, not
 the fallback design.
 
 At EOD, raw files remain under `MARKET_DATA_PATH` until a `.bin.zst` has been written,
@@ -131,7 +132,7 @@ app/
   stocks/          F&O board discovery + L5 matrix (Phase 2/3)
   capture/         1 Hz engine, writer threads, reconnect, monitor (Phase 3/4)
   ws/              tagged-envelope protocol + topic routes (Phase 4)
-  ops/             calendar, scheduler, EOD sweep, session mgr, retention (Phase 5/7)
+  ops/             automation, calendar, sessions, EOD sweep, loss records, retention (Phase 5/7)
   historical/      intervals/windows/limiter/client/assembly/jobs (Phase 6)
   reconstruct/     Black-Scholes Greeks/IV, chain metrics, CalSpread spreads (Phase 7)
   static/          self-contained Capture Monitor dashboard (/monitor)

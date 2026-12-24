@@ -10,6 +10,10 @@ related: ["[[bin-structure-spec]]", "[[storage-layout]]", "[[option-chain-select
 
 # Historical Data
 
+> **Status: a library with tests; nothing in the app runs it.** For StrategySpace's 1-minute
+> candles there is a job of its own (built, waits for its trial), which writes day files, not
+> this `.bin` format: [[dhan-candles-plan]].
+
 Ported from `kite_broker/historical_data/*`. Downloads OHLC + OI candles for a set of
 instruments over a date range and stores them in the **same `.bin` format** as live.
 
@@ -82,19 +86,19 @@ MARKET_DATA/_state/{job}_request.json                      # original request (r
 ## Frame assembly (following `bin_export.rs`)
 
 - Rows grouped by `(trading_date, timestamp)`; strikes collected into calls/puts columns
-  at aligned indices; `sequence` increments per date, preserved across chunked appends.
+  at aligned indices; `sequence` increments per date and starts at 0 on every call.
 - Header written once when the file is empty; then one frame per timestamp.
 - Same integer-native types and column order as live ([[bin-structure-spec]]).
 
 ## Job management
 
-- `spawn` / `cancel` / `resume` / `list` jobs.
+- `cancel` / `resume` / `list` jobs; nothing spawns one yet.
 - Per-contract checkpoints record `last_completed_timestamp`, completed windows, rows
   written, status — enabling resume after interruption/restart.
-- Progress streamed to the frontend over the `historical-jobs` WS topic ([[websocket-protocol]]).
+- Progress goes to a callback, meant for the `historical-jobs` WS topic ([[websocket-protocol]]).
 
 ## Concurrency
 
 - Multiple contracts downloaded concurrently with `asyncio.gather` bounded by a
   semaphore, sharing one rate limiter.
-- BIN writes offloaded to a thread pool (encoding + I/O + zstd), mirroring the live writer.
+- BIN writes are plain calls; moving them to a thread, like the live writer, is not built.

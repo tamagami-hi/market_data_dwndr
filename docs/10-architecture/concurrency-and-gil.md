@@ -25,8 +25,8 @@ we ride the parts that release it.**
 
 ## Why saving is not GIL-bound here
 
-At **1 Hz** the per-second work is tiny (a few small integer arrays per file, ~24.5 KB
-index / ~0.26 MB stocks — [[live-capture-performance]]). Even single-threaded Python
+At **1 Hz** the per-second work is tiny (a few small integer arrays per file, ~25.3 KB
+index / ~0.24 MB stocks — [[live-capture-performance]]). Even single-threaded Python
 would keep up with room to spare. Threading below is for **isolation and never
 blocking the event loop**, not raw throughput.
 
@@ -38,8 +38,8 @@ KiteTicker thread(s)                 asyncio event loop (1 thread)              
 on_ticks(callback) ──call_soon_ ──►  apply ticks to NumPy tables (cheap)
         threadsafe                   1 Hz timer: snapshot tables ──► queue ──►  serialize (numpy.tobytes)
    (GIL released on socket recv)     (GIL held briefly, trivial)               write()/flush()  (GIL released)
-                                                                                └─ per file: 4 indices + 1 stock matrix
-                                     ── at market close ──►  EOD compress pool: zstd L17 per file (GIL released)
+                                                                                └─ per file: 6 indices + stocks + index-F&O
+                                     ── at market close ──►  EOD sweep: zstd L17, file after file (GIL released)
 ```
 
 1. **Ingest** — KiteTicker runs its own thread(s); its callback hands ticks to the loop
@@ -51,9 +51,9 @@ on_ticks(callback) ──call_soon_ ──►  apply ticks to NumPy tables (chea
 4. **Serialize + write** — offloaded to a **writer thread** (`asyncio.to_thread` or a
    dedicated `threading.Thread` draining a `queue.Queue`). Both hot operations —
    `numpy.tobytes` (a C memcpy) and `file.write()` — **release the GIL**, so the writer
-   runs concurrently with ongoing ingest/apply without contention. One writer thread is
-   plenty at 1 Hz; an optional **thread-per-file** (5 live files) adds isolation so a
-   slow disk op on one file never delays another.
+   runs concurrently with ongoing ingest/apply without contention. One writer thread would
+   be plenty at 1 Hz; there is **one thread per file** (8 live files with the default six
+   indices) for isolation, so a slow disk op on one file never delays another.
 
 ## The one genuinely CPU-bound step: EOD zstd L17
 
@@ -61,9 +61,9 @@ Compressing a whole day's file at level 17 is CPU-heavy — but it runs **once a
 day, off the hot path**, and `zstandard` is a **C extension that releases the GIL**.
 So:
 
-- **Default: `ThreadPoolExecutor`.** Because zstd releases the GIL, compressing the
-  several daily files runs **truly in parallel** across cores from threads — simple, no
-  IPC.
+- **As built: one worker thread** (`asyncio.to_thread`) takes the daily files one after
+  another. zstd compresses each with up to 6 threads of its own (`ZSTD_THREADS`), so the
+  work runs **truly in parallel** across cores — simple, no IPC.
 - **Fallback: `ProcessPoolExecutor`.** If we ever add *pure-Python* CPU-bound batch work
   (unlikely on the capture path), processes sidestep the GIL entirely. We'd pass file
   **paths** (cheap to pickle), not data. This is the tool for heavy reconstruction jobs
@@ -83,4 +83,4 @@ So:
 Python 3.13+ ships an experimental **free-threaded** build (GIL optional). We do **not**
 depend on it — the design above already gives real parallelism where it matters (I/O +
 zstd) on standard CPython. If a free-threaded runtime matures, our thread-based writers
-and compression pool benefit automatically with no code change.
+and compression benefit automatically with no code change.

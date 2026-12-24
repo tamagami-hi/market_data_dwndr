@@ -23,6 +23,7 @@ related: ["[[Data-Storage-MOC]]", "[[Frontend-MOC]]", "[[Code-Map]]"]
 ## Implemented in
 - `backend/app/chain/{config,filter,assembler,table}.py` — index chain (L1)
 - `backend/app/stocks/{board,matrix}.py` — F&O board (L5)
+- `backend/app/index_fno/{board,matrix}.py` — index futures + spot (L5)
 - `backend/app/kite/{ticks,ticker}.py` — tick decode + WebSocket bridge
 - `backend/app/capture/{engine,writer_thread,reconnect,monitor}.py` — the loop
 - Tests: `test_chain`, `test_board`, `test_ticks`, `test_ticker`, `test_table_matrix`, `test_capture`

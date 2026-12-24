@@ -15,7 +15,7 @@ related: ["[[Live-Capture-MOC]]", "[[Historical-MOC]]", "[[Code-Map]]"]
 ## Notes
 | Note | Purpose | Status |
 |------|---------|:------:|
-| [[bin-structure-spec]] | **authoritative** byte-level layout (index + stock) | done |
+| [[bin-structure-spec]] | **authoritative** byte-level layout (index, stock, index-F&O) | done |
 | [[bin-format]] | format rationale & overview | locked |
 | [[storage-layout]] | `MARKET_DATA/` directory tree + instrument archive | done |
 | [[lossless-and-precision]] | integer-native storage, the two lossless axes | locked |

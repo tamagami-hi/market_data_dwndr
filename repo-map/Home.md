@@ -11,17 +11,18 @@ tags: [area/map, type/moc]
 > [!abstract] What this is
 > A Zerodha Kite **market-data downloader** (capture only — no trading). It records live
 > index option chains (ATM ± 50, L1) and F&O stock calendar-spread boards (L5) at **1 Hz**
-> into an integer-native binary format, plus historical OHLC+OI candles, and reconstructs
-> IV/Greeks/metrics on read. A Next.js dashboard monitors capture and renders the chains.
+> into an integer-native binary format and reconstructs IV/Greeks/metrics on read. A job for
+> nightly 1-minute candles from Dhan is built and waits for its trial. A Next.js dashboard
+> monitors capture and renders the chains.
 
 Open the **repo root** (`market_data_dwndr/`) as an Obsidian vault so wikilinks resolve
 across `docs/`, `logs/`, `repo-map/`, and the code under `backend/` + `frontend/`.
 New here? Read [[vault-guide]].
 
-> [!warning] Project status — **capture build complete; auth target migration pending**
-> Phases 0–7 are implemented and tested and the frontend is built. Calspread retrieval exists,
-> but direct-login removal, credential revisions, and `AUTH_BLOCKED` remain follow-on work.
-> Backend: **159 tests green, ruff clean**. Frontend: `next build` + `eslint` clean.
+> [!success] Project status — **released as 0.3.2**
+> Capture, dashboard and release pipeline are built. The Kite token comes from the broker login
+> service. The Dhan candle job is built and waits for its trial.
+> Backend: about 1,500 tests in about 100 modules, ruff clean. Frontend: `next build` + `eslint` clean.
 > Details: [[Build-Status]] · [[progress-log]].
 
 ## 🚦 Start here
@@ -54,7 +55,7 @@ New here? Read [[vault-guide]].
 
 ## 🔎 By concern
 - **Prices are integers** — paise (×100); floats only for the risk-free rate → [[lossless-and-precision]]
-- **Target auth is Calspread-authoritative** — downloader retrieves and validates the existing
-  session; current local login/TOTP is legacy drift → [[broker-session-authentication]],
+- **The Kite token comes from the broker login service** — the downloader asks for it and
+  validates it; local login/TOTP is for recovery → [[broker-session-authentication]],
   [[config-and-env]], [[session-state]]
 - **Nothing derived is stored** — Greeks/IV recomputed on read → [[reconstruction]]

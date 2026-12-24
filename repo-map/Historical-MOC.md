@@ -10,12 +10,13 @@ related: ["[[Data-Storage-MOC]]", "[[option-chain-selection]]", "[[Code-Map]]"]
 
 # 🗺️ Historical — MOC
 
-> [!note] Backfill OHLC+OI candles into the same `.bin` format as live, resumable.
+> [!note] A Kite candle library in the live `.bin` format that nothing runs yet, and the nightly
+> Dhan job for StrategySpace's day files.
 
 ## Notes
 | Note | Purpose | Status |
 |------|---------|:------:|
-| [[historical-data]] | Kite historical API, windowing, rate limits, resume | done |
+| [[historical-data]] | Kite historical API, windowing, rate limits, resume | library only |
 | [[dhan-candles-plan]] | The nightly 1-minute candle job from Dhan, for StrategySpace | built, waits for its trial |
 
 ## Implemented in

@@ -10,6 +10,9 @@ related: ["[[implementation-plan]]", "[[bin-structure-spec]]", "[[live-data-pipe
 
 # Build Guide (Phase / Batch)
 
+> **Historical (July 2026).** Every phase is built. For the code as it is see [[Code-Map]],
+> for the token [[broker-session-authentication]].
+
 The actionable, checkable build plan. [[implementation-plan]] is the *architecture*;
 this is the *execution checklist*. Build phases in order — each depends on the prior.
 

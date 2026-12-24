@@ -143,7 +143,8 @@ axis means position `i` no longer identifies a unique strike). Upstream,
 derived from that same ordered strike list.
 
 Legacy v1 index frames have no strike vector and take their axis from the header; readers
-attach it to every frame they decode, so callers never branch on the version.
+attach it to every frame they decode, so callers never branch on the version. Readers leave
+out the v1 frames listed in `app/bin_codec/data/mislabelled_v1_index_frames.json`.
 
 ### 3.3 RawBlock (L1) — 15 columns, fixed order, each a Vec aligned to `strikes`
 ```
@@ -241,12 +242,36 @@ spread, CalSpread summary statistics.
 
 ---
 
+## 4b. Index-F&O file  (`MARKET_DATA/INDICES_FnO/<date>.bin`)
+
+One file/day for **all** configured indices: each index's spot + up to 3 nearest futures,
+**L5**. The frame is the StockFrame of §4.2 with N = `indices.len()`; `FutureRef` is that
+of §4.1.
+
+```
+u32               tag              = 0
+u32               schema_version   = 1
+String            trading_date
+f64               risk_free_rate
+Vec<IndexFnoRef>  indices                   // matrix rows, fixed order
+
+IndexFnoRef {
+  String        underlying                  // "NIFTY"
+  String        spot_symbol                 // "NSE:NIFTY 50"
+  u64           spot_token
+  Vec<FutureRef> futures                    // 1..3, ordered [current, mid, far]
+}
+```
+
+---
+
 ## 5. Worked sizes (raw, before zstd)
 
-| File | Per-frame | Per day (22,500 frames) |
+| File | Per-frame | Per day (23,100 frames) |
 |---|---|---|
-| Index (L1, 101 strikes) | ~24.5 KB | ~0.55 GB/index |
-| Stocks (L5, ~200 stocks, spot+3 fut) | ~0.26 MB | ~5.8 GB (all stocks) |
+| Index (L1, 101 strikes) | ~25.3 KB | ~0.59 GB/index |
+| Stocks (L5, ~208 stocks, spot+3 fut) | ~0.24 MB | ~5.6 GB (all stocks) |
+| Index-F&O (L5, 6 indices, spot+3 fut) | ~8.3 KB | ~0.19 GB (all indices) |
 
 The index frame payload is `276 + 240·N` bytes at v1 and `284 + 248·N` at v2 — the extra
 `8 + 8·N` is the frame's own strike vector (its `u64` count plus `N` `i64` strikes). At

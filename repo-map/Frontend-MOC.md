@@ -10,8 +10,8 @@ related: ["[[Live-Capture-MOC]]", "[[Operations-MOC]]", "[[Code-Map]]"]
 
 # 🗺️ Frontend — MOC
 
-> [!note] Next.js dashboard: capture monitor, option chain, stock board, login — all
-> driven by the tagged-envelope WebSocket protocol + `/api/auth`.
+> [!note] Next.js dashboard: capture monitor, option chain, stock board, calendar, login —
+> driven by the tagged-envelope WebSocket protocol + the REST API.
 
 ## Notes
 | Note | Purpose | Status |
@@ -20,7 +20,7 @@ related: ["[[Live-Capture-MOC]]", "[[Operations-MOC]]", "[[Code-Map]]"]
 | [[websocket-protocol]] | tagged envelope, topics, message types | done |
 
 ## Implemented in
-- `frontend/app/{monitor,option-chain,stocks,login}/page.tsx` — the four pages
+- `frontend/app/{monitor,option-chain,stocks,calendar,login}/page.tsx` — the five pages
 - `frontend/components/{OptionChainTable,SessionBadge,NavBar,ConnectionDot}.tsx`
 - `frontend/lib/{wsTopicConnection,wsTypes,useTopic,api,config,numberFormat}.ts`
 - Backend: `backend/app/ws/{protocol,routes}.py`, `capture/broadcaster.py`, `api/auth.py`

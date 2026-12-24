@@ -31,14 +31,17 @@ matrix. Greeks are never computed at capture — reconstructed on read ([[bin-fo
 ## Bootstrap
 
 - Load instrument masters for the needed exchanges (NFO for NSE index/stock options &
-  futures, BFO for SENSEX, NSE for equity spots). Cache + daily archive ([[storage-layout]]).
-- Resolve spot + VIX via a short WS read or a REST LTP call. Spot must be > 0.
+  futures, BFO for SENSEX and BANKEX, NSE for equity spots). Cache + daily archive
+  ([[storage-layout]]).
+- Resolve spot + VIX via a REST LTP call; if it fails, the last spot written today. Spot
+  must be > 0.
 
 ## Subscription
 
-- Universe ≈ 4 indices × ~202 option legs (~808) + ~200 stocks × (spot + 3 futures,
-  ~800) ≈ **~1,600 tokens** — under Kite's 3,000/connection limit, so **one WS
-  connection** suffices. Shard to a second connection only if the count grows.
+- Universe ≈ 6 indices (the default `INDICES`) × ~202 option legs (~1,212) + ~208 stocks ×
+  (spot + 3 futures, ~830) + index spots, index futures and VIX ≈ **~2,070 tokens** — under
+  Kite's 3,000/connection limit, so **one WS connection** suffices. Shard to a second
+  connection only if the count grows.
 - Subscribe then set mode `full` (delivers OI, OHLC, and 5-level depth).
 - Depth retained: **indices L1**, **stocks L5** ([[depth-level-research]]).
 
@@ -98,7 +101,7 @@ Consequences to know:
 - **Capture timer:** a 1 Hz task snapshots every table/matrix → per-file writer queue +
   broadcast channel.
 - **Writer:** a dedicated thread per file (blocking I/O); near-idle at 1 Hz.
-- **Compression:** EOD zstd L17 in a pool, off the hot path ([[tech-stack-and-efficiency]]).
+- **Compression:** EOD zstd L17, file after file, off the hot path ([[tech-stack-and-efficiency]]).
 
 ### Snapshot consistency (verified)
 
@@ -160,15 +163,18 @@ configured independently and nothing is hardcoded:
 
 | concept | setting | on the deployment | governs |
 |---|---|---|---|
-| capture window | `CAPTURE_START_TIME` / `CAPTURE_END_TIME` | 09:10 – 15:30 | when the **process** runs: connect, subscribe, drive the grid |
-| market session | `EQUITY_DERIV_OPEN` / `_CLOSE` (+ pre-open) | 09:15 – 15:30 | when a frame is **owed**: loss accounting and stale escalation |
+| capture window | `CAPTURE_START_TIME` / `CAPTURE_END_TIME` | 09:10 – 15:40 | when the **process** runs: connect, subscribe, drive the grid |
+| market session | `EQUITY_DERIV_OPEN` / `_CLOSE` (+ pre-open) | 09:15 – 15:40 | when a frame is **owed**: loss accounting and stale escalation |
+| cash session | `EQUITY_CASH_OPEN` / `_CLOSE`, then the closing auction | 09:15 – 15:15, auction to 15:35 | when spot prices are expected to move: freshness only |
 
 The capture window opens five minutes early on purpose — the socket and subscriptions need
 to be live before the first print. Those lead-in seconds are reported as `unscheduled` and
 can never become data loss. Extending `CAPTURE_END_TIME` past the session close keeps a
-post-close tail on the same terms. Both fall back to `MARKET_OPEN`/`MARKET_CLOSE` when
-unset, and the expected-frame baseline comes from the **session**, not the capture window,
-so day-progress agrees with the scheduled loss figures.
+post-close tail on the same terms. The capture window falls back to
+`MARKET_OPEN`/`MARKET_CLOSE` when unset; the sessions have their own defaults. The
+expected-frame baseline comes from the derivatives **session**, not the capture window, so
+day-progress agrees with the scheduled loss figures. EOD compression runs
+`EOD_TAIL_SECONDS` (120 s) after the capture window ends.
 
 ## Data domains
 
@@ -215,17 +221,17 @@ both NFO and BFO because BSE index futures live on BFO.
 
 `app/ops/sessions.py` owns *when* data is expected; writers own *what* is persisted and
 never carry exchange timings. A `MarketSession` (equity derivatives, equity cash) has an
-open/close, an optional pre-open window, a `capture_pre_open` policy, and an `enabled`
-flag; a `SessionRegistry` maps each **artifact** (each index file, `STOCKS`, and later the
-consolidated index-F&O dataset) onto a session. Several artifacts sharing a session share
-one piece of configuration — there is deliberately no `NIFTY_CLOSE` / `STOCK_FNO_CLOSE`.
+open/close, an optional pre-open window and closing auction, a `capture_pre_open` policy,
+and an `enabled` flag; a `SessionRegistry` maps each **artifact** (each index file, `STOCKS`,
+and the consolidated index-F&O dataset) onto a session. Several artifacts sharing a session
+share one piece of configuration — there is deliberately no `NIFTY_CLOSE` / `STOCK_FNO_CLOSE`.
 
 Three questions fall out of it, deliberately of differing strictness:
 
 | question | method | used for |
 |---|---|---|
-| which lifecycle phase? | `phase()` → `INACTIVE`/`BOOTSTRAP`/`PRE_OPEN`/`OPEN`/`CLOSED` | display, telemetry |
-| is a frame *owed*? | `is_capture_expected()` | writing frames, loss denominator |
+| which lifecycle phase? | `phase()` → `INACTIVE`/`BOOTSTRAP`/`PRE_OPEN`/`OPEN`/`AUCTION`/`CLOSED` | display, telemetry |
+| is a frame *expected*? | `is_capture_expected()` | writing frames; the loss denominator leaves the closing auction out |
 | is absent data a *fault*? | `is_stale_armed()` | restart-first escalation |
 
 `is_stale_armed` is strictly narrower than `is_capture_expected`: the pre-open auction is
@@ -235,8 +241,8 @@ stale spell is *cleared* when the session ends — without which a 15-minute pre
 would breach the 60 s deadline the instant recovery armed and restart the process every
 single trading day.
 
-Every session time falls back to the legacy `MARKET_OPEN`/`MARKET_CLOSE` pair when unset,
-so an existing deployment keeps its exact schedule until the session block is configured.
+Each session has its own default times; only one that is set to blank falls back to the
+`MARKET_OPEN`/`MARKET_CLOSE` pair.
 
 ## Feed health: three signals, one classification
 
@@ -249,7 +255,8 @@ conditions into one alarm:
 * **content** — are the values actually changing? (the existing rolling digest)
 
 Classified worst-first into `RECOVERY_ABANDONED`, `RECOVERY_PENDING`, `TRANSPORT_STALE`,
-`ARTIFACT_STALE`, `QUIET`, `HEALTHY`, `INACTIVE`. The distinction is not cosmetic — it
+`ARTIFACT_STALE`, `QUIET`, `HEALTHY`, `INACTIVE` (`RECOVERY_ABANDONED` is no longer reached,
+see Resilience). The distinction is not cosmetic — it
 decides whether the process restarts:
 
 * **TRANSPORT_STALE** (or every artifact stale) → the restart spell accumulates and
@@ -273,9 +280,10 @@ process-observed denominator starts at 09:27 and those 12 minutes silently vanis
 Telemetry reports both levels (§17.11):
 
 * **total** — `scheduled_seconds_elapsed` vs `captured_seconds` → `missing_seconds`
-* **breakdown** — `stale_feed_seconds`, `write_path_seconds`, `downtime_seconds`,
-  `unclassified_seconds`, which reconcile with the total. Anything unattributable stays
-  visible as unclassified rather than being forced into a category.
+* **breakdown** — `awaiting_first_tick_seconds`, `stale_feed_seconds`,
+  `write_path_seconds`, `restart_downtime_seconds` and `not_running_seconds`, which
+  reconcile with the total. What no other cause explains is `not_running_seconds`;
+  `downtime_seconds` is that plus the restart downtime.
 
 `app/ops/completeness.py` provides the after-the-fact audit path: given the scheduled
 windows and the frame timestamps from `scan_frames(..., collect_timestamps=True)`, it
@@ -290,11 +298,11 @@ Unscheduled and explicitly-disabled time are not scheduled seconds and take no p
 
 ## Resilience
 
-Recovery is **restart-first**: when the live feed dies mid-session the process exits and
-Docker's `restart: unless-stopped` brings up a clean one. A restart re-bootstraps the
-socket, the subscriptions and the token in a single step, and it is cheap because the
-`.bin` files append — `resume_from_disk` restores the day's counters from the files
-themselves plus the last persisted telemetry snapshot.
+Recovery has two steps: first the socket is replaced in process, and if the feed stays dead
+the process exits and Docker's `restart: unless-stopped` brings up a clean one. A restart
+re-bootstraps the socket, the subscriptions and the token in a single step, and it is cheap
+because the `.bin` files append — `resume_from_disk` restores the day's counters from the
+files themselves plus the last persisted telemetry snapshot.
 
 - **Stale detection** (`FreshnessMonitor`, `CAPTURE_STALE_SECONDS=5`): content-level, so
   it catches both a frozen feed (values repeating) and a total tick outage. While stale,
@@ -302,22 +310,25 @@ themselves plus the last persisted telemetry snapshot.
 - **Stale spell**: one continuous run of staleness. It only ends after
   `CAPTURE_STALE_RECOVERY_CONFIRM_SECONDS` (15 s) of *sustained* fresh ticks, so a flicker
   cannot reset it.
+- **New socket first**: after `CAPTURE_RECONNECT_AFTER_SECONDS` (10 s) of a feed-wide spell
+  the socket is replaced with the same token, at most `CAPTURE_RECONNECT_MAX_PER_HOUR` (6)
+  times an hour. If three tries in a row bring no confirmed subscription, the process
+  exits at once.
 - **Escalation**: a spell longer than `CAPTURE_STALE_EXIT_SECONDS` (60 s), *while the
   market is trading*, raises `CaptureStalledError` → `CaptureController` → SIGTERM →
-  container restart. The replacement process reuses the same persisted credential; feed
-  staleness is a transport/data-health failure and performs no Calspread lookup or token swap.
-  The engine's `finally` has already drained and fsynced the writer queues by then, so no
-  captured frame is lost.
-- **Arming**: escalation is disarmed outside `PHASE_OPEN` and for
-  `CAPTURE_RECOVERY_ARM_DELAY_SECONDS` (300 s) after `MARKET_OPEN`. Capture starts at
-  `MARKET_OPEN` (09:10 as deployed) but NSE's continuous session begins at 09:15, and
-  silence before then is normal — an ungated deadline would exit the process every minute
-  of every pre-open.
-- **Restart budget**: `CAPTURE_STALE_EXIT_MAX_RESTARTS` (3) escalations per trading date,
-  counted in a per-date ledger under `stats_dir` so the count survives the exits it
-  records. Once spent, the process stays up and reports `recovery_abandoned` on `/health`
-  (503) and in the dashboard banner instead of thrashing the container.
-- **Market-hours aware**: capture during market hours; roll files + compress at close.
+  container restart. Just before this exit the login service is asked once; only a
+  different token that validates replaces the persisted one. The engine's `finally` has
+  already drained and fsynced the writer queues by then, so no captured frame is lost.
+- **Arming**: both steps are disarmed outside the session and, until the feed has delivered
+  a tick inside it, for `CAPTURE_RECOVERY_ARM_DELAY_SECONDS` (300 s) after the open.
+  Capture starts at `CAPTURE_START_TIME` (09:10) but NSE's continuous session begins at
+  09:15, and silence before then is normal — an ungated deadline would exit the process
+  every minute of every pre-open.
+- **Restart count**: after `CAPTURE_STALE_EXIT_MAX_RESTARTS` (3) escalations on a trading
+  date, each further one is logged as critical. It is not a cap: while the session is open
+  a dead feed keeps restarting the process. The count is in a per-date ledger under
+  `stats_dir`, so it survives the exits it records.
+- **Market-hours aware**: capture during market hours; compress after the close.
 
 ### What this replaced, and why
 
@@ -346,24 +357,22 @@ Sessions 2026-08-04/05/06 lost 542 s, 4,299 s and 5,445 s of market data this wa
 
 ### Reconnect drill
 
-`TickerBridge.reconnect()` is retained for this drill and for tests; the live path no
-longer calls it. Run it when changing anything in this area:
+`TickerBridge.reconnect()` is the first recovery step (`CaptureEngine._try_reconnect`). Run
+this drill when changing anything in this area:
 
 1. `ssh beonedge` and confirm capture is running mid-session.
 2. Force a stale spell by blocking the ticker socket's egress or suppressing ticker traffic.
    Do **not** revoke the token: revocation tests the separate `AUTH_BLOCKED` path and requires
-   administrator relogin through Calspread.
+   a new login in the broker login service.
 3. Watch `docker logs -f market-data-dwndr-backend` for:
-   `feed stale (...)`, then `live feed stale for 60s while the market is trading`,
-   then the process exiting and a replacement logging
-   `ticker connected; subscribing N tokens (full mode)`.
+   `feed stale (...)`, then `replacing the socket in place`; if the feed stays dead,
+   `capture task failed (CaptureStalledError)`, then the process exiting and a replacement
+   logging `ticker connected; subscribing N tokens (full mode)`.
 4. Confirm `/api/stats` shows the day's `escalations` incrementing and
-   `grid_seconds_lost` growing only by the restart downtime.
+   `restart_downtime_seconds` growing by the restart downtime.
 5. Confirm the dashboard banner showed "Feed stale for Ns" while it was happening.
 
-**Open question, deliberately unresolved:** whether an in-process `reconnect()` can
-re-establish a socket at all with kiteconnect 5.x, whose `connect(threaded=True)` runs a
-process-global twisted reactor on a new thread. Restart-first sidesteps it. If a drill
-ever shows in-process reconnect working reliably, it could be reintroduced as a cheap
-first step *before* the deadline. It must reuse the same credential revision and must never
-call Calspread merely because the feed is stale. See [[broker-session-authentication]].
+**Settled:** kiteconnect 5.x runs a process-global twisted reactor, so a second
+`connect(threaded=True)` used to go unserviced. The connect is now handed to the running
+reactor's thread (`_connect_ticker`), and a reconnect counts only once its subscription is
+confirmed. It reuses the same token. See [[broker-session-authentication]].

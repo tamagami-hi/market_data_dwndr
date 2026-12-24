@@ -1,6 +1,6 @@
 # Market Data Downloader - API Status Commands
 
-This document contains a comprehensive list of `curl` commands you can use to view the live status of the deployed `market_data_dwndr` backend.
+This document contains `curl` commands you can use to view the live status of the deployed `market_data_dwndr` backend. Not shown, but read the same way: `/api/stats`, `/api/stats/sessions`, `/api/stats/incidents/<date>` and `/api/calendar`.
 
 Assuming you are running these commands from the VPS or a local machine with port 9000 exposed, the base URL is `http://localhost:9000`.
 
@@ -18,7 +18,7 @@ curl -s http://localhost:9000/api/status | jq
 ---
 
 ## 2. Authentication Status
-Returns only the current broker session state, token availability, and risk-free rate data.
+Returns the current broker session state, token availability and risk-free rate data, and the automation and capture status.
 
 ```bash
 curl -s http://localhost:9000/api/auth/status | jq
@@ -36,7 +36,7 @@ curl -s http://localhost:9000/api/capture/status | jq
 ---
 
 ## 4. Capture History & Files
-Returns a list of all historical tick files (e.g., `_live.bin`, `_historical.bin`) currently stored on the disk for the current and past trading days.
+Returns one entry per trading day: its bytes and number of files, raw and archived, and that day's loss. The files are named `<date>.bin` and `<date>.bin.zst`.
 
 ```bash
 curl -s http://localhost:9000/api/capture/history | jq
@@ -55,7 +55,7 @@ curl -s http://localhost:9000/api/capture/stocks/RELIANCE/depth | jq
 ---
 
 ## 6. System Healthcheck
-A fast, lightweight endpoint used by Docker to verify if the server is responsive. Returns `{"status": "ok"}`.
+A fast, lightweight endpoint used by Docker to verify if the server is responsive. Returns `status` (`ok`, `degraded` or `dead`), the version and one entry per component; the HTTP code is 503 only when `dead`.
 
 ```bash
 curl -s http://localhost:9000/health | jq
@@ -88,10 +88,10 @@ Returns only the names of the streams that are disconnected or failing. If every
 curl -s http://localhost:9000/api/status | jq '.monitor.per_underlying[] | select(.connected == false or .heartbeat_ok == false) | .underlying'
 ```
 
-**Calculate Live Ingestion Latency (in milliseconds):**
-Calculates the exact delay between the last received tick and the current system time.
+**Age of the Live Feed (in milliseconds):**
+Returns the time since the last packet arrived (`liveness_age_ms`) and since the values last changed (`data_age_ms`).
 ```bash
-curl -s http://localhost:9000/api/status | jq '{ latency_ms: (.generated_at - .automation.last_tick_at) }'
+curl -s http://localhost:9000/api/status | jq '.monitor.global | { liveness_age_ms, data_age_ms }'
 ```
 
 **Check for Data Loss or Pipeline Degradation:**

@@ -19,8 +19,10 @@ related: ["[[implementation-plan]]", "[[decisions-and-open-questions]]", "[[bin-
    to a compact binary file (`.bin`), compressed with zstd at end of day. Depth = **L1**.
 2. **Live stock capture** — for each F&O stock, capture raw ticks for its **spot + 3
    nearest futures** (the CalSpread "board") at 1 Hz, as a **matrix** frame. Depth = **L5**.
-3. **Historical download** — pull historical OHLC + OI candles for chosen
-   instruments/intervals and store them in the same `.bin` format.
+   The indices' own spot + 3 futures go the same way into one index-F&O file per day.
+3. **Historical download** — a library for Kite's OHLC + OI candles in the same `.bin`
+   format, not wired to anything yet. Nightly 1-minute candles come from Dhan, by a job of
+   their own that is built and waits for its trial ([[dhan-candles-plan]]).
 
 Everything stored is **raw API data in native integer form** (prices as paise). All
 engineered/derived values (Greeks, IV, net-change, change-in-OI, calendar spreads,
@@ -57,7 +59,7 @@ plus the day's risk-free rate (see [[bin-format]], [[stocks-capture]], [[lossles
 | Option-chain selection (ATM ± 50) | ✅ | ✅ (identical logic) |
 | Live WebSocket tick ingest | ✅ | ✅ (KiteTicker) |
 | Binary frame storage + zstd | ✅ | ✅ own integer-native schema |
-| Historical candle download | ✅ | ✅ (same `.bin` format) |
+| Historical candle download | ✅ | library only (same `.bin` format); a job for candles from Dhan waits for its trial |
 | Frontend option-chain UI | ✅ | ✅ (Greeks columns computed on read) |
 | F&O stock spot + futures capture | ❌ | ✅ added (CalSpread board, L5) |
 | Implied volatility / Greeks | ✅ stored | ❌ not stored — reconstructed on read |

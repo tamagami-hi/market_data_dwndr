@@ -41,11 +41,12 @@ atm       = base + (0 if remainder < step/2 else step)
 
 ## Chain assembly (`build_option_chain_metadata_only`)
 
-1. Resolve reference prices: **spot** and **VIX** (short WS read or a REST LTP call).
+1. Resolve reference prices: **spot** and **VIX** (a REST LTP call; if it fails, the last
+   spot written today).
 2. Resolve the **expiry**: caller-supplied, else `find_nearest_expiry`.
 3. Split instruments into CE/PE for `(underlying, expiry)`.
 4. Run `option_chain_filter` → windowed calls/puts + effective ATM.
-5. Build a strike-sorted structure; the fixed strike vector goes in the file header
+5. Build a strike-sorted structure; its strike vector is written into every frame
    ([[bin-structure-spec]]).
 6. Build the **token map**: `instrument_token → role` (`Option{side, index}` | `Spot`
    | `Vix`) — the O(1) tick-apply index.
@@ -67,9 +68,11 @@ Per-underlying config: ATM `step`, options exchange, spot symbol/token.
 | NIFTY | 50 | NFO | NSE:NIFTY 50 | 256265 |
 | BANKNIFTY | 100 | NFO | NSE:NIFTY BANK | 260105 |
 | FINNIFTY | 50 | NFO | NSE:NIFTY FIN SERVICE | 257801 |
+| MIDCPNIFTY | 25 | NFO | NSE:NIFTY MID SELECT | 288009 |
 | SENSEX | 100 | BFO | BSE:SENSEX | 265 |
+| BANKEX | 100 | BFO | BSE:BANKEX | 274441 |
 
-> All six indices are captured: NIFTY, BANKNIFTY, FINNIFTY, MIDCPNIFTY, SENSEX, BANKEX.
+> All six are captured by default (`INDICES`): NIFTY, BANKNIFTY, FINNIFTY, MIDCPNIFTY, SENSEX, BANKEX.
 > MIDCPNIFTY and BANKEX were excluded until 2026-08-07 (see
 > [[decisions-and-open-questions]] #9). Their configuration was verified against that
 > day's live instrument masters rather than assumed — spot tokens read from the `INDICES`

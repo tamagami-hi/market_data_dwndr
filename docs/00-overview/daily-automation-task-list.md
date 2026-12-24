@@ -1,5 +1,8 @@
 # Daily automation task list
 
+> **Historical (July 2026).** Built; the boxes were never ticked. The release files are in
+> `release_manager/stacks/data_downloader/`.
+
 - [ ] Add RED boundary, retry, rate-age, lifecycle, depth, and release-bundle tests.
 - [ ] Extend env validation and backward-compatible session state.
 - [ ] Add Calspread existing-session retrieval, validation, persistence, same-token idempotence,

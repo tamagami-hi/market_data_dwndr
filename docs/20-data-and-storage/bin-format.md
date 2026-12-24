@@ -53,8 +53,8 @@ Bit-exact to the wire (no float rounding). See [[lossless-and-precision]].
 
 - `[u32 LE payload_len][payload]` per frame; header frame (tag `0`) once when the file
   is empty, then data frames (tag `1`) appended once per second (1 Hz, [[live-capture-performance]]).
-- **Index file:** `IndexHeader` + `IndexFrame`s; `strikes` (paise) live once in the
-  header (fixed ATM ± 50 window for the day) — lossless and avoids repetition.
+- **Index file:** `IndexHeader` + `IndexFrame`s; since schema v2 every frame carries its
+  own `strikes` (paise), because a restart can move the ATM ± 50 window.
 - **Stocks file:** `StockHeader` (board + risk-free rate) + `StockFrame`s (a matrix of raw
   columns across all stocks). One file/day for all stocks ([[storage-layout]], [[stocks-capture]]).
 

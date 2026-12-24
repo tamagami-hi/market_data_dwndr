@@ -17,7 +17,8 @@ to block*.
 
 Diagram: `tick-bus-pipeline.svg` (same folder).
 
-Status: agreed in discussion 2026-07-29, not yet implemented.
+Status: plan of 2026-07-29. A bus was built in another shape: normalized ticks, `PUSH` over
+TCP, off by default (`market_data_bus/README.md`). The Rust engine and py_vollib are not built.
 
 ---
 

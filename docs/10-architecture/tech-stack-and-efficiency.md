@@ -22,11 +22,12 @@ related: ["[[live-capture-performance]]", "[[bin-structure-spec]]", "[[live-data
 | Compression | **`zstandard`** (level 17) | Same algorithm/level as `algo_engine` |
 | Numeric arrays | **NumPy** (integer dtypes) | Columnar tables, fast in-place updates, exact `i64`/`u64` |
 | Rate limiting | custom token bucket (`app/historical/limiter.py`) | Historical download throttling |
-| Config | Pydantic Settings + `.env` | Typed; target runtime uses `KITE_API_KEY`, Calspread session-source config, and data paths. `KITE_API_SECRET` is legacy downloader-login drift and belongs to Calspread. |
+| Config | Pydantic Settings + `.env` | Typed; `KITE_API_KEY`, `KITE_API_SECRET` and the data paths are required. The token comes from the broker login service (`KITE_TOKEN_BROKER_*`), the risk-free rate from Calspread (`KITE_RATE_BROKER_URL`). |
 
 > **No `msgpack`, no bincode library, no Parquet.** We define the format ourselves
 > ([[bin-structure-spec]]); `struct` + NumPy is exact and fastest, and historical uses
-> the **same `.bin` format** (not Parquet) so one toolchain serves everything.
+> the **same `.bin` format** (not Parquet) so one toolchain serves both. The Dhan candle
+> job (built, waits for its trial) uses StrategySpace's own day files ([[dhan-candles-plan]]).
 
 ## Frontend stack
 
@@ -42,8 +43,8 @@ Python has a **GIL**, so "parallel" means different things per workload:
   semaphore, sharing one rate limiter.
 - **Blocking file I/O → dedicated thread.** The `.bin` writer runs in a thread fed by
   a queue; `write()` releases the GIL. At 1 Hz this is nearly idle.
-- **CPU-bound (zstd) → thread/process pool at EOD.** The `zstandard` C extension
-  releases the GIL, so per-file compression parallelizes off the hot path.
+- **CPU-bound (zstd) → a worker thread at EOD**, file after file. The `zstandard` C
+  extension releases the GIL and compresses each file with up to 6 threads.
 - **No heavy per-tick math.** We don't compute Greeks at capture, so per tick is just
   NumPy integer writes. Optimize for I/O concurrency + steady 1 Hz writes.
 
@@ -51,7 +52,7 @@ Python has a **GIL**, so "parallel" means different things per workload:
 
 - **Integer columnar arrays** (NumPy `i64`/`u64`) — cache-friendly, exact, compress well.
 - **Token → index map** for O(1) tick application.
-- **Strikes stored once in the header** (fixed ATM window for the day).
+- **Strikes stored in every frame** (+1.37% after zstd), so no frame depends on another's window.
 - **1 Hz cadence** bounds frame count and gives wall-clock-aligned samples.
 - **zstd L17 at EOD**, off the hot path.
 
