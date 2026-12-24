@@ -33,10 +33,10 @@ tickvault.<domain>/api/*      → backend:9000
 tickvault.<domain>/ws/*       → backend:9000    (WebSocket upgrade enabled)
 ```
 
-The browser only ever knows the one origin; `/api` and `/ws` are forwarded to the backend
-**inside the Docker network by container name**. The backend needs **no public and no LAN
-endpoint of its own** on either network — frontend and backend share the
-`data-downloader` default network, and the reverse proxy is the only exposed surface.
+The browser only ever knows the one origin; nginx on the host forwards `/api` and `/ws` to the
+backend **over the host's loopback** (`127.0.0.1:9000`, see [[nginx-vhost-guide]]). The backend
+needs **no public and no LAN endpoint of its own** on either network — both containers publish
+to loopback only, and the reverse proxy is the only exposed surface.
 
 This is superior to a two-hostname (`api.tickvault.*`) scheme because it keeps the backend
 private and, combined with the code change below, makes the frontend image
@@ -58,8 +58,8 @@ proxy does the path split instead, so `next.config.ts` stays unchanged.
    removed, so an empty value (same-origin mode) builds.
 3. ✅ Build pipeline unblocked for an empty value:
    - `compose.yaml` frontend build arg `${NEXT_PUBLIC_BACKEND_URL:?…}` → `${NEXT_PUBLIC_BACKEND_URL-}`.
-   - `release_manager/lib/common.sh` `image_build_config_hash` no longer rejects an empty
-     `NEXT_PUBLIC_BACKEND_URL` (empty is a valid, deterministic same-origin build identity).
+   - `release_manager/lib/ops_export.sh` builds with an empty `NEXT_PUBLIC_BACKEND_URL`
+     unless `--backend-url` is given.
 4. Backend runtime `.env` — `FRONTEND_URL` **must include the browser origin**. This is the
    allow-list for both CORS and the WebSocket `Origin` check in `app/ws/routes.py`. It is
    comma-separated, so both can coexist, e.g.
@@ -67,11 +67,11 @@ proxy does the path split instead, so `next.config.ts` stays unchanged.
    Runtime only — edit `.env`, restart backend; no rebuild.
 5. ✅ Docs/templates updated (`frontend/.env.local.example`, `frontend/README.md`).
 
-**Build vs runtime env (two separate files):** the *build-time* `NEXT_PUBLIC_BACKEND_URL`
-comes from `frontend/.env.local` on the build machine (baked into the image); the deployed
+**Build vs runtime env:** the *build-time* `NEXT_PUBLIC_BACKEND_URL` of a release comes from
+the export, which leaves it empty (same-origin), not from `frontend/.env.local`; keep that file
+absolute for local `next dev` (which has no proxy). The deployed
 stack's `.env` (`/srv/dev_stack/DATA_DOWNLOADER/.env`) is *runtime* only (`FRONTEND_URL`,
-ports, secrets). For a same-origin image, build with `NEXT_PUBLIC_BACKEND_URL` empty; keep
-`frontend/.env.local` absolute only for local `next dev` (which has no proxy).
+ports, secrets).
 
 **Rebuild reality:** one rebuild to ship the same-origin image; after that it's domain-
 agnostic and future domain/scheme changes need **zero** rebuilds.
@@ -106,9 +106,8 @@ Thanks to same-origin, most of this is ops, not code:
    auto-derived by `config.ts` — **no rebuild**.
 3. **`FRONTEND_URL` = the `https://` origin** (runtime).
 4. **Keep the app private; expose only the proxy.** Leave `HOST_BIND_ADDRESS=127.0.0.1`
-   (or drop host publishing entirely) and let the proxy reach `backend:9000` /
-   `frontend:3789` over the Docker network. Never publish 9000/3789 to `0.0.0.0` on a
-   public IP.
+   and let the proxy on the host reach ports 9000 and 3789 there. Never publish 9000/3789 to
+   `0.0.0.0` on a public IP.
 5. **Firewall:** allow 443 (+80 redirect) and locked-down SSH (ideally Tailscale-only);
    block everything else.
 
@@ -121,21 +120,21 @@ The app is unauthenticated **by design** — `app/ws/routes.py`: *"private VPS a
 is handled by the host network rather than a second application authentication layer."*
 That assumption breaks on the public internet.
 
-- The `_require_frontend_origin` checks in `app/api/auth.py` and the WS `Origin` check are
-  **CSRF mitigation, not authentication** — the `Origin` header is only honoured by
-  browsers; a script/`curl`/`websocat` can send any value and pass straight through.
-- Exposed today with no real auth: `GET /api/auth/status` (operational disclosure), the
-  legacy login state machine (`/api/auth/login*`), `/api/capture/*`, `/api/stats`,
-  `/api/status`, `/monitor`, and all `/ws/*` market data.
+- The WS `Origin` check is **CSRF mitigation, not authentication** — the `Origin` header is
+  only honoured by browsers; a script/`curl`/`websocat` can send any value and pass straight
+  through.
+- Exposed today with no real auth: `GET /api/auth/status` (operational disclosure),
+  `/api/capture/status`, `/api/capture/history`, stock depth, `/api/stats*`, `/api/status`,
+  `GET /api/calendar`, `/health`, `/monitor`, and all `/ws/*` market data.
+- The login state machine (`/api/auth/login*`), changes to the calendar and the release lease
+  need `X-Release-Maintenance-Token`, and stay closed while `RELEASE_MAINTENANCE_TOKEN` is unset.
 - The login state machine is **not** unlimited-guess, contrary to an earlier note here.
   `LoginCoordinator` (`app/kite/login_flow.py`) permits **one** concurrent attempt, applies
   a `LOGIN_START_COOLDOWN_MS` (5 s) cooldown between starts, expires attempts after
   `LOGIN_ATTEMPT_TTL_MS` (3 min), and **consumes the attempt on a wrong TOTP** — so a
   6-digit code gets one guess per attempt, i.e. ≤1 guess / 5 s. No response returns the
-  access token. The residual risks are different ones: an unauthenticated caller can hold
-  the single attempt slot (denying the operator a login) and can drive repeated upstream
-  Zerodha password submissions using the server's stored `KITE_PASSWORD`, risking an
-  upstream account lockout.
+  access token. The server submits its stored `KITE_PASSWORD` to Zerodha only with
+  `KITE_PASSWORD_LOGIN_ENABLED=true`, and then at most three times an hour.
 
 Options, cheapest → most robust:
 - **Proxy gate:** NPM Access List (HTTP Basic Auth and/or IP allow-list) on the host.
@@ -154,11 +153,11 @@ request-size limits, logging/alerting.
 
 Per Zerodha (Oct 2025) the SEBI static-IP mandate (effective **1 Apr 2026**) applies **only
 to order-placement endpoints**. Market-data/WebSocket streaming, quotes, instruments,
-and token validation are unaffected. Existing-session retrieval/validation goes through **calspread.online**
-(our own AWS-hosted platform), which never required a static IP.
+and token validation are unaffected. The token comes from the **broker login service**, which
+knows this server by a Cloudflare service token and a one-time code, not by its IP.
 
-Calspread is the target architecture's sole Kite login/session authority. The downloader's
-current login/TOTP routes are legacy and scheduled for removal; do not expose them as a second
+The broker login service is the sole Kite login/session authority. The downloader's own
+login/TOTP routes are legacy; do not expose them as a second
 broker-login surface. See [[broker-session-authentication]].
 
 Therefore:
@@ -179,7 +178,7 @@ second Kite WebSocket) and needs Kite only for orders — exactly what the stati
 
 - The app is **Case B** (browser ↔ backend), so name-based routing needs the same-origin
   code change, not just DNS/proxy.
-- One host, path-routed; backend stays private on the Docker network on both LAN and public.
+- One host, path-routed; backend stays private on the host's loopback on both LAN and public.
 - `.internal` for the private phase (private-CA TLS); a real domain + LE TLS + auth for the
   public phase.
 - Static IP is `algo_engine`'s concern; it has been removed from TickVault.

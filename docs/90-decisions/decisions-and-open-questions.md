@@ -24,14 +24,14 @@ related: ["[[overview-and-scope]]", "[[bin-structure-spec]]", "[[implementation-
 | 8 | Cadence | **1 Hz** — one snapshot/second, last-value-wins. ([[live-capture-performance]]) |
 | 9 | Index universe | **NIFTY, BANKNIFTY, FINNIFTY, MIDCPNIFTY, SENSEX, BANKEX** — all six. MIDCPNIFTY and BANKEX were originally excluded; **revised 2026-08-07** when the index-F&O domain was added. ([[option-chain-selection]]) |
 | 10 | Stock universe | **Full F&O stock board** (CalSpread discovery). ([[stocks-capture]]) |
-| 11 | Storage layout | `INDICES/<INDEX>/<date>.bin`, `STOCKS/<date>.bin` (all stocks, matrix); historical under `INDICES_HIS/` & `STOCKS_HIS/`. ([[storage-layout]]) |
-| 12 | Historical | Same BIN format as live. ([[historical-data]]) |
+| 11 | Storage layout | `INDICES/<INDEX>/<date>.bin`, `STOCKS/<date>.bin` (all stocks, matrix), `INDICES_FnO/<date>.bin` (index futures); historical under `INDICES_HIS/` & `STOCKS_HIS/`, which nothing writes yet. ([[storage-layout]]) |
+| 12 | Historical | Same BIN format as live, for the Kite historical library, which nothing calls yet. The 1-minute candles have StrategySpace's own format (21). ([[historical-data]]) |
 | 13 | VIX | Kept (raw). |
 | 14 | Compression | zstd level 17 at end of day. ([[bin-format]]) |
 | 15 | WebSocket lib | **KiteTicker** (decodes 5-level depth + reconnect), bridged into an asyncio queue. ([[tech-stack-and-efficiency]]) |
-| 16 | Auth | **Calspread is the sole Kite login/session authority.** The downloader retrieves and validates Calspread's existing token, then reuses it across process and feed restarts. Retrieval does not rotate it; only administrator relogin through Calspread can expose a different token. Feed recovery never changes credentials. Explicit Kite rejection enters `AUTH_BLOCKED` until a different Calspread token validates. The target downloader holds no Kite API secret, password, TOTP, or request-token exchange path. ([[broker-session-authentication]], [[config-and-env]]) |
+| 16 | Auth | **The broker login service is the sole Kite login/session authority** (until October 2026 it was Calspread, which still supplies the risk-free rate). The downloader retrieves and validates the service's existing token, then reuses it across process and feed restarts. Retrieval does not rotate it; only a new login in the broker login dashboard can expose a different token. Explicit Kite rejection enters `AUTH_BLOCKED` until a different token validates. The target downloader holds no Kite API secret, password, TOTP, or request-token exchange path; today's still has them, for a manual login. ([[broker-session-authentication]], [[config-and-env]]) |
 | 17 | BIN tooling | Python `struct` + NumPy custom codec + `zstandard` (no bincode lib, no msgpack, no Parquet). ([[tech-stack-and-efficiency]]) |
-| 18 | Frontend | Reused option-chain/historical UI + a new **Capture Monitor** dashboard. ([[frontend]]) |
+| 18 | Frontend | Reused option-chain UI + a new **Capture Monitor** dashboard, with stocks and calendar pages; no historical page. ([[frontend]]) |
 | 19 | Knowledge base | `docs/` (domain folders) + `logs/` + `repo-map/` (Obsidian vault). |
 | 20 | Build order | Live downloader first (BIN codec → discovery → live capture → monitor), then historical. ([[implementation-plan]]) |
 | 21 | 1-minute candles | **From Dhan, by a job of its own, once FYERS ends (about 2 January 2027).** It writes the day files StrategySpace already reads, names built by rule, and keeps no raw answers: an answer goes once its candles are read back from a file. Own container, user, memory limit and mount, so that no fault in it reaches live capture. ([[dhan-candles-plan]]) |
@@ -44,9 +44,8 @@ Whether to show cheap aggregations (PCR-OI, max-pain, live spread) in the UI hea
 These are display-only (never persisted). Recommendation: include a minimal set.
 
 ### B. Capture Monitor metric set
-Exact fields on the `CaptureStatus` message ([[websocket-protocol]]). Current draft:
-connected, last_tick_ms, frames_written, file_bytes, heartbeat_ok, unmatched, plus a
-global tokens/fps/disk panel. Refine during Phase 4.
+Resolved: the fields of the `CaptureStatus` message ([[websocket-protocol]]) are those in
+`frontend/lib/wsTypes.ts`.
 
 ### C. Exchange timestamp (optional fidelity)
 Whether to also store Kite's `exchange_timestamp` per snapshot ([[lossless-and-precision]]).

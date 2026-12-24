@@ -10,6 +10,9 @@ related: ["[[daily-automation-architecture]]", "[[failure-modes]]", "[[vps-docke
 
 # Next-Session Handoff
 
+> **Status:** a record of July 2026, superseded. Deployment is now in
+> `release_manager/README.md`; the systemd unit is gone.
+
 ## Current state
 
 The private home-VPS workflow is implemented on `ai-dev/made`:

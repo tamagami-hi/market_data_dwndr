@@ -12,10 +12,8 @@ related: ["[[config-and-env]]", "[[session-state]]", "[[failure-modes]]", "[[liv
 
 The daily lifecycle of the capture service.
 
-> **Implementation status:** Market capture/EOD instructions describe the current service.
-> The Calspread-only `WAITING_FOR_ADMIN`, credential-revision, and `AUTH_BLOCKED` behavior below
-> is the locked target design and is not implemented yet. Current direct-login/invalidation
-> behavior is legacy drift; see [[broker-session-authentication]] and [[Build-Status]].
+> **Implementation status:** This note describes the current service. The distributed target
+> is in [[broker-session-authentication]]; see also [[Build-Status]].
 
 ## Time & timezone
 
@@ -26,47 +24,49 @@ The daily lifecycle of the capture service.
 
 ## Market calendar & hours
 
-- **Configured downloader window:** 09:00–15:30 IST. Capture stops and writers flush
-  exactly at the 15:30 boundary.
-- **Session authority:** Calspread owns Kite login and the active access token. Do not infer
-  token rotation from the clock or trading-date rollover.
-- **Holidays:** trading holidays vary; source a holiday list (Kite/NSE calendar) or a
-  maintained config so the scheduler skips non-trading days. On holidays the service
+- **Configured downloader window:** 09:10–15:40 IST, as the `.env` templates set it
+  (`CAPTURE_START_TIME`/`CAPTURE_END_TIME`). Capture stops and writers flush at the 15:40
+  boundary; compression follows at 15:42 (`EOD_TAIL_SECONDS`).
+- **Session authority:** the broker login service owns Kite login and the active access token.
+  Do not infer token rotation from the clock or trading-date rollover.
+- **Holidays:** trading holidays vary; keep `MARKET_HOLIDAYS` current, or enter them on the
+  dashboard's `/calendar` page, which also takes special sessions. On holidays the service
   idles (no files created).
 - The scheduler captures only during its configured window; it rolls files and
   compresses at/after close.
 
-## Calspread session synchronization
+## Token synchronization
 
-1. From 06:30 until 08:30 the backend remains idle and does not call the Calspread session
-   endpoint.
-2. From 08:30 until 09:00 it polls the configured `calspread.online` HTTPS endpoint at
-   the env-seeded interval. This retrieves Calspread's existing token; it does not log in or
-   create a new one. A returned token is validated with Kite before persistence.
-3. At 09:00 capture starts automatically once today's token and risk-free rate are
+1. Until 08:30 the backend remains idle and does not call the token API.
+2. From 08:30 until 09:00 it polls the broker login service's token API at
+   the env-seeded interval, and again from 09:10 if it still has no token. This retrieves the
+   existing token; it does not log in or create a new one. A returned token is validated with
+   Kite before persistence.
+3. At 09:10 capture starts automatically once today's token and risk-free rate are
    available. The risk-free rate is fetched daily from the calspread broker (env
    `RISK_FREE_RATE` is the fallback).
-4. If Calspread has no active session, the frontend/status reports
-   `WAITING_FOR_ADMIN`. An administrator must log in to Kite through Calspread; there is no
-   downloader-owned password/TOTP fallback in the target architecture.
+4. If the service has no token yet, `/api/auth/status` reports `NO_SESSION`. An
+   administrator must log the account in from the broker login dashboard.
 5. For a late market-day start, the backend validates the newest saved token first. If
-   Kite rejects it, bounded synchronization only watches for a different token created by an
-   administrator relogin in Calspread; the unchanged token remains `AUTH_BLOCKED`.
+   Kite rejects it, the backend asks the token API; a token from there that Kite rejects too
+   means `AUTH_BLOCKED` until an administrator logs the account in again.
 
 ## During the session
 
 - Watch the **Capture Monitor** ([[frontend]]): per-underlying WS health, frames
   written, file sizes, 1 Hz heartbeat, disk usage.
-- Reconnects are automatic (backoff + circuit breaker, [[live-data-pipeline]]).
-- Feed reconnects reuse the same API key/access-token pair and do not call Calspread.
+- Recovery is automatic: the ticker reconnects, after 10 s without fresh data the socket is
+  replaced, and after 60 s the process restarts ([[live-data-pipeline]]).
+- Feed reconnects reuse the same API key/access-token pair. Only a process restart over a dead
+  feed first asks whether there is a different token.
 - API ingestion and BIN persistence are the protected hot path. Frontend WS updates
   are best-effort and may be delayed or coalesced for slow clients; they never apply
   backpressure to market-data fetching or disk writes.
 
-## End of day (after 15:30 IST)
+## End of day (from 15:40 IST)
 
 1. Capture engine stops subscribing; writers flush and close today's files.
-2. **EOD compression sweep:** each `<date>.bin` under `MARKET_DATA_PATH` is written to
+2. **EOD compression sweep** (from 15:42): each `<date>.bin` under `MARKET_DATA_PATH` is written to
    the same relative path plus `.zst` under `ARCHIVE_DATA_PATH` (zstd L17). The raw is
    removed only after destination-side verification ([[bin-format]]).
 3. Instrument-master archive for the day is retained under `_instruments/`.
@@ -83,20 +83,21 @@ The daily lifecycle of the capture service.
 Use this procedure only for an explicit Kite authentication rejection, not for a stale or
 disconnected feed:
 
-1. Confirm status reports `AUTH_BLOCKED` and note the redacted credential revision.
-2. Do not loop-restart the backend or request a “refresh”; Calspread will return the same token.
-3. Have an administrator log in to Kite again through `calspread.online`.
-4. `md-control` retrieves the changed token, validates it, atomically advances the credential
-   revision, and resumes the uplinks.
-5. Confirm the new revision is ready and market-data timestamps advance. Never paste or log the
-   access token.
+1. Confirm `/health` or `/api/auth/status` reports `AUTH_BLOCKED`.
+2. Do not loop-restart the backend or request a “refresh”; the broker login service will return
+   the same token.
+3. Have an administrator log the account in again from the broker login dashboard.
+4. Inside the polling and capture windows the backend picks up the changed token by itself,
+   validates it, and starts capture. At another hour of a trading day, use the token fetch on
+   the `/calendar` page.
+5. Confirm market-data timestamps advance. Never paste or log the access token.
 
-See [[broker-session-authentication]].
+See [[config-and-env]].
 
 ## Shutdown
 
-- Graceful stop flushes and closes all writers before exit; if the day is over it runs
-  the compression sweep first.
+- Graceful stop flushes and closes all writers before exit. It does not compress; the
+  scheduler does that after the close.
 
 ## Related failure handling
 

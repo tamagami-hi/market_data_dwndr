@@ -12,8 +12,9 @@ related: ["[[storage-layout]]", "[[operations-runbook]]", "[[live-capture-perfor
 
 ## Budget context
 
-At 1 Hz: ~2.2 GB/day raw for 4 indices + ~5.8 GB/day raw for the stock matrix (L5) ⇒
-**~8 GB/day raw → ~1.5–2.5 GB/day compressed** ([[live-capture-performance]]). Stated
+At 1 Hz: ~3.5 GB/day raw for 6 indices + ~5.6 GB/day raw for the stock matrix (L5) + ~0.2 GB
+for the index futures ⇒
+**~9.3 GB/day raw → ~1.5–2.5 GB/day compressed** ([[live-capture-performance]]). Stated
 budget: ~1 GB/day sustainable for ~2 years, with more storage planned.
 
 ## Policy (default)

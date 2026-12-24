@@ -2,11 +2,14 @@
 title: DATA_DOWNLOADER Release Bundles
 area: operations
 type: runbook
-status: active
+status: superseded
 tags: [area/operations, type/runbook]
 ---
 
 # DATA_DOWNLOADER release bundles
+
+> **Status:** superseded by `release_manager/README.md`. This describes the signed bundles
+> of July 2026; nothing below is current.
 
 The downloader ships as two immutable Docker images in a checksummed,
 secret-free bundle. See `release_manager/README.md` for commands and bundle

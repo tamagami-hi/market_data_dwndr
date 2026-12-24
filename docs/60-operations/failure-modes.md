@@ -11,31 +11,31 @@ related: ["[[operations-runbook]]", "[[session-state]]", "[[live-data-pipeline]]
 # Failure Modes & Recovery
 
 How the capture service behaves when things go wrong. The guiding rule: **never
-corrupt an existing `.bin`; prefer pausing/retrying over crashing.**
+corrupt an existing `.bin`; a clean restart is better than a process that no longer
+captures.**
 
-> **Implementation status:** Rows involving credential revisions, same-token fencing, and
-> `AUTH_BLOCKED` describe the locked target architecture, not current behavior. Current code
-> still contains legacy direct-login, invalidation, and refresh-named paths.
+> **Implementation status:** The table describes current behavior. The distributed target,
+> with its credential revisions, is in [[broker-session-authentication]].
 
 | Failure | Detection | Response |
 |---|---|---|
-| **WS disconnect / stall** | no message or stale content beyond the configured threshold | current monolith exits/restarts the process; target restarts only the affected transport with the **same credential revision** and never calls Calspread or mutates auth state ([[live-data-pipeline]]) |
-| **Explicit Kite authentication rejection** *(target)* | revision-fenced typed auth report independently confirmed by `md-control` | stop Kite calls from every uplink using the rejected revision; keep writer/tickbus/control live, block the runtime projection, preserve the durable record, and require administrator relogin through Calspread; the same token remains blocked, while a different validated token advances revision |
-| **Calspread unavailable** | timeout, network, malformed response | keep using a cached token that Kite has validated and report source degradation; if no usable token exists, fail closed and wait—never fall back to downloader-owned broker login |
-| **Disk full / write error** | `write()`/`flush()` error | stop the affected writer, log + alert on Capture Monitor, keep other writers running; retry after space frees; the last good frame is already flushed |
+| **WS disconnect / stall** | no message or stale content beyond the configured threshold | the ticker reconnects; after 10 s without fresh data the socket is replaced in process, with the same token; after 60 s the process exits and Docker restarts it, once it has asked whether there is a different token ([[live-data-pipeline]]) |
+| **Explicit Kite authentication rejection** | typed auth error from Kite's REST API or ticker | stop capture, flush the writers, drop today's saved token and ask the broker login service again; the same token means `AUTH_BLOCKED` until an administrator logs the account in again, while a different validated token resumes capture |
+| **Broker login service unavailable** | timeout, network, malformed response | keep using a cached token that Kite has validated; if no usable token exists, fail closed and ask again at the next poll—never log in to Kite by itself |
+| **Disk full / write error** | `write()`/`flush()` error | the capture task fails, the other writers flush, and the process exits so that Docker restarts it; the last good frame is already flushed |
 | **Truncated frame** (crash mid-write) | reader: declared `len` overruns EOF | reader stops at the last **complete** frame and ignores the trailing partial (matches `algo_engine` reader behavior) |
 | **Corrupt `.zst`** | zstd decode error | fall back to a raw `.bin` if present; otherwise flag the file; never delete raw until compression verified |
 | **Unmatched ticks** | token not in map | increment an `unmatched` counter (surfaced on the monitor); ignore — not fatal |
 | **Process restart mid-day** | startup finds today's session + files | reuse token + risk-free rate, **append** to today's files (header only if empty) ([[session-state]]) |
-| **Clock skew** | — | timestamps come from tick receive time (and optionally `exchange_timestamp`); files keyed by IST trading date |
+| **Clock skew** | — | timestamps are the seconds of the server's 1 Hz grid (`exchange_timestamp` is not stored); files keyed by IST trading date |
 
 ## Invariants
 
 - Header is written **only** when a file is empty → restarts never duplicate it.
 - Compression **verifies** the `.zst` before removing the raw `.bin`.
 - Writers flush after each 1 Hz frame, so at most the in-flight frame is at risk.
-- A single stream's failure is **isolated** (per-file writer) and never stalls others.
-- Credential retrieval is idempotent: observing the same Calspread token never counts as a
-  refresh, changes credential revision, or restarts an uplink.
+- A slow file is **isolated** (per-file writer) and never stalls others; a failed one ends
+  the capture task, as above.
+- Credential retrieval is idempotent: observing the same token never counts as a refresh.
 
-See [[broker-session-authentication]] for the authority boundary and operator recovery state.
+See [[operations-runbook]] for the recovery from `AUTH_BLOCKED`.

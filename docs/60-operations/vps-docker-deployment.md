@@ -1,5 +1,11 @@
 # VPS Docker deployment
 
+> **Status:** only section 4, up to the raw Compose commands, and section 6 are current. The
+> rest describes the deployment from a checkout on the VPS, before October 2026. The paths,
+> `.env` and containers of today are in `release_manager/stacks/data_downloader/APP_GUIDE.md`,
+> nginx in [[nginx-vhost-guide]]. The systemd unit and its preflight script are gone: Docker's
+> restart policy starts the containers at boot.
+
 This deployment keeps live `.bin` files on the SSD and publishes verified zstd archives
 to the HDD without changing the internal market-data layout.
 
@@ -203,9 +209,8 @@ example and change `WorkingDirectory`, `Environment=PROJECT_DIR`,
 ./release_manager/status.sh --do rollback --latest
 ```
 
-Before deployment after credential exposure, rotate the Calspread endpoint passcode and have an
-administrator revoke/relogin through Calspread so it publishes a different Kite token. Repeated
-retrieval alone does not regenerate the token. Never put either value in Compose, Dockerfiles,
-build args, or tracked files; the target architecture scopes the passcode to `md-control` and
-the access token to the control/uplink credential mount. See
-[[broker-session-authentication]].
+Before deployment after credential exposure, rotate the exposed values in `.env` (the token
+API seed, the Cloudflare service token, the rate passcode) and have an administrator log the
+account in again from the broker login dashboard so it hands out a different Kite token.
+Repeated retrieval alone does not regenerate the token. Never put any of them in Compose,
+Dockerfiles, build args, or tracked files. See [[config-and-env]].

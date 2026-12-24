@@ -12,9 +12,9 @@ related: ["[[operations-runbook]]", "[[session-state]]", "[[implementation-plan]
 
 Configuration is via **pydantic-settings** reading a `.env` file (typed, validated).
 
-> **Implementation status:** The variable table distinguishes current legacy requirements from
-> target settings. `KITE_EXPECTED_USER_ID`, credential revisions, and `AUTH_BLOCKED` are target
-> design and are not implemented yet; current direct-login settings remain transitional.
+> **Implementation status:** The variable table describes the current code.
+> `KITE_EXPECTED_USER_ID` and credential revisions are target design and are not implemented
+> yet. `AUTH_BLOCKED` is: `/health` and `/api/auth/status` report it.
 
 ## `.env` variables
 
@@ -22,11 +22,12 @@ Configuration is via **pydantic-settings** reading a `.env` file (typed, validat
 |---|---|---|---|
 | `KITE_API_KEY` | ✅ | `abcd1234` | Kite Connect app key |
 | `KITE_EXPECTED_USER_ID` | target | `AB1234` | Non-secret account binding used by `md-control` to reject a token for the wrong broker account |
-| `KITE_API_SECRET` | legacy code only | `wxyz5678` | Current direct-login implementation still requires it; target downloader removes it because token exchange belongs to Calspread |
+| `KITE_API_SECRET` | ✅ | `wxyz5678` | Kite Connect app secret. The backend does not start without it, though only the manual login uses it |
 | `MARKET_DATA_PATH` | ✅ | `/data/MARKET_DATA` | Output root ([[storage-layout]]) |
 | `ARCHIVE_DATA_PATH` | ✅ | `/data/z_market_data` | Separate root for verified `.bin.zst` archives |
-| `KITE_USER_ID` | legacy code only | `AB1234` | Current login-oriented setting; target replaces its validation role with non-secret `KITE_EXPECTED_USER_ID` |
-| `KITE_PASSWORD` | legacy code only | `••••` | Must move out of this downloader; Calspread owns broker login |
+| `KITE_USER_ID` | with `KITE_TOKEN_BROKER_URL` | `AB1234` | The Zerodha account whose token is asked for, and which Kite must confirm |
+| `KITE_PASSWORD` | – | `••••` | Used by the manual login only |
+| `KITE_PASSWORD_LOGIN_ENABLED` | – | `false` | Lets the login API send the stored password to Zerodha when the token API has no token. Off by default |
 | `KITE_TOKEN_BROKER_URL` | – | `https://<subdomain>.beonedge.in/api/v1/token` | The broker login service's token API, which hands out the Kite token it logged in for `KITE_USER_ID`; set with the three below |
 | `KITE_TOKEN_BROKER_CF_CLIENT_ID` | with the URL | `••••.access` | Cloudflare Access service token Client ID the token API's Access policy allows |
 | `KITE_TOKEN_BROKER_CF_CLIENT_SECRET` | with the URL | `••••` | That service token's Client Secret |
@@ -37,37 +38,43 @@ Configuration is via **pydantic-settings** reading a `.env` file (typed, validat
 | `DHAN_TOKEN_BROKER_CF_CLIENT_SECRET` | with the client ID | `••••` | That service token's Client Secret |
 | `DHAN_CANDLES_FROM` | – | `2027-01-02` | The first day the candle job writes files for: the day after FYERS' last. Empty: it asks and keeps the answers, and writes no file |
 | `DHAN_CANDLES_PATH` | – | `/srv/data/DATA_DOWNLOADER/OHLC` | The candle folder StrategySpace reads (the default). For a run outside the container; on the VPS the compose file sets it |
-| `MARKET_SPECIAL_SESSIONS` | – | `2027-01-31` | Weekends or holidays on which the exchange trades all the same, comma-separated. Read by the candle job alone: it then asks nothing from 09:00 to 16:00 on that day. The special sessions entered on the dashboard do not reach the job |
+| `MARKET_SPECIAL_SESSIONS` | – | `2027-01-31` | Weekends or holidays on which the exchange trades all the same, comma-separated. Read by the candle job alone: it then asks nothing from 08:55 to 16:00 on that day. The special sessions entered on the dashboard do not reach the job |
 | `COMPOSE_PROFILES` | – | `candles` | On the VPS only: starts the candle job's container with the stack. Compose reads it, no program does |
 | `KITE_TOKEN_BROKER_PASSCODE` | with `KITE_RATE_BROKER_URL` | `••••` | `x-token-passcode` for the Calspread risk-free-rate endpoint; it is not a Kite credential |
-| `RELEASE_MAINTENANCE_TOKEN` | release | `••••` | At least 32 characters; authenticates the internal capture drain API |
-| `RELEASE_MAINTENANCE_TTL_SECONDS` | – | `900` | Persistent drain lease lifetime; release tooling requires 600–900 seconds |
+| `RELEASE_MAINTENANCE_TOKEN` | release | `••••` | At least 32 characters; authenticates the capture drain API, the manual login routes and changes to the calendar |
+| `RELEASE_MAINTENANCE_TTL_SECONDS` | – | `900` | Persistent drain lease lifetime (30–900 seconds) |
 | `RISK_FREE_RATE` | – | `0.0691` | Fallback risk-free rate (decimal) used only when `KITE_RATE_BROKER_URL` is unavailable |
-| `INDICES` | – | `NIFTY,BANKNIFTY,FINNIFTY,SENSEX` | Index universe (default locked set) |
+| `INDICES` | – | `NIFTY,BANKNIFTY,FINNIFTY,MIDCPNIFTY,SENSEX,BANKEX` | Index universe (default: these six) |
 | `MARKET_HOLIDAYS` | – | `2026-08-15,2026-10-02` | Comma-separated exchange closure dates (`YYYY-MM-DD`); no broker polling, capture, or EOD on these dates |
 | `STOCK_UNIVERSE` | – | `all` | `all` or a comma allow-list |
-| `CAPTURE_HZ` | – | `1` | Snapshot cadence (default 1) |
+| `CAPTURE_HZ` | – | `1` | Frames per second in the expected-frames figure. Capture itself always runs at 1 Hz |
 | `ZSTD_LEVEL` | – | `17` | EOD compression level |
-| `AUTH_POLL_START` / `AUTH_POLL_END` | – | `08:30` / `09:00` | Legacy names for the trading-day Calspread session-sync window (IST) |
-| `AUTH_POLL_INTERVAL_SECONDS` | – | `60` | Delay between existing-session lookup attempts inside the sync window |
-| `MARKET_OPEN` / `MARKET_CLOSE` | – | `09:00` / `15:30` | Automated capture window (IST; close is exclusive) |
+| `AUTH_POLL_START` / `AUTH_POLL_END` | – | `08:30` / `09:00` | Trading-day window (IST) in which the token is first asked for |
+| `AUTH_POLL_INTERVAL_SECONDS` | – | `60` | Delay between two attempts to fetch the token |
+| `MARKET_OPEN` / `MARKET_CLOSE` | – | `09:15` / `15:40` | Broad market window (IST): shown in the UI, read by the deploy's capture guard, and the capture window when the next two are unset |
+| `CAPTURE_START_TIME` / `CAPTURE_END_TIME` | – | `09:10` / `15:40` | When the capture process runs (IST; the end is exclusive) |
+| `EOD_TAIL_SECONDS` | – | `120` | Wait between the end of capture and compression |
 | `TIMEZONE` | – | `Asia/Kolkata` | Exchange timezone |
 | `LOG_LEVEL` | – | `INFO` | Logging verbosity |
 | `HTTP_HOST` | – | `127.0.0.1` | Loopback bind; use TLS + API authentication before exposing remotely |
 | `HTTP_PORT` | ✅ | `9000` | Example seed for the backend HTTP/WS port — **no default**, env-only |
 | `FRONTEND_URL` | ✅ | `http://localhost:<frontend-port>` | Frontend origin(s) for CORS and WebSocket Origin checks (comma-separate for many) |
 
+The other values (statistics folder, recovery, market sessions, broker limits, index futures,
+the market data bus) are in `backend/.env.example` with their defaults. Three are in no
+template: `EQUITY_CASH_PREOPEN_START` / `EQUITY_CASH_PREOPEN_END` (`09:00` / `09:15`) and
+`EXPECTED_FRAMES_PER_SESSION`, which overrides the expected-frames figure.
+
 > **Ports are env-only.** `HTTP_PORT` has no code default; start the backend with
 > `md-serve` (reads `HTTP_PORT`/`HTTP_HOST`). `FRONTEND_URL` sets the CORS allow-list and
 > carries the frontend port, so no port is hardcoded anywhere. On the frontend side,
-> `NEXT_PUBLIC_BACKEND_URL` is the single source for both HTTP and WebSocket URLs and must
-> point at `http(s)://<host>:<HTTP_PORT>`.
+> `NEXT_PUBLIC_BACKEND_URL` is the single source for both HTTP and WebSocket URLs: empty for a
+> same-origin build, as releases are by default, or `http(s)://<host>:<HTTP_PORT>`.
 
-> The `access_token` is **not** in `.env`. Calspread is the sole Kite login/session authority,
-> and this downloader only retrieves and caches Calspread's existing token. Retrieval does not
-> imply rotation; only administrator relogin through Calspread changes the token. The target
-> downloader stores no Kite API secret, password, TOTP, or request-token exchange capability.
-> Current settings and login commands that require them are legacy implementation drift.
+> The `access_token` is **not** in `.env`. The broker login service is the sole Kite
+> login/session authority, and this downloader only retrieves, validates and caches its
+> existing token. Retrieval does not imply rotation; only a new login in the broker login
+> dashboard changes the token.
 
 > The `DHAN_` values belong to the nightly candle job ([[dhan-candles-plan]]). The
 > backend does not read them, so a wrong one cannot stop live capture: the job checks them
@@ -80,31 +87,33 @@ There is no separate browser operator-authentication layer. HTTP APIs are reacha
 clients that can reach the backend, and WebSocket handshakes enforce the browser origin
 allow-list from `FRONTEND_URL`. CORS and Origin checks are not user authentication, so
 bind the backend and frontend only to loopback, Tailscale, or another trusted private
-network. The release-maintenance API keeps its dedicated
-`X-Release-Maintenance-Token` credential.
+network. The release-maintenance API, the manual login routes and changes to the calendar
+need the `X-Release-Maintenance-Token` credential.
 
-## Daily Calspread session synchronization
+## Daily token synchronization
 
-On trading days the backend does not contact the Calspread session endpoint before 08:30. From
-08:30 (inclusive) until 09:00 (exclusive), it periodically calls the configured HTTPS
-endpoint, validates any returned token directly with Kite, and persists it. Capture
-starts at 09:00 only when the token and the risk-free rate are
-present. The target fallback is administrator relogin through Calspread, not a local TOTP flow.
+On trading days the backend does not contact the broker login service before 08:30. From
+08:30 (inclusive) until 09:00 (exclusive), and again inside the capture window, it asks the
+token API every `AUTH_POLL_INTERVAL_SECONDS` until it has a token, validates that token
+directly with Kite, and persists it. Capture starts at `CAPTURE_START_TIME` only when the
+token and the risk-free rate are present. Without a token, an administrator logs the account
+in from the broker login dashboard.
 
 This polling retrieves an already-established session. Repeated calls normally return the same
-token, including across backend restarts. A feed stall never invokes this flow. If Kite
-explicitly rejects the current token, the system enters `AUTH_BLOCKED` and an administrator
-must relogin through Calspread; retrieving the unchanged token cannot recover capture.
+token, including across backend restarts. A feed stall does not start it; just before the
+process restarts itself over a dead feed, it asks once whether there is a different token. If
+Kite explicitly rejects the token, the state is `AUTH_BLOCKED` and an administrator must log
+the account in again; retrieving the unchanged token cannot recover capture.
 
 On configured market holidays and weekends, the backend does not poll the broker,
-start capture, or run EOD work. Keep `MARKET_HOLIDAYS` synchronized with the official
-exchange calendar before each calendar year.
+start capture, or run EOD work, unless a special session is entered on the dashboard's
+`/calendar` page. Keep `MARKET_HOLIDAYS` synchronized with the official
+exchange calendar before each calendar year; the same page takes further holidays.
 
 If the backend starts late on a market day, it first validates the most recent persisted access
-token. A working cache remains usable when Calspread is temporarily unavailable. If Kite rejects
-the cached token, session synchronization continues only to observe an administrator-created
-change; the same token remains blocked. Capture starts when a different token is available and
-validates.
+token. A working cache remains usable when the broker login service is temporarily unavailable.
+If Kite rejects the cached token, the backend asks the token API; capture starts when a token
+is available and validates.
 
 The risk-free rate is fetched once per trading day from `KITE_RATE_BROKER_URL` (it
 returns a percent, which the backend converts to a decimal, reusing the
@@ -125,23 +134,20 @@ expires automatically, so an interrupted deployment cannot block capture indefin
 Generate the shared secret with `openssl rand -hex 32`. Keep it in ignored environment
 files and pass it to the request without placing its value in logs or process arguments.
 
-## Legacy local-login path
+## Manual login
 
-The current repository still contains `md-login`, Kite password/TOTP handling, and
-`request_token` → `access_token` exchange code. It conflicts with the target trust boundary
-and must not be treated as the operational fallback or copied into new services.
-
-In the target architecture, an unauthenticated or rejected Calspread session produces
-`WAITING_FOR_ADMIN` or `AUTH_BLOCKED`. The operator logs in through `calspread.online`; this
-downloader then retrieves and validates the resulting token. Removal of the legacy path is a
-separate code migration and is not implemented by this documentation change.
+The repository still contains `md-login`, Kite password/TOTP handling, and
+`request_token` → `access_token` exchange code, behind the operator token on the HTTP side.
+It conflicts with the target trust boundary and must not be copied into new services. The
+normal recovery is a login in the broker login dashboard, after which this downloader
+retrieves and validates the resulting token.
 
 Market-data Kite calls use `KITE_API_KEY + access_token`. This project only downloads
 market data (quotes, instruments, WebSocket ticker), so it does **not** require a
 static egress IP — Kite's static-IP whitelist (Apr 2026) applies only to order-placement
 endpoints, which live in the separate `algo_engine` service.
 
-See [[broker-session-authentication]] for the canonical authority, state-machine, and secret
+See [[broker-session-authentication]] for the target state-machine and secret
 distribution design.
 
 ## `.gitignore` (must-haves)

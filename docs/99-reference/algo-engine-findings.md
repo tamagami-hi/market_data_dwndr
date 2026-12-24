@@ -80,5 +80,5 @@ first ask at byte 124); we keep L1 for indices, L5 for stocks. `KiteTicker` pars
   the header** (algo_engine had no such header field) — [[bin-format]].
 - **Depth:** indices L1 (as algo_engine), **stocks L5** (new) — [[depth-level-research]].
 - **Cadence:** fixed **1 Hz** snapshots (algo_engine used its broadcast cadence).
-- **Adds** the CalSpread stock board ([[stocks-capture]]); **drops** all Greeks/IV
-  computation, execution, strategies, and risk.
+- **Adds** the CalSpread stock board ([[stocks-capture]]); **drops** execution, strategies,
+  and risk. Greeks/IV are computed for display only.

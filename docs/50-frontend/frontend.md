@@ -19,20 +19,18 @@ tied to execution, strategies, and risk is dropped.
 - Next.js 16, React 19, TypeScript 5
 - Tailwind CSS 4
 - `@tanstack/react-virtual` (virtualized tables)
-- `recharts` (charts), `lucide-react` (icons), `react-hot-toast` (toasts)
 
 ## Pages
 
 - **`/monitor` — Capture Monitor (new, the "data saving" view).** Per-underlying status,
   global panels, and continuously refreshed capture history across live + archive storage.
-- **`/login` — Downloader initialization (target auth behavior; status-only retrieval exists
-  today).** Read-only Calspread session retrieval/validation
-  and automatic capture-readiness progress; no broker credentials or TOTP input. When auth is
-  blocked, it instructs the administrator to relogin through Calspread (the risk-free rate is
-  fetched daily).
+- **`/login` — Downloader initialization.** Read-only token retrieval/validation
+  and automatic capture-readiness progress; no broker credentials or TOTP input (the
+  risk-free rate is fetched daily).
 - `/option-chain` — live option-chain table + status panel (reused).
-- `/stocks` — live stock board (spot + 3 futures, live spread computed on read).
-- `/historical` — download form, progress, dataset catalog (reused).
+- `/stocks` — live stock board and index-futures board (spot + 3 futures, live spread
+  computed on read).
+- `/calendar` — holidays, special sessions and a manual token fetch.
 
 ## Capture Monitor (interactive data-saving dashboard)
 
@@ -46,34 +44,28 @@ Driven by a `capture-status` WS topic ([[websocket-protocol]]). Shows:
 - **Download history:** cumulative sessions/files/bytes and per-trading-date raw versus
   verified archive sizes, index sets, stock files, and current-session state. It polls
   `/api/capture/history` while the service runs.
-- **Session/log stream:** connection events, reconnects, errors (from the `session`
-  topic).
+- **Session/log stream:** connection events, reconnects, errors (observed in the browser on
+  the `capture-status` and `session` topics).
 
 ## Components to reuse
 
 | Component | Reuse | Change |
 |---|---|---|
 | `OptionChainTable.tsx` | ✅ | Show OI, Chg OI, Vol, Bid, Ask, LTP, Chg; Greeks/IV computed on read (optional columns) |
-| `StrikeMarkers.tsx` | ✅ | As-is (ATM / spot markers) |
-| `StatusPanel.tsx` | ✅ | Trim Greek/IV-dependent metrics |
-| `HistoricalDownloadPanel/Progress/Catalog.tsx` | ✅ | Map to historical API |
 | `lib/wsTopicConnection.ts` | ✅ | As-is (topic WS with reconnect) |
-| `hooks/useMarketStore.ts` | ✅ | Drop stored-Greek handling; compute on read if displayed |
-| `hooks/useHistoricalJobs.ts` | ✅ | As-is |
-| Execution / strategy / backtest / risk components | ❌ | Not ported |
+| Historical / execution / strategy / backtest / risk components | ❌ | Not ported |
 
 ## Option-chain columns
 
-CALLS and PUTS show **OI, Chg OI, Volume, Bid, Ask, LTP, Chg**. Greeks/IV are **not in
-the feed**; if displayed they are computed client- or server-side from raw + the day's
+CALLS and PUTS show **OI, Chg OI, Volume, Bid, Ask, LTP, Chg**, IV and the Greeks. Greeks/IV
+are **not in the feed**; the backend computes them for display from raw + the day's
 risk-free rate ([[bin-format]]). ATM / spot-ATM row highlighting stays.
 
 ## Data flow
 
-- The market store consumes the tagged WS envelope `{ type, payload }` from
+- The option-chain page consumes the tagged WS envelope `{ type, payload }` from
   `/ws/market-data` ([[websocket-protocol]]).
-- `OptionGrid` = full keyframe; `OptionGridDelta` = sparse patch on changed strikes;
-  keyframe every N frames (a pure transport optimization).
+- `OptionGrid` = full keyframe, sent every second.
 - Capture Monitor consumes `/ws/capture-status`.
 
 ## What we delete

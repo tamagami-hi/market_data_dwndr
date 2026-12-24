@@ -10,6 +10,12 @@ related: ["[[session-state]]", "[[config-and-env]]", "[[operations-runbook]]", "
 
 # Broker Session Authentication
 
+> **Status:** a target design of August 2026, not built: the code has no `md-control` and no
+> credential revisions. Since October 2026 the broker login service logs in to Kite, so read
+> it where this note says Calspread; Calspread still supplies the risk-free rate, and the
+> passcode is for that alone. `AUTH_BLOCKED` exists in the code. What runs today is in
+> [[config-and-env]]. The last section, on Dhan's token, is current.
+
 This is the canonical authentication model for the target architecture. It corrects older
 documentation that described Calspread retrieval as access-token acquisition or refresh.
 The current code still contains legacy direct-login, TOTP, invalidation, and refresh-named
@@ -238,7 +244,8 @@ The nightly candle job ([[dhan-candles-plan]]) asks the same token API for a Dha
 token. Both brokers use one client, `app/token_service/`; what follows a refusal is each
 one's own:
 
-- **Kite** (`app/kite/external_token.py`): the scheduler polls inside its morning window.
+- **Kite** (`app/kite/external_token.py`): the scheduler polls inside its morning window and,
+  while it has no token, inside the capture window.
 - **Dhan** (`app/candles_dhan/token.py`): fetched at 08:31:37 each morning and held in memory.
   It is fetched again when it ends, when Dhan refuses it, or after a restart. An answer is
   accepted only when its `broker` is `dhan` and its `client_id` is ours. After a refused code

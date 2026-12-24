@@ -52,7 +52,7 @@ capture).
 ## Tooling & conventions
 
 - `pytest` for backend; fixtures for instrument dumps and synthetic ticks.
-- Deterministic tests: no live network in unit tests (mock Kite); a separate,
-  opt-in "live" marker for manual verification.
-- Frontend: type-check + a minimal render test for the Capture Monitor + option chain.
+- Deterministic tests: no live network (mock Kite and Dhan).
+- Frontend: type-check, Vitest with 80 % coverage thresholds, and Puppeteer runs for layout,
+  accessibility and screenshots.
 - CI (optional): run `pytest` + lint on push.

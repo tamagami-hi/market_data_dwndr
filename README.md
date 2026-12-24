@@ -68,7 +68,7 @@ With stale-write suppression enabled, the engine skips writes once the feed is c
 | Failure | Behaviour | Evidence |
 | --- | --- | --- |
 | Feed goes silent | Suppress stale frames and count missed seconds | [Outage tests with a simulated feed](backend/tests/test_stale_write_suppression_e2e.py) |
-| Connection stalls | Monitor freshness and retry with increasing delays | [Reconnect policy](backend/app/capture/reconnect.py) |
+| Connection stalls | Monitor freshness, replace the socket, then restart the process | [Stall recovery tests](backend/tests/test_recovery_and_auth_alarms.py) |
 | Capture restarts during a session | Recount frames from the existing file and resume appending | [Scanner](backend/app/bin_codec/scan.py) · [Header tests](backend/tests/test_writer.py) |
 | Live subscriber falls behind | Drop and count messages when the outbound queue fills | [Non-blocking publisher](backend/app/bus/publisher.py) |
 | Compression or verification fails | Retain the raw file for another attempt | [Recovery tests](backend/tests/test_compress.py) |
@@ -92,6 +92,7 @@ The dashboard and archive serve different purposes. The archive preserves the fe
 | [Capture monitor](frontend/app/monitor/page.tsx) | Feed health, heartbeat, frame counts and file growth |
 | [Option chain](frontend/app/option-chain/page.tsx) | Calls and puts around the at-the-money strike, implied volatility and Greeks |
 | [Stocks](frontend/app/stocks/page.tsx) | Spot prices, futures and calendar spreads |
+| [Calendar](frontend/app/calendar/page.tsx) | Market holidays and special trading sessions |
 
 One important distinction when reading the chain is the baseline for open interest. The broadcaster calculates the change since the **previous broadcast**. A comparison with the previous trading day requires a different baseline.
 

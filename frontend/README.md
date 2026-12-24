@@ -9,9 +9,10 @@ backend's tagged-envelope WebSocket protocol (`app/ws/protocol.py`).
 | Route | Topic(s) | Shows |
 |-------|----------|-------|
 | `/monitor` | `capture-status`, `session` + `/api/capture/history` | Per-underlying WS health, frames written, file size, 1 Hz heartbeat, unmatched, global telemetry, and cumulative per-session live/archive download history. |
-| `/login` | `/api/auth/status` | Current: retrieval/initialization status. Target: no broker credentials/TOTP input; `AUTH_BLOCKED` instructs the administrator to relogin through Calspread. |
-| `/option-chain` | `market-data` | ATM ± 50 index chains with reconstructed IV & Greeks; spot / ATM / max-pain markers; keyframe + delta patching; index selector. |
-| `/stocks` | `stocks` | F&O board matrix: spot + up to 3 nearest futures with live & daily calendar spreads; symbol filter. |
+| `/login` | `/api/auth/status` | Read-only retrieval/initialization status; no broker credentials/TOTP input. |
+| `/option-chain` | `market-data` | ATM ± 50 index chains with reconstructed IV & Greeks; spot / ATM / max-pain markers; a full grid every second; index selector. |
+| `/stocks` | `stocks` | F&O board matrix: spot + up to 3 nearest futures with live & daily calendar spreads; index-futures board; symbol filter. |
+| `/calendar` | `/api/calendar` | Holidays, special sessions, manual token fetch. Changes need the operator token. |
 
 ## Setup
 
@@ -71,6 +72,8 @@ app/
   monitor/          Capture Monitor
   option-chain/     option chain
   stocks/           F&O board
+  calendar/         holidays and special sessions
+  login/            downloader initialization
 components/          NavBar, ConnectionDot, OptionChainTable
 lib/
   config.ts             backend URL / WS URL

@@ -66,7 +66,7 @@ cd /srv/dev_stack/DATA_DOWNLOADER && ./data_downloader_deploy.sh
 
 In order: lock → release folder → backup tree → disk space → versions → checksums → docker and `.env` present → **capture guard** → confirm → **archive the outgoing release** → load the new images → **drain the capture writers** → `compose up` → **health gate** → record the version → prune.
 
-- **Capture guard.** It refuses inside the capture window (`MARKET_OPEN`–`MARKET_CLOSE` in `MARKET_TIMEZONE`, as the running backend has them) and while capture is running, because a restart then loses ticks for good.
+- **Capture guard.** It refuses inside the capture window (`MARKET_OPEN`–`MARKET_CLOSE` in `MARKET_TIMEZONE`, as the running backend has them; a special session's own hours on its day, none on a holiday or a weekend) and while capture is running, because a restart then loses ticks for good.
 - **Writer drain.** It takes the release-maintenance lease so the writers flush and pause. The token is read inside the running backend, from its own environment.
 - **Health gate.** Both containers must report Docker's own `healthy` (the compose healthchecks probe `/health` and `/login`) within 180 s, without restarting.
 - **Auto-rollback.** If the gate fails, the previous release's images come back from its archive and start.

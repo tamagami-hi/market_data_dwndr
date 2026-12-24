@@ -15,18 +15,18 @@ The frontend expects a tagged-JSON envelope, identical in shape to `algo_engine`
 ```json
 { "type": "OptionGrid", "payload": { ... } }
 ```
-Keeping this contract means the reused `wsTopicConnection.ts` + `useMarketStore.ts`
-work with minimal edits.
+Keeping this contract means the reused `wsTopicConnection.ts` works with minimal edits.
+The payload types are in `frontend/lib/wsTypes.ts`.
 
 ## Topics (`/ws/{topic}`)
 
 | Topic | Purpose | Keep? |
 |---|---|---|
 | `market-data` | Live option-chain frames | ✅ |
-| `stocks` | Live stock board frames (spot + futures) | ✅ (new) |
+| `stocks` | Live stock board and index-futures board frames (spot + futures) | ✅ (new) |
 | `capture-status` | Data-saving telemetry for the Capture Monitor | ✅ (new) |
-| `session` | Status phase, logs, heartbeat | ✅ (trimmed) |
-| `historical-jobs` | Historical download progress | ✅ |
+| `session` | `connected` on joining, then a heartbeat | ✅ (trimmed) |
+| `historical-jobs` | Historical download progress | accepted; nothing sends on it yet |
 | `backtest` / `execution` | replay / execution | ❌ (out of scope) |
 
 Access: WebSocket handshakes validate the browser `Origin` against `FRONTEND_URL`.
@@ -37,39 +37,43 @@ the trusted private VPS network.
 
 | `type` | Payload summary |
 |---|---|
-| `MarketHeader` | Status-bar scalars: underlying, expiry, spot, spot_atm, atm, vix, timestamp, sequence (+ optional PCR/max-pain, no IV/Greeks) |
-| `OptionGrid` | Full keyframe: `strikes[]` + per-side `GridBlock` (raw columns) |
-| `OptionGridDelta` | Sparse patch: `changed_indices[]` + per-field arrays |
-| `StockBoard` | Lightweight stock matrix snapshot (per stock: spot + up to 3 futures; live spread computed on read) |
-| `CaptureStatus` | Per-underlying: connected, last_tick_ms, frames_written, file_bytes, heartbeat_ok, unmatched; global: tokens, fps, disk_bytes |
+| `MarketHeader` | Status-bar scalars: underlying, expiry, spot, atm, vix, risk_free_rate, timestamp, sequence |
+| `OptionGrid` | Full keyframe, every second: `strikes[]` + per-side `GridBlock` + market_atm, max_pain, spot_atm, spot, vix |
+| `OptionGridDelta` | Sparse patch: `changed_indices[]` + per-field arrays. The frontend applies one, but the backend sends none |
+| `StockBoard` | Full stock matrix, one array per field: spot + up to 3 futures, each with its 11 scalars and 5 depth levels; live and daily spread computed on read |
+| `IndexFnoBoard` | The same shape for the indices and their futures, on the `stocks` topic |
+| `CaptureStatus` | Per-underlying: connected, last_tick_ms, frames_written, file_bytes, heartbeat_ok, unmatched, …; global: tokens, fps, disk_bytes, feed health and loss counters |
+| `CompressionProgress` | End-of-day compression, on the `capture-status` topic |
 | `Heartbeat` | `{ ts }` liveness |
 | `SessionStatus` | Phase string + connection diagnostics |
-| `Log` | Log line string |
-| `HistoricalJobUpdate` | Historical job progress state |
+| `Log` | Log line string; the backend sends none |
+| `HistoricalJobUpdate` | Historical job progress state (no job runs yet) |
 
 ## `GridBlock` (downloader)
 
 ```ts
 interface GridBlock {
-  ltp: number[];      // rupees (paise/100 on the wire→UI)
   oi: number[];
+  change_in_oi: number[];  // since the previous broadcast
   volume: number[];
-  bid: number[];
-  bid_qty: number[];
+  bid: number[];           // rupees (paise/100 on the wire→UI)
   ask: number[];
-  ask_qty: number[];
-  oi_day_high: number[];
-  oi_day_low: number[];
-  // change, change_in_oi, iv, delta, gamma, theta, vega, rho: NOT in the feed —
-  // computed on read for display if needed (raw + risk-free rate).
+  ltp: number[];
+  // NOT in the feed: the backend computes these for display (raw + risk-free rate).
+  iv: number[];            // percent
+  delta: number[];
+  gamma: number[];
+  theta: number[];
+  vega: number[];
+  rho: number[];
+  change: number[];
 }
 ```
 
 ## On-demand stock depth
 
-`StockBoard` intentionally excludes depth so the 1 Hz board does not repeatedly send the
-entire L5 matrix. Expanding a stock row calls
-`GET /api/capture/stocks/{symbol}/depth`. The response contains `spot_depth` and a
+`StockBoard` carries all five levels, so expanding a stock row asks for nothing.
+`GET /api/capture/stocks/{symbol}/depth` remains for `curl`. The response contains `spot_depth` and a
 `depth` array for each available futures leg. Each array has exactly five levels ordered
 best-first. Prices are display-ready rupees; quantities and order counts remain integers.
 
@@ -85,12 +89,11 @@ interface DepthLevel {
 }
 ```
 
-## Keyframe / delta rules (kept)
+## Keyframe / delta rules
 
-- Full `OptionGrid` keyframe every N frames (algo_engine uses 30).
-- `OptionGridDelta` for changed strike indices in between.
-- Clients that miss a delta recover at the next keyframe (no resync handshake).
+- Full `OptionGrid` keyframe every second; the backend sends no deltas.
+- Clients that miss a frame recover at the next one (no resync handshake).
 
 > Note: broadcast values are for **display**; they are independent of the on-disk
 > integer-native format ([[bin-structure-spec]]). The backend converts paise→rupees and
-> may compute Greeks for display only.
+> computes Greeks for display only.
