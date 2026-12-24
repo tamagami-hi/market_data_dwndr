@@ -27,14 +27,15 @@ related: ["[[historical-data]]", "[[storage-layout]]", "[[config-and-env]]", "[[
 | --- | --- | --- |
 | A Dhan-shaped layout, by Dhan's id | an id means something only with its exchange, its segment and that day's list (227,487 rows, 210,156 ids), so StrategySpace needs the list, a second reader and a change in six places of a frozen engine, and again for the next broker | no |
 | A map table for every instrument | about 170,000 rows to keep right every day, when Dhan's own columns already spell each contract | no |
-| **Names by rule, today's files** | 161 index names in a table | **yes** |
+| **Names by rule, today's files** | 166 index names in a table | **yes** |
 
 The reasoning was tested, not assumed:
 
 - **The rules give FYERS' own names.** Built from underlying, expiry, strike and side, all 117,559 option symbols and all 895 future symbols in FYERS' lists come out letter for letter, on NSE, BSE and MCX. So do the headers of 226 futures files and 224 stock and index chains.
 - **The names agree.** All 224 NSE underlyings with F&O, all 17 on BSE and all 3,275 NSE cash symbols FYERS downloads are in Dhan's list under the same name.
+- **One trap found.** Dhan types a stock as `Other` for some days after a corporate action (BOSCHLTD on 25 December). Read by type alone, it would lose its cash candles and its chain; its ISIN and series still say what it is.
 - **The bytes agree.** This repository's zstd library (1.5.7, level 17, checksum on) compresses all 823 sample files to exactly the bytes on the server.
-- **An index needs a table** because its FYERS symbol follows no rule (`NIFTY` is `NSE:NIFTY50-INDEX`, `BANKNIFTY` is `NSE:NIFTYBANK-INDEX`). The table names 161 indices (`app/candles_dhan/data/indices.csv`). An index that is not in it is kept raw and named in the report, never guessed.
+- **An index needs a table** because its FYERS symbol follows no rule (`NIFTY` is `NSE:NIFTY50-INDEX`, `BANKNIFTY` is `NSE:NIFTYBANK-INDEX`). The table names 166 indices (`app/candles_dhan/data/indices.csv`). An index that is not in it is kept raw and named in the report, never guessed.
 
 ### Rules by name
 
