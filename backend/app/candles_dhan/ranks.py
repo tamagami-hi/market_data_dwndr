@@ -31,6 +31,8 @@ LEAST_MINUTES = 10
 # The share of a day's minutes that are the same but for a constant factor (a split). Measured
 # on FYERS' files of October and November 2026: copies 0.73 to 1, other contracts 0 to 0.07.
 SAME, OTHER = 0.5, 0.2
+# Of the days on which both have the same contract, so many have to be the same.
+LEAST_AGREED = 0.9
 _PRICE_TOLERANCE, _VOLUME_TOLERANCE = 0.0005, 0.002
 _MCX = "MCX"
 NO_COPY, COPIED = "no expired one's", "another contract's"
@@ -49,6 +51,10 @@ class Ranks:
     # Underlyings of which FYERS' files hold no contract that has expired.
     without: list[str] = field(default_factory=list)
     has_looked: bool = False
+    # Days after the last expiry, on which FYERS has the same contract's own candles: how many
+    # were compared, and how many were the same. Without them no copy would be recognised.
+    compared: int = 0
+    agreed: int = 0
 
     def count(self, verdict: str) -> int:
         return sum(found[verdict] for found in self.days.values())
@@ -64,7 +70,12 @@ class Ranks:
             for month in sorted(self.days):
                 cells = "".join(f"{self.days[month][name]:>22,}" for name in _VERDICTS)
                 lines.append(f"{month:%b %Y}{cells}")
-            lines += [*(f"  {line}" for line in self.examples), self._verdict()]
+            lines += [
+                *(f"  {line}" for line in self.examples),
+                f"After the last expiry, where both must be the same, they agree on {self.agreed:,}"
+                f" of {self.compared:,} days.",
+                self._verdict(),
+            ]
         elif self.has_looked or not self.without:
             lines.append("Futures before the last expiry: Dhan gave no candle for those days.")
         if self.without:
@@ -85,6 +96,13 @@ class Ranks:
             return (
                 "CANDLES BEFORE A CONTRACT WAS LISTED cannot be its own. Do not set "
                 "DHAN_CANDLES_FROM before it is known whose they are."
+            )
+        if not self.compared:
+            return "This tells nothing yet: no day after the last expiry could be compared."
+        if self.agreed < LEAST_AGREED * self.compared:
+            return (
+                "This tells nothing: Dhan and FYERS do not count the trades of one contract alike, "
+                "so a copy would not be recognised either."
             )
         # Only the nearest month was preceded by contracts that have all expired; a later one
         # may hold the candles of a contract that still lives, which no file can show.
@@ -135,6 +153,7 @@ def _judge_line(
     born = {} if line[0] == _MCX else listing_days(expired | {item.expiry for item in items})
     for item, found in ours.items():
         is_shown = False
+        _check_alike(result, item, found, files, roll)
         for day in (day for day in found if day <= roll):
             result.contracts.add((*line, item.expiry))
             others = [
@@ -149,6 +168,24 @@ def _judge_line(
             if verdict == COPIED and not is_shown and len(result.examples) < _MOST_EXAMPLES:
                 is_shown = True
                 result.examples.append(f"{line[0]} {line[1]} {item.expiry} holds {whose} on {day}")
+
+
+def _check_alike(
+    result: Ranks,
+    item: Instrument,
+    found: dict[date, np.ndarray],
+    files: dict[date, list[tuple[HeaderInstrument, np.ndarray]]],
+    roll: date,
+) -> None:
+    """The contract's days after the last expiry against its own candles in FYERS' files."""
+    for day in (day for day in found if day > roll):
+        for entry, theirs in files.get(day, ()):
+            if entry.expiry != item.expiry.isoformat():
+                continue
+            share = _same_share(found[day], theirs)
+            if share is not None:
+                result.compared += 1
+                result.agreed += share >= SAME
 
 
 def _verdict(

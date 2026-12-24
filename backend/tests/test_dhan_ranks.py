@@ -177,3 +177,21 @@ def test_a_later_month_alone_proves_nothing(store, tmp_path):
     found.days[date(2027, 1, 1)]["another contract's"] = 0
     found.days[date(2026, 12, 1)]["too few minutes"] = 2
     assert "tells nothing yet" in found.text()
+
+
+def test_without_days_on_which_both_must_agree_nothing_is_proven(store, tmp_path):
+    """Two brokers can count trades differently: then no copy would be recognised either."""
+
+    def counted_otherwise(expiry, day):
+        return [
+            (*row[:5], round(row[5] * (1 + 0.05 * (n % 3))), row[6])
+            for n, row in enumerate(_by_place(expiry, day) if _lived(expiry, day) else [])
+        ]
+
+    _dhan_says(store, counted_otherwise)
+    _fyers_wrote(tmp_path / "ohlc")
+
+    text = whose_candles(store, tmp_path / "ohlc").text()
+
+    assert "its own candles" not in text
+    assert "tells nothing" in text and "agree on 0 of 1" in text

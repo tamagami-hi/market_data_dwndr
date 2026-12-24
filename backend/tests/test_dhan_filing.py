@@ -25,6 +25,7 @@ from app.candles_dhan.book import Book
 from app.candles_dhan.client import Ask, Reply
 from app.candles_dhan.dayfile import CandleHeader, candles_file, read_candles_file
 from app.candles_dhan.filing import Filing
+from app.candles_dhan.ist import ist_day
 from app.candles_dhan.store import Store
 
 
@@ -283,6 +284,66 @@ def test_an_option_fyers_file_does_not_hold_is_named_but_holds_nothing_up(evenin
     assert any("options or stocks that Dhan has candles of" in note for note in report.notes)
 
 
+def test_what_fyers_left_out_is_kept_once_and_never_called_lost(evenings, tmp_path):
+    """A future that does not trade gives its last old day again every evening."""
+    job = evenings(source="dhan")
+    _fyers_wide_without(tmp_path, "NSE:NIFTY27FEBFUT")
+    [february] = [i for i in market.contracts() if i.fyers == "NSE:NIFTY27FEBFUT"]
+    old = [r for r in market.candles(february) if r[0] < at(MON, "00:00")]
+    job.dhan.candles[("NSE_FNO", february.security)] = old
+
+    for day in (MON, TUE, WED):
+        report = job.on(day)
+    assert [p.parent.name for p in (tmp_path / "_state/dhan/work").rglob("*.zst")] == [str(MON)]
+
+    job.builder.settle(WED + timedelta(days=30), WED)
+    aside = [
+        p.relative_to(tmp_path / "_state/dhan/aside")
+        for p in (tmp_path / "_state/dhan/aside").rglob("*.zst")
+    ]
+    assert [p.parts[0] for p in aside] == [str(MON)]
+    assert job.store.lost(MON) == [] and report.lost == []
+
+
+def test_every_contract_that_fyers_files_lack_is_written_down(evenings, tmp_path):
+    job = evenings(source="dhan")
+    traded = {market.BEFORE, MON}
+    symbol = next(
+        i.fyers
+        for i in market.contracts()
+        if i.kind == "option"
+        and i.name == "NIFTY"
+        and traded <= {ist_day(row[0]) for row in market.candles(i)}
+    )
+    _fyers_wide_without(tmp_path, symbol)
+
+    report = job.on(MON)
+
+    [note] = [n for n in report.notes if "options or stocks" in n]
+    assert "not-in-fyers-files.json" in note
+    kept = json.loads((tmp_path / "_state/dhan/not-in-fyers-files.json").read_text())
+    assert kept[symbol] == [str(market.BEFORE)]
+    assert len(kept) > 8
+
+
+def test_a_file_of_our_own_from_before_the_first_day_is_checked_minute_by_minute(tmp_path):
+    """The operator moved DHAN_CANDLES_FROM to a later day, and Dhan corrects an earlier one."""
+    first = Evenings(tmp_path, source="dhan")
+    first.on(MON)
+    first.close()
+    job = Evenings(tmp_path, source="dhan", since=WED)
+    [january] = [i for i in market.contracts() if i.fyers == "NSE:NIFTY27JANFUT"]
+    late = [at(MON, "12:30"), *[25_000.0] * 4, 5, 70]
+    job.dhan.candles[("NSE_FNO", january.security)] = sorted([*market.candles(january), late])
+    try:
+        report = job.on(TUE)
+
+        assert _work(tmp_path) != []
+        assert any("does not hold 1 answered" in note for note in report.notes)
+    finally:
+        job.close()
+
+
 def test_the_fallbacks_candles_are_filed_before_its_answers_go(tmp_path):
     from test_dhan_rolling import Dropped
 
@@ -339,6 +400,7 @@ def test_each_file_is_opened_a_few_times_however_many_instruments_are_checked(
             ask = Ask.candles(item, days[0], last)
             reply = Reply(json.dumps(answer(candles)))
             store.keep(ask, reply, session=last, asked_at=1, whole=True)
+        wrote = "fyers" if since > days[-1] else "dhan"
         for day in days:
             for folder, name in (("EQUITY", ""), ("FNO", "NIFTY")):
                 held = [
@@ -347,7 +409,7 @@ def test_each_file_is_opened_a_few_times_however_many_instruments_are_checked(
                     if bool(i.expiry) == bool(name)
                 ]
                 entries = tuple(entry for entry, _ in held)
-                header = CandleHeader(f"{day}", folder, "NSE", name, "dhan", entries)
+                header = CandleHeader(f"{day}", folder, "NSE", name, wrote, entries)
                 place.put(
                     place.path(folder, "NSE", name, day), candles_file(header, [r for _, r in held])
                 )

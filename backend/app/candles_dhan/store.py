@@ -41,6 +41,8 @@ logger = logging.getLogger(__name__)
 STATE = Path("_state") / "dhan"
 WORK = STATE / "work"
 ASIDE = STATE / "aside"
+# Every contract whose candles are in no file because FYERS' files of those days lack it.
+NOT_IN_FYERS = STATE / "not-in-fyers-files.json"
 # Every commit is on the disk before the next question: an answer may be the only copy.
 SYNCHRONOUS = "FULL"
 # A contract that traded this recently should have a candle on its last day.
@@ -78,6 +80,10 @@ CREATE TABLE IF NOT EXISTS lost (what TEXT PRIMARY KEY, day TEXT, words TEXT) WI
 CREATE TABLE IF NOT EXISTS unserved (
     segment TEXT, exchange TEXT, name TEXT, expiry TEXT, settled INTEGER,
     PRIMARY KEY (segment, exchange, name, expiry)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS spared (
+    segment TEXT, security INTEGER, expiry TEXT, day TEXT, pack TEXT,
+    PRIMARY KEY (segment, security, expiry, day)
 ) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS near (
     segment TEXT, security INTEGER, expiry TEXT, PRIMARY KEY (segment, security, expiry)
@@ -232,6 +238,25 @@ class Store(Catalogue):
             key,
         )
         return {pack for (pack,) in rows}
+
+    def spare(self, key: Key, day: date) -> str:
+        """The pack that keeps an instrument's candles of ``day`` for good. The first one that
+        had them does, so that the same candles, answered again, hold nothing up."""
+        place = (*key, day.isoformat())
+        row = self._one(
+            "SELECT pack FROM spared WHERE segment = ? AND security = ? AND expiry = ? AND day = ?",
+            place,
+        )
+        if row is not None:
+            return row[0]
+        (pack,) = self._one(
+            "SELECT pack FROM answer WHERE segment = ? AND security = ? AND expiry = ? "
+            "AND candles > 0 AND first <= ? AND last >= ? ORDER BY id LIMIT 1",
+            (*key, place[-1], place[-1]),
+        )
+        with self._db:
+            self._db.execute("INSERT INTO spared VALUES (?, ?, ?, ?, ?)", (*place, pack))
+        return pack
 
     def packs_of_fallback(self, one: Unserved) -> set[str]:
         rows = self._db.execute(

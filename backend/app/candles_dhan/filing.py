@@ -10,7 +10,7 @@ the candles, not from the lists, so a candle no list accounts for is found missi
 Days before the job's first are FYERS', and its files are never touched. An answer for them
 goes once FYERS' file holds the instrument. Of a live future that file lacks the days up to
 the last expiry, because FYERS gives another contract's candles for them; Dhan's are then the
-only ones there are, so they stay.
+only ones there are, so the answer that first brought them stays.
 """
 
 from __future__ import annotations
@@ -25,12 +25,13 @@ import numpy as np
 
 from app.candles_dhan.book import Book
 from app.candles_dhan.catalogue import Key
-from app.candles_dhan.dayfile import CandleHeader, DayFileError, HeaderInstrument
+from app.candles_dhan.dayfile import SOURCE, CandleHeader, DayFileError, HeaderInstrument
+from app.candles_dhan.files import read_json, write_json
 from app.candles_dhan.instruments import CASH_SEGMENT, INDEX_SEGMENT, Instrument
 from app.candles_dhan.ist import DAY_SECONDS, OFFSET_SECONDS, ist_day
 from app.candles_dhan.rolling import strikes_of
 from app.candles_dhan.shelf import WIDE, Shelf
-from app.candles_dhan.store import ASIDE, Line, Store, Unserved, merged
+from app.candles_dhan.store import ASIDE, NOT_IN_FYERS, Line, Store, Unserved, merged
 
 # So many days of an underlying's contracts are held in memory at once.
 DAYS_AT_ONCE = 3
@@ -51,6 +52,8 @@ class _Early:
     # By symbol: its file of that day is there, without them.
     futures: dict[str, set[date]] = field(default_factory=lambda: defaultdict(set))
     others: dict[str, set[date]] = field(default_factory=lambda: defaultdict(set))
+    # The packs that keep the futures' candles.
+    spared: set[str] = field(default_factory=set)
 
 
 class Filing:
@@ -150,9 +153,11 @@ class Filing:
             f"{path} does not hold {count} answered instruments; their answers are kept"
             for path, count in sorted(missing.items())
         ]
+        self._write_down(early.others)
         self.notes += _early_notes(early)
         for pack in self._store.packs():
-            if pack.name not in kept and not pack.odd:
+            is_spared = pack.name in early.spared
+            if pack.name not in kept and not pack.odd and not is_spared:
                 self._store.forget(pack.name)
                 continue
             if pack.odd:
@@ -163,8 +168,15 @@ class Filing:
             asked = date.fromisoformat(pack.name.split("/", 1)[0])
             if asked < session - timedelta(days=ASIDE_AFTER_DAYS):
                 self._store.set_aside(pack.name)
-                words = f"not in the files; set aside in {ASIDE.as_posix()}"
-                self._store.note_lost(f"answers in {pack.name}", session, words)
+                where = f"set aside in {ASIDE.as_posix()}"
+                if pack.name in kept or pack.odd:
+                    words = f"not in the files; {where}"
+                    self._store.note_lost(f"answers in {pack.name}", session, words)
+                else:
+                    self.notes.append(
+                        f"{pack.name} is {where}: it has the candles of futures that FYERS' "
+                        "files leave out"
+                    )
 
     def _leaves_some(self, key: Key, span: Span, missing: Counter[str], early: _Early) -> bool:
         """Whether the instrument has a candle in these days that must not be lost with its
@@ -174,14 +186,30 @@ class Filing:
             if item is None:
                 missing[f"no list names {key[0]} {key[1]} {key[2]}, so no file"] += 1
                 left = True
-            elif day < self._since:
-                left |= self._is_left_early(item, day, early)
+            elif day < self._since and not self._is_own(item, day):
+                left |= self._is_left_early(key, item, day, early)
             elif not self._is_filed(item, day, rows):
                 missing[self._shelf.title(self._book.home(item, day))] += 1
                 left = True
         return left
 
-    def _is_left_early(self, item: Instrument, day: date, early: _Early) -> bool:
+    def _is_own(self, item: Instrument, day: date) -> bool:
+        """The job wrote that day itself, when its first day was an earlier one."""
+        return self._names(self._book.home(item, day))[0] == SOURCE
+
+    def _write_down(self, others: Mapping[str, set[date]]) -> None:
+        """A note has room for a few names; what is in no file is named in full on the disk."""
+        if not others:
+            return
+        path = self._store.root / NOT_IN_FYERS
+        known = read_json(path) or {}
+        found = {
+            symbol: sorted({*known.get(symbol, ()), *map(str, days)})
+            for symbol, days in others.items()
+        }
+        write_json(path, dict(sorted((known | found).items())))
+
+    def _is_left_early(self, key: Key, item: Instrument, day: date, early: _Early) -> bool:
         path = self._book.home(item, day)
         source, held = self._names(path)
         if source is None:
@@ -190,8 +218,12 @@ class Filing:
         symbol = self._book.entry(item).symbol
         if symbol in held:
             return False
-        (early.futures if item.is_future else early.others)[symbol].add(day)
-        return item.is_future
+        if item.is_future:
+            early.futures[symbol].add(day)
+            early.spared.add(self._store.spare(key, day))
+        else:
+            early.others[symbol].add(day)
+        return False
 
     def _names(self, path: Path) -> tuple[str | None, frozenset[str]]:
         try:
@@ -199,9 +231,8 @@ class Filing:
         except DayFileError:
             return None, frozenset()
 
-    def _is_written(self, path: Path) -> bool:
-        """A day of FYERS' is as FYERS wrote it, file by file."""
-        return self._names(path)[0] is not None
+    def _is_in_fyers(self, item: Instrument, day: date) -> bool:
+        return self._book.entry(item).symbol in self._names(self._book.home(item, day))[1]
 
     def _groups(self) -> Iterator[tuple[list[Key], date, date]]:
         """The instruments with unfiled candles that share their files, and their days."""
@@ -272,7 +303,7 @@ class Filing:
         for one in self._store.fallbacks():
             found, odd = self._from_fallback(one)
             filed = all(
-                self._is_written(self._book.home(item, one.expiry))
+                self._is_in_fyers(item, one.expiry)
                 if one.expiry < self._since
                 else self._has_minutes(item, one.expiry, rows)
                 for item, rows in found
@@ -310,7 +341,8 @@ def _early_notes(early: _Early) -> list[str]:
     if early.others:
         found.append(
             f"FYERS' files do not hold {len(early.others)} options or stocks that Dhan has "
-            f"candles of: {_named(early.others)}; those candles are in no file"
+            f"candles of: {_named(early.others)}; those candles are in no file, and all are "
+            f"named in {NOT_IN_FYERS.as_posix()}"
         )
     return found
 
