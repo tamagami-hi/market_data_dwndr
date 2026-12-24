@@ -145,7 +145,7 @@ class DayBuilder:
         filing.widen()
         self._say(f"{filing.written} FNO files written")
         if not self._keep_answers:
-            filing.clear()
+            filing.clear(max(session, mcx_day))
         return filing.notes
 
     def rows(self, item: Instrument, day: date) -> np.ndarray:
@@ -165,6 +165,8 @@ class DayBuilder:
             if spot.segment == INDEX_SEGMENT and (spot.exchange, spot.name) in index_names():
                 name = index_names()[(spot.exchange, spot.name)].name
                 self._write_candles(listed, INDEX_FOLDER, (spot.exchange, name), [spot])
+        if not self._knows_what_expired(day):
+            return True
         cash = sorted(listed.cash, key=cash_symbol)
         self._write_candles(listed, EQUITY, (_CASH_EXCHANGE, ""), cash)
         for line, items in sorted(listed.futures.items()):
@@ -173,6 +175,13 @@ class DayBuilder:
             self._write_chains(listed, line, expiries)
         return True
 
+    def _knows_what_expired(self, day: date) -> bool:
+        """What expired before Dhan's first list is not in it. A chain of an earlier day
+        could take a later expiry for the nearest, so only the trial, which is compared,
+        makes one."""
+        first = self._store.first_list()
+        return self._keep_answers or (first is not None and day >= first)
+
     def _has_market(self, listed: _Day) -> bool:
         """Whether NIFTY traded that day, and Dhan has it."""
         nifty = listed.spots.get(_NIFTY)
@@ -180,6 +189,8 @@ class DayBuilder:
 
     def _build_mcx_day(self, day: date, changed: set[Key]) -> bool:
         listed = _Day(day, changed)
+        if not self._knows_what_expired(day):
+            return True
         for item in filter(self._only, self._store.instruments(day, MCX_SEGMENT)):
             if item.is_future:
                 listed.futures[(item.exchange, item.name)].append(item)

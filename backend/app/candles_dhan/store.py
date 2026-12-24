@@ -40,6 +40,7 @@ logger = logging.getLogger(__name__)
 
 STATE = Path("_state") / "dhan"
 WORK = STATE / "work"
+ASIDE = STATE / "aside"
 # Every commit is on the disk before the next question: an answer may be the only copy.
 SYNCHRONOUS = "FULL"
 # A contract that traded this recently should have a candle on its last day.
@@ -235,6 +236,12 @@ class Store(Catalogue):
             self._db.execute("DELETE FROM answer WHERE pack = ?", (pack,))
         self._packs.remove(pack)
 
+    def set_aside(self, pack: str) -> None:
+        """Keep a pack's file, and stop working on it."""
+        with self._db:
+            self._db.execute("DELETE FROM answer WHERE pack = ?", (pack,))
+        self._packs.move(pack, self.root / ASIDE)
+
     def was_refused(self, item: Instrument) -> bool:
         """Whether Dhan's last word on it was a refusal."""
         row = self._one(
@@ -394,7 +401,8 @@ class Store(Catalogue):
             )
 
     def lacking(self) -> list[str]:
-        rows = self._db.execute("SELECT title, day FROM lacking ORDER BY day, title")
+        """The newest first: a file that lacks a contract long gone will never be whole."""
+        rows = self._db.execute("SELECT title, day FROM lacking ORDER BY day DESC, title")
         return [f"{title} {day}" for title, day in rows]
 
     def note_lost(self, what: str, day: date, words: str) -> None:
@@ -437,11 +445,14 @@ class Store(Catalogue):
                 logger.warning("the answers in %s are gone; they are asked for again", pack.name)
                 with self._db:
                     self._db.execute(
-                        "UPDATE held SET upto = NULL WHERE (segment, security, expiry) IN "
+                        "DELETE FROM held WHERE (segment, security, expiry) IN "
                         "(SELECT segment, security, expiry FROM answer WHERE pack = ?)",
                         (pack.name,),
                     )
                     self._db.execute("DELETE FROM answer WHERE pack = ?", (pack.name,))
+                day = date.fromisoformat(pack.name.split("/", 1)[0])
+                words = "vanished from the disk before they were filed; asked for again"
+                self.note_lost(f"the answers in {pack.name}", day, words)
 
     def _index_packs(self) -> None:
         ends = dict(self._db.execute("SELECT pack, max(start + size) FROM answer GROUP BY pack"))
@@ -505,8 +516,8 @@ class Store(Catalogue):
             newest = ist_day(int(rows["stamp"][-1]))
             if last_day is None or newest.isoformat() > last_day:
                 last_day, last_crc = newest.isoformat(), _crc(rows, newest)
-        silent = _is_silent(record, last_day, is_first=row is None)
-        if silent and record.reply.refusal is None:
+        silent = _is_silent(record, rows, before=(row or (None,) * 3)[2], was_held=bool(upto))
+        if silent and len(rows):
             upto = max(upto or "", (ask.last - DAY).isoformat())
         elif not silent:
             upto = max(upto or "", ask.last.isoformat())
@@ -531,22 +542,27 @@ class Store(Catalogue):
         self._db.execute(f"DELETE FROM lacking WHERE {where}", span)
 
 
-def _is_silent(record: Record, last_day: str | None, *, is_first: bool) -> bool:
+def _is_silent(record: Record, rows: np.ndarray, *, before: str | None, was_held: bool) -> bool:
     """Whether a contract's last day is still not known although Dhan has answered.
 
-    Afterwards it cannot be asked again for long, so a silence is believed only if it is
-    likely: from a strike that has not traded lately, or from one among others that Dhan
-    does serve (the run looks at that, see ``Run``).
+    Later it cannot be asked for again, so a silence is believed only where it is likely:
+    from an option Dhan still serves that did not trade that day, or never did. ``before``
+    is the last day with a candle that was known, ``was_held`` whether any day was.
     """
     ask = record.ask
     expiry = ask.instrument.expiry
-    if expiry is None or expiry != ask.last or last_day == expiry.isoformat():
+    if expiry is None or expiry != ask.last:
+        return False
+    if len(rows) and ist_day(int(rows["stamp"][-1])) == expiry:
         return False
     refused = record.reply.refusal is not None
+    last_day = ist_day(int(rows["stamp"][-1])).isoformat() if len(rows) else before
     if last_day is None:
-        return refused and is_first
-    traded_lately = date.fromisoformat(last_day) >= expiry - timedelta(days=RECENTLY_DAYS)
-    return traded_lately and (refused or ask.instrument.is_future)
+        return refused and not was_held
+    if date.fromisoformat(last_day) < expiry - timedelta(days=RECENTLY_DAYS):
+        return False
+    forgets = not len(rows) and ask.first.isoformat() <= last_day
+    return refused or forgets or ask.instrument.is_future
 
 
 def _candles_in(record: Record) -> Candles:

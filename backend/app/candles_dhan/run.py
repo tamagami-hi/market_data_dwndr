@@ -275,18 +275,34 @@ class Run:
         """The strikes around the money first: does Dhan still serve this expiry?"""
         option, day = work.items[0], work.through
         if self.store.traded_on(option, day):  # an earlier run has its answer already
-            self._ask_work(work, work.items)
+            self._ask_the_rest(work, work.items)
             return
         spot = self._spot_close(option, day)
         ordered = _from_the_money(work.items, spot)
         probes, rest = ordered[:PROBES], ordered[PROBES:]
         found = self._ask_work(work, probes)
         if not self.store.traded_on(option, day) and self._is_dropped(option, spot, found, day):
-            self.report.unserved.append(work.title)
-            self.store.note_unserved(option)
-            self.note(f"Dhan does not serve {work.title} on its last evening")
+            self._fall_back_on(work)
             return
-        self._ask_work(work, rest)
+        self._ask_the_rest(work, rest)
+
+    def _ask_the_rest(self, work: Work, items: Sequence[Instrument]) -> None:
+        """Dhan may drop the expiry while it is being asked: then, too, the fallback."""
+        found = self._ask_work(work, items)
+        recent = work.through - timedelta(days=RECENTLY_DAYS)
+        lately = {}
+        for item in found:
+            held = self.store.held(item)
+            if held.last_day is None or held.last_day >= recent:
+                lately[item] = held.to is None or held.to < work.through
+        silent = sum(lately.values())
+        if silent and silent >= min(PROBES, len(lately)):
+            self._fall_back_on(work)
+
+    def _fall_back_on(self, work: Work) -> None:
+        self.report.unserved.append(work.title)
+        self.store.note_unserved(work.items[0])
+        self.note(f"Dhan does not serve {work.title} on its last evening")
 
     def _is_dropped(
         self, option: Instrument, spot: int | None, found: Iterable[Instrument], day: date

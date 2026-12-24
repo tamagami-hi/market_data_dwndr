@@ -42,10 +42,11 @@ def _tree(root: Path) -> dict[str, bytes]:
 
 def _fyers_wrote_before(root: Path) -> None:
     """FYERS has every day up to the one before the job's first."""
-    name = f"1MIN/INDEX/NSE/NIFTY/2026/{MON}.bin.zst"
-    path = root / name.replace(str(MON), str(market.BEFORE))
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(_fyers_tree()[name])
+    for name, data in _fyers_tree().items():
+        if name.endswith(f"{MON}.bin.zst"):
+            path = root / name.replace(str(MON), str(market.BEFORE))
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
 
 
 @pytest.fixture(autouse=True)

@@ -142,6 +142,17 @@ class Packs:
         if path.parent.is_dir() and not any(path.parent.iterdir()):
             path.parent.rmdir()
 
+    def move(self, name: str, folder: Path) -> None:
+        handle = self._open.pop(name, None)
+        if handle is not None:
+            handle.close()
+        path, target = self.root / name, folder / name
+        make_folder(target.parent)
+        os.replace(path, target)
+        sync_folder(target.parent)
+        if not any(path.parent.iterdir()):
+            path.parent.rmdir()
+
     def close(self) -> None:
         for handle in self._open.values():
             handle.close()

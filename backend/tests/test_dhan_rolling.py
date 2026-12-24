@@ -100,6 +100,9 @@ def test_an_answer_without_candles_gives_no_strikes(text):
     [
         ('{"data": {"ce": null, "pe": null}}', {}),
         ('{"errorCode": "DH-907"}', {}),
+        ('{"data": {"CE": {"timestamp": [1]}}}', {"unreadable": 1}),
+        ('{"data": [1]}', {"unreadable": 1}),
+        ('{"candles": []}', {"unreadable": 1}),
         ('{"data": {"ce": {"timestamp": [], "strike": []}}}', {}),
         ("<html>", {"unreadable": 1}),
         ('{"data": {"ce": {"timestamp": [1], "strike": []}}}', {"unreadable": 1}),

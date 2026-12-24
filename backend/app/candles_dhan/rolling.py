@@ -67,8 +67,11 @@ def _bodies(text: str, odd: Counter[str]) -> list[tuple[str, dict]]:
         odd["unreadable"] += 1
         return []
     data = body.get("data")
-    if not isinstance(data, dict):  # a refusal: there is nothing in it
+    if not isinstance(data, dict) or not any(key in data for key, _ in _PARTS):
+        # A refusal has nothing in it; anything else is a form this job does not know.
+        odd["unreadable"] += "errorCode" not in body
         return []
+    odd["unreadable"] += sum(not isinstance(data.get(key), dict | None) for key, _ in _PARTS)
     return [(side, data[key]) for key, side in _PARTS if isinstance(data.get(key), dict)]
 
 

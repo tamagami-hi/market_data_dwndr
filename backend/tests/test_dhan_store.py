@@ -87,11 +87,17 @@ def test_a_refused_contract_is_held_and_has_no_candles(store):
     assert len(store.rows(CALL, SAT, MON)) == 0
 
 
-def test_a_contract_first_asked_and_refused_on_its_last_day_is_asked_once_more(store):
-    _keep(store, CALL, MON, TUE, [], refusal="DH-907")
-    assert store.held(CALL).to is None
+def test_a_contract_first_asked_and_refused_on_its_last_day_is_never_taken_as_held(store):
+    for _ in range(2):
+        _keep(store, CALL, MON, TUE, [], refusal="DH-907")
+        assert store.held(CALL).to is None
+
+
+def test_a_contract_that_never_had_a_candle_is_believed_when_refused_on_its_last_day(store):
+    _keep(store, CALL, SAT, MON, [])
 
     _keep(store, CALL, MON, TUE, [], refusal="DH-907")
+
     assert store.held(CALL).to == TUE
 
 

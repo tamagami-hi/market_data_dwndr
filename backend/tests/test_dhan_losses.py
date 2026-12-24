@@ -13,11 +13,13 @@ from dhan_world import answer, at, future, index, listing, option, stock
 from test_dhan_build import MON, TUE, WED, Evenings, _fyers_tree, _tree, without_disk_syncs
 from test_dhan_rolling import Dropped
 
-from app.candles_dhan.client import ROLLING, Ask, RateLimited, Reply, ServerTrouble
+from app.candles_dhan.book import Book
+from app.candles_dhan.client import INTRADAY, ROLLING, Ask, RateLimited, Reply, ServerTrouble
 from app.candles_dhan.dayfile import read_candles_file, read_chain_file
-from app.candles_dhan.instruments import FUTURES, OPTIONS
+from app.candles_dhan.instruments import FUTURES, OPTIONS, Instrument
 from app.candles_dhan.order import Phase
-from app.candles_dhan.store import Store
+from app.candles_dhan.shelf import Shelf
+from app.candles_dhan.store import NOTHING, Store
 
 NOTHING_THERE = Reply('{"errorCode": "DH-907"}', "DH-907")
 
@@ -148,6 +150,57 @@ def test_a_restart_in_the_middle_of_an_expiry_goes_on_with_the_rest(evenings, ki
     assert [r.tolist() for r in ours.calls] == [r.tolist() for r in theirs.calls]
 
 
+def test_an_expiry_dropped_half_way_through_goes_to_the_fallback(evenings):
+    job = evenings(Dropped)
+    drop = job.interfere
+    seen = Counter()
+
+    def drops_later(ask):
+        if ask.path == INTRADAY and ask.instrument.security_id in job.expiring:
+            seen[job.today] += 1
+            if seen[TUE] <= 40:
+                return None
+        return drop(ask)
+
+    job.interfere = drops_later
+    job.on(MON)
+
+    report = job.on(TUE)
+
+    assert report.unserved == ["NSE NIFTY 2026-12-29"]
+    assert len([a for a in job.dhan.asked if a.path == ROLLING]) == 42
+
+
+def test_a_contract_never_held_and_refused_to_the_end_is_told_as_lost(evenings):
+    job = evenings()
+    security = _security("NSE:NIFTY26DECFUT")
+    job.interfere = lambda ask: NOTHING_THERE if ask.instrument.security_id == security else None
+    job.on(TUE)
+    for day in (WED, date(2027, 1, 4), date(2027, 1, 5)):
+        if day != WED:
+            for key in (("IDX_I", 13), ("IDX_I", 21)):
+                job.dhan.candles[key] += [(at(day, "09:15"), *[25_000.0] * 4, 1, 0)]
+        report = job.on(day)
+
+    assert any("NSE NIFTY 2026-12-29" in line for line in report.lost)
+
+
+def test_an_option_that_forgets_even_the_candles_we_have_is_not_believed(store):
+    item = Instrument("NSE", "NSE_FNO", 7, "OPTIDX", "NIFTY", "", TUE, 2_500_000, "CE", "W")
+    rows = answer([(at(MON, "09:15"), *[1.0] * 4, 1, 1)])
+
+    def keep(body, day):
+        ask = Ask.candles(item, MON, day)
+        store.keep(ask, Reply(json.dumps(body)), session=day, asked_at=1, whole=True)
+
+    keep(rows, MON)
+    keep(answer([]), TUE)  # not even Monday's
+    assert store.held(item).to == MON
+
+    keep(rows, TUE)  # Monday's again, and no trade on Tuesday
+    assert store.held(item).to == TUE
+
+
 def test_refusals_from_strikes_that_never_traded_prove_nothing_on_bse(evenings):
     job = evenings()
     rows = market.dhan_rows
@@ -219,8 +272,9 @@ def test_a_strike_only_the_fallback_knows_is_on_the_chain(evenings):
         lambda part: part | {"strike": part["strike"][:-1]},
         lambda part: part | {"open": [p + 0.001 for p in part["open"]]},
         lambda part: part | {"strike": [99_999.0] * len(part["strike"])},
+        lambda part: [part],
     ],
-    ids=["torn lists", "odd prices", "a strike nobody listed"],
+    ids=["torn lists", "odd prices", "a strike nobody listed", "another form"],
 )
 def test_a_fallback_answer_that_was_not_wholly_understood_is_kept(evenings, spoil):
     job = evenings(Dropped)
@@ -250,7 +304,7 @@ def test_a_fallback_answer_that_was_not_wholly_understood_is_kept(evenings, spoi
 def test_answers_stay_while_an_unreadable_file_sits_in_their_place(evenings, content):
     job = evenings()
     path = job.root / f"1MIN/EQUITY/NSE/2026/{MON}.bin.zst"
-    path.parent.mkdir(parents=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(content)
 
     report = job.on(MON)
@@ -264,7 +318,7 @@ def test_answers_stay_while_fyers_file_of_the_day_lacks_their_candles(evenings):
     job = evenings()
     name = f"1MIN/FNO/NSE/IDEA/2026/{MON}.bin.zst"
     other = f"1MIN/FNO/NSE/M_M/2026/{MON}.bin.zst"
-    (job.root / name).parent.mkdir(parents=True)
+    (job.root / name).parent.mkdir(parents=True, exist_ok=True)
     (job.root / name).write_bytes(_fyers_tree()[other])  # FYERS' own, but not these contracts
 
     report = job.on(MON)
@@ -291,12 +345,11 @@ def test_a_damaged_file_of_our_own_is_left_alone_and_the_answers_stay(evenings):
 # --- the handover ------------------------------------------------------------------------------
 
 
-def _fyers_wrote(root, *days) -> None:
-    tree = _fyers_tree()
-    for day in days:
-        name = f"1MIN/INDEX/NSE/NIFTY/2026/{day}.bin.zst"
-        (root / name).parent.mkdir(parents=True, exist_ok=True)
-        (root / name).write_bytes(tree[name])
+def _fyers_wrote(root, day, *, but: str = "nothing") -> None:
+    for name, data in _fyers_tree().items():
+        if name.endswith(f"{day}.bin.zst") and but not in name:
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_bytes(data)
 
 
 def test_days_before_the_first_are_kept_until_fyers_has_them(evenings):
@@ -311,6 +364,50 @@ def test_days_before_the_first_are_kept_until_fyers_has_them(evenings):
     _fyers_wrote(job.root, TUE)
     job.on(WED)
     assert _work(job.root) == []
+
+
+def test_a_day_of_fyers_counts_as_written_file_by_file(evenings):
+    """The index is there and IDEA's file is not: a FYERS night that ended half way."""
+    job = evenings(since=TUE)
+    _fyers_wrote(job.root, MON, but="FNO/NSE/IDEA")
+
+    report = job.on(MON)
+
+    assert _work(job.root) == ["NSE_FNO.jsonl.zst"]
+    assert any("FNO NSE IDEA" in note for note in report.notes)
+
+    _fyers_wrote(job.root, MON)
+    job.on(MON, "18:00")
+    assert _work(job.root) == []
+
+
+def test_answers_nobody_files_are_set_aside_after_a_fortnight_and_told(evenings):
+    job = evenings()
+    path = job.root / f"1MIN/EQUITY/NSE/2026/{MON}.bin.zst"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"damaged")
+    job.on(MON)
+    later = MON + timedelta(days=15)
+    for key in (("IDX_I", 13), ("IDX_I", 21)):
+        job.dhan.candles[key] += [(at(later, "09:15"), *[25_000.0] * 4, 1, 0)]
+
+    report = job.on(later)
+
+    aside = [p.relative_to(job.root).as_posix() for p in job.root.rglob("aside/*/*.zst")]
+    assert f"_state/dhan/aside/{MON}/NSE_EQ.jsonl.zst" in aside
+    assert not (job.root / f"_state/dhan/work/{MON}").exists()
+    assert any("aside" in line for line in report.lost)
+
+
+def test_chains_of_days_before_the_first_list_are_not_guessed(evenings):
+    """What expired before the first list is not in it, so the nearest expiry is not known."""
+    job = evenings(since=MON)
+    job.on(WED)
+
+    ours = [name for name in _tree(job.root) if str(WED) not in name]
+
+    assert ours
+    assert {name.split("/")[1] for name in ours} == {"INDEX", "FNO"}
 
 
 def test_a_first_day_set_late_still_gets_every_file_since_then(evenings, tmp_path):
@@ -356,6 +453,25 @@ def test_a_renamed_underlying_keeps_every_day_under_the_name_of_that_day(evening
     assert any("IDEA27JAN" in s for s in _wide(job.root, "NSE/IDEA", TUE))
     assert any("VIDEA27JAN" in s for s in _wide(job.root, "NSE/VIDEA", WED))
     assert january and _work(job.root) == []
+
+
+def test_a_stock_that_leaves_its_series_and_returns_goes_by_each_days_name(store):
+    for day, series in ((MON, "EQ"), (TUE, "BE"), (WED, "EQ")):
+        store.save_list(day, _only(day, stock(77, "ABC", series=series)))
+    key = ("NSE_EQ", 77, "")
+    book = Book(store, Shelf(store.root))
+
+    assert [book.form(key, day).series for day in market.DAYS] == ["EQ", "BE", "EQ"]
+    for day, series in zip(market.DAYS, ("EQ", "BE", "EQ"), strict=True):
+        assert [i.series for i in store.instruments(day, "NSE_EQ")] == [series]
+
+
+def test_a_contract_the_evening_list_drops_keeps_its_name_for_the_answers_it_has(store):
+    store.save_list(MON, _only(MON, stock(77, "ABC"), stock(78, "GONE")))
+    store.save_list(MON, _only(MON, stock(77, "ABC")))
+
+    assert [i.name for i in store.instruments(MON, "NSE_EQ")] == ["ABC"]
+    assert Book(store, Shelf(store.root)).form(("NSE_EQ", 78, ""), MON).name == "GONE"
 
 
 def _only(day, *rows) -> bytes:
@@ -475,7 +591,8 @@ def test_a_store_whose_answers_vanished_opens_and_asks_again(tmp_path):
     with Store(tmp_path) as store:
         assert store.packs() == []
         assert len(store.rows(item, MON, MON)) == 0
-        assert store.held(item).to is None
+        assert store.held(item) == NOTHING
+        assert any("NSE_EQ" in line for line in store.lost(MON))
 
 
 @pytest.mark.parametrize("huge", ["9" * 30, "0", "-5"])

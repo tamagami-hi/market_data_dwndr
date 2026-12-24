@@ -58,13 +58,14 @@ A value Dhan did not give has its flag off and is written as 0, as in every file
 
 ### No raw answers (the operator, 2026-12-25)
 
-"instead of saving raws we can do is write bins directly with the frame (chains) already in place, and no raw responses" (SRC-28). So the files are the only copy, and four rules follow:
+"instead of saving raws we can do is write bins directly with the frame (chains) already in place, and no raw responses" (SRC-28). So the files are the only copy, and these rules follow:
 
 - **Every contract asked is in a file.** `FNO` holds every strike, every expiry and every future of an underlying, so nothing depends on a chain's 101 strikes.
 - **The answers wait in `_state/dhan/work/` until they are filed.** An answer is removed only when each of its candles has been read back from its file and is equal. That check runs at the end of every run.
 - **A file gains later contracts only by a merge that loses nothing.** A minute already in the file stays; a later answer may correct its values, never take it away.
 - **What could not be read or was odd is not removed.** Its answer stays and the report says so. If Dhan changed its format on an expiry evening, the raw text would be the only copy there is.
-- **Nor is what has no place to go:** candles for which FYERS' file, or a damaged one, sits under the name, and days before `DHAN_CANDLES_FROM` that FYERS has not written yet.
+- **Nor is what has no place to go:** candles for which FYERS' file, or a damaged one, sits under the name, and days before `DHAN_CANDLES_FROM` for which FYERS has written no file of that underlying yet.
+- **After a fortnight** such answers are moved to `_state/dhan/aside/` and told in the report. Nothing in there is ever removed by the job.
 
 The trial keeps every answer, until the comparison with FYERS is settled. Until `DHAN_CANDLES_FROM` is set (§6) no file is written, so nothing is removed either.
 
@@ -107,7 +108,7 @@ By the job's own dry run on that list, everything a day file waits for is asked 
 
 **A silence on the last day is not believed at once.** A future that traded lately and has no candle on its last day, or any contract that is refused on it, is named in the report and asked for again on the next evenings, three in all. After that the report lists it under LOST.
 
-**If Dhan no longer serves an expiry on its last evening** (not known yet): the first six strikes around the money are asked. If none of them has a candle that day although they traded in the days before, the rest of that expiry is not wasted on. Its options are then asked through `rollingoption`, which holds ATM±10 for an index and ATM±3 for a stock, and put back on their own strikes. A strike outside that window is unknown for that day. Dhan may prepare this data later, so it is tried for a week. A future has no such second way.
+**If Dhan no longer serves an expiry on its last evening** (not known yet): the first six strikes around the money are asked. If none of them has a candle that day although they traded in the days before, the rest of that expiry is not wasted on. The same holds if Dhan drops the expiry while it is being asked. Its options are then asked through `rollingoption`, which holds ATM±10 for an index and ATM±3 for a stock, and put back on their own strikes. A strike outside that window is unknown for that day. Dhan may prepare this data later, so it is tried for a week. A future has no such second way.
 
 **When Dhan refuses:**
 
@@ -237,4 +238,4 @@ The trial settles these; each has a check that names it.
 
 - **A real day at full size.** Every candle of 23 December from the server's files, told as Dhan's answers with Dhan's real list: 624 of 625 day files byte for byte FYERS' own. The one is BOSCHLTD, whose strikes from before its split are no longer in the list of the 25th. The 16 files Dhan has no source for are those named in §3.
 - **A whole invented night,** with Dhan's real list of 157,000 instruments: 97,764 requests between 16:00 and 02:03, everything a day file waits for by 21:00, MCX from 23:56, a stop at the evening's share. The job's own work took 9 minutes and at most 480 MB.
-- **Three reviews** (lost data, isolation and secrets, correctness) found 29 points. All are fixed; those that could have lost data each have a test (`test_dhan_losses.py`).
+- **Three reviews** (lost data, isolation and secrets, correctness) found 29 points, and a second look at the fixes 8 more. All are fixed; those that could have lost data each have a test (`test_dhan_losses.py`).

@@ -81,16 +81,6 @@ class Shelf:
         source, found = self.read(path)
         return found if source == self.source else {}
 
-    def newest_day(self, folder: str, exchange: str, name: str, before: date) -> date | None:
-        """The last day before ``before`` that has a file, whoever wrote it."""
-        place = self.path(folder, exchange, name, before).parent.parent
-        for year in sorted((p for p in place.glob("[0-9]*") if p.is_dir()), reverse=True):
-            days = [p.name.removesuffix(SUFFIX) for p in year.glob(f"*{SUFFIX}")]
-            held = [day for day in days if day < before.isoformat()]
-            if held:
-                return date.fromisoformat(max(held))
-        return None
-
     def look_again(self) -> None:
         """Forget what was read, so that the next look is at the disk."""
         self._read.clear()

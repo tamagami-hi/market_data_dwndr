@@ -1,7 +1,8 @@
 """What Dhan listed, day by day.
 
-An id, a name, a strike and even an expiry can change while a contract lives, so every form
-is kept with the first and the last day it was listed, and a day is always read as it was.
+A name, a series, a strike and even an expiry can change while an instrument lives, and
+change back. So every form is kept with the first and the last day of each unbroken stretch
+in which it was listed, and a day is always read as it was.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ CATALOGUE_SCHEMA = """
 CREATE TABLE IF NOT EXISTS instrument (
     exchange TEXT, segment TEXT, security INTEGER, kind TEXT, name TEXT, series TEXT,
     expiry TEXT, strike INTEGER, side TEXT, flag TEXT, first_listed TEXT, last_listed TEXT,
-    PRIMARY KEY (segment, security, expiry, name, series, strike, side)
+    PRIMARY KEY (segment, security, expiry, name, series, strike, side, first_listed)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS instrument_line ON instrument (segment, name);
 CREATE INDEX IF NOT EXISTS instrument_expiry ON instrument (expiry);
@@ -37,6 +38,18 @@ CREATE TABLE IF NOT EXISTS list (
 FIELDS = "exchange, segment, security, kind, name, series, expiry, strike, side, flag"
 
 Key = tuple[str, int, str]
+
+_INCOMING = """
+CREATE TEMP TABLE incoming (
+    exchange TEXT, segment TEXT, security INTEGER, kind TEXT, name TEXT, series TEXT,
+    expiry TEXT, strike INTEGER, side TEXT, flag TEXT,
+    PRIMARY KEY (segment, security, expiry, name, series, strike, side)
+) WITHOUT ROWID
+"""
+_SAME_FORM = " AND ".join(
+    f"new.{column} = instrument.{column}"
+    for column in ("segment", "security", "expiry", "name", "series", "strike", "side")
+)
 
 _LIST_SUFFIX = ".csv.zst"
 _LIST_LEVEL = 12
@@ -71,6 +84,10 @@ class Catalogue:
         packed = zstandard.ZstdCompressor(level=_LIST_LEVEL).compress(data)
         write_whole(self.root / LISTS / f"{day}{_LIST_SUFFIX}", packed)
         return listing
+
+    def first_list(self) -> date | None:
+        [(day,)] = self._db.execute("SELECT min(day) FROM list")
+        return date.fromisoformat(day) if day else None
 
     def newest_list(self) -> date | None:
         [(day,)] = self._db.execute("SELECT max(day) FROM list")
@@ -108,7 +125,7 @@ class Catalogue:
         return [instrument_of(row) for row in rows]
 
     def forms(self, key: Key) -> list[tuple[Instrument, date]]:
-        """Every form an instrument was listed in, each with its first day, oldest first."""
+        """Every form an instrument was listed in, each with the first day of its stretch."""
         rows = self._db.execute(
             f"SELECT {FIELDS}, first_listed FROM instrument "
             "WHERE segment = ? AND security = ? AND expiry = ? ORDER BY first_listed, last_listed",
@@ -169,35 +186,42 @@ class Catalogue:
         return self._db.execute(query, values).fetchone()
 
     def _learn(self, day: date, listing: Listing, fetched_at: float = 0.0) -> None:
+        """A form that was on the list before goes on; any other begins a stretch today."""
         listed = day.isoformat()
         with self._db:
-            self._take_back(listed)
+            [(before,)] = self._db.execute("SELECT max(day) FROM list WHERE day < ?", (listed,))
+            self._take_back(listed, before)
+            self._db.execute(_INCOMING)
             self._db.executemany(
-                """INSERT INTO instrument VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT DO UPDATE SET
-                    flag = excluded.flag,
-                    first_listed = min(first_listed, excluded.first_listed),
-                    last_listed = max(last_listed, excluded.last_listed)""",
-                ((*_columns(item), listed, listed) for item in listing.instruments),
+                f"INSERT INTO incoming VALUES ({', '.join('?' * 10)})",
+                (_columns(item) for item in listing.instruments),
             )
+            self._db.execute(
+                f"""UPDATE instrument SET last_listed = ? WHERE last_listed >= ? AND EXISTS (
+                SELECT 1 FROM incoming AS new WHERE {_SAME_FORM})""",
+                (listed, before or listed),
+            )
+            self._db.execute(
+                f"""INSERT INTO instrument SELECT new.*, ?, ? FROM incoming AS new
+                WHERE NOT EXISTS (SELECT 1 FROM instrument
+                    WHERE {_SAME_FORM} AND instrument.last_listed = ?)
+                ON CONFLICT DO UPDATE SET last_listed = excluded.last_listed""",
+                (listed, listed, listed),
+            )
+            self._db.execute("DROP TABLE incoming")
             self._db.execute(
                 "INSERT OR REPLACE INTO list VALUES (?, ?, ?)",
                 (listed, len(listing.instruments), fetched_at),
             )
 
-    def _take_back(self, listed: str) -> None:
+    def _take_back(self, listed: str, before: str | None) -> None:
         """Undo an earlier list of the same day, but for what expires on it: the evening's
-        list may have dropped that already."""
-        if self._one("SELECT 1 FROM list WHERE day = ?", (listed,)) is None:
-            return
-        [(before,)] = self._db.execute("SELECT max(day) FROM list WHERE day < ?", (listed,))
+        list may have dropped that already. A form that began today keeps its row, on no
+        list any more, for the answers it may have."""
         self._db.execute(
-            "DELETE FROM instrument WHERE first_listed = ? AND last_listed = ? AND expiry != ?",
-            (listed, listed, listed),
-        )
-        self._db.execute(
-            "UPDATE instrument SET last_listed = ? WHERE last_listed = ? AND expiry != ?",
-            (before, listed, listed),
+            "UPDATE instrument SET last_listed = CASE WHEN first_listed = ? THEN '' ELSE ? END "
+            "WHERE last_listed = ? AND expiry != ?",
+            (listed, before or "", listed, listed),
         )
 
     def _index_lists(self) -> None:
