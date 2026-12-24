@@ -1,0 +1,213 @@
+---
+title: Dhan Candle Job
+area: historical
+type: plan
+status: living
+tags: [area/historical, type/plan, status/living, dhan, candles, strategyspace]
+up: "[[Historical-MOC]]"
+related: ["[[historical-data]]", "[[storage-layout]]", "[[config-and-env]]", "[[broker-session-authentication]]", "[[decisions-and-open-questions]]"]
+---
+
+# Nightly 1-minute candles from Dhan
+
+**Status: being built on the branch `dhan-candles` since 2026-12-25.** It replaces the version on `claude/market-data-plans` and governs over the copy in StrategySpace (`docs/market_data/next/dhan-candles-plan.md`), which says so itself. Every figure below was checked on 2026-12-25 against Dhan's public list, FYERS' lists of 24 December and 823 day files copied from `beonedge`.
+
+## In short
+
+- StrategySpace backtests on 1-minute day files under `/srv/data/DATA_DOWNLOADER/OHLC`. `tools/fyers` writes them until FYERS' paid plan ends, about 2 January 2027.
+- From then a job in this repository carries on: each evening it asks Dhan for the day's candles and writes **the same files**. StrategySpace's engine does not change.
+- Dhan serves a contract only while it lives. So **what expires today is asked first**, and everything else is asked before it expires.
+- It runs as its own container with its own user, a memory limit and one folder. Live capture does not know it exists.
+
+## 1. How the data is saved
+
+**Decided: the files that exist, names built by rule, one spelling table for the indices, and Dhan's answers kept as they came.** The three ways were weighed:
+
+| Way | What it costs | Verdict |
+| --- | --- | --- |
+| A Dhan-shaped layout, by Dhan's id | an id means something only with its exchange, its segment and that day's list (227,487 rows, 210,156 ids), so StrategySpace needs the list, a second reader and a change in six places of a frozen engine, and again for the next broker | no |
+| A map table for every instrument | about 170,000 rows to keep right every day, when Dhan's own columns already spell each contract | no |
+| **Names by rule, today's files** | 161 index names in a table | **yes** |
+
+The reasoning was tested, not assumed:
+
+- **The rules give FYERS' own names.** Built from underlying, expiry, strike and side, all 117,559 option symbols and all 895 future symbols in FYERS' lists come out letter for letter, on NSE, BSE and MCX. So do the headers of 226 futures files and 224 stock and index chains.
+- **The names agree.** All 224 NSE underlyings with F&O, all 17 on BSE and all 3,275 NSE cash symbols FYERS downloads are in Dhan's list under the same name.
+- **The bytes agree.** This repository's zstd library (1.5.7, level 17, checksum on) compresses all 823 sample files to exactly the bytes on the server.
+- **An index needs a table** because its FYERS symbol follows no rule (`NIFTY` is `NSE:NIFTY50-INDEX`, `BANKNIFTY` is `NSE:NIFTYBANK-INDEX`). The table names 161 indices (`app/candles_dhan/data/indices.csv`). An index that is not in it is kept raw and named in the report, never guessed.
+
+### Rules by name
+
+| What | Rule | Example |
+| --- | --- | --- |
+| Folder | every character outside `A-Za-z0-9._-` becomes `_` | `M&M` → `M_M` |
+| Cash | `<EXCH>:<UNDERLYING_SYMBOL>-<SERIES>` | `NSE:RELIANCE-EQ` |
+| Future | `<EXCH>:<NAME><YY><MON>FUT` | `NSE:NIFTY26DECFUT` |
+| Option, last expiry of its month | `<EXCH>:<NAME><YY><MON><STRIKE><CE/PE>` | `NSE:NIFTY26DEC25400CE` |
+| Option, any other expiry | `<EXCH>:<NAME><YY><M><DD><STRIKE><CE/PE>`, month as `1`-`9`, `O`, `N`, `D` | `BSE:SENSEX26D2482800CE` |
+
+### What an unknown value looks like
+
+A value Dhan did not give has its flag off and is written as 0, as in every file today. Three traps:
+
+- **Open interest of a stock or an index.** Dhan answers `[0, 0, 0]` for it (its own documentation shows this). It is unknown there, so its flag stays off.
+- **IV and the Greeks.** The nightly endpoint gives none: all five flags are off. A run that decides on its own delta needs none.
+- **A price that is not a whole number of paise, or a stamp off the minute,** is left out and counted. It is never rounded.
+
+### Kept raw
+
+`_raw/dhan/1MIN/<session>/<segment>.jsonl.zst`: every answer, word for word, with what was asked. `_raw/dhan/lists/<day>.csv.zst`: Dhan's list of that day. One file for each answer, as FYERS' store does it, would be about 15 million files a year, so a session's answers go into one file for each segment. Each answer is its own zstd frame: it can be read alone, and the whole file reads with `zstdcat`. `_state/dhan/store.sqlite` says where each answer is, and can be built again from the files.
+
+`tools/fyers` never reads these: they are under names of their own.
+
+## 2. What is asked, and when
+
+**The operator's times** (2026-12-25, SRC-28 in StrategySpace):
+
+- The token is fetched at **08:31:37** each morning.
+- **No download from 09:00 to 16:00, Monday to Friday,** unless the day is a holiday. The job stops asking at 08:55.
+- What the week left undone is finished on **Saturday and Sunday**.
+
+**Pace: 2.7 requests a second, at most 80,000 a day.** Dhan allows 5 and 100,000. The limits are per user, all data endpoints together (Dhan's staff), so anything else on the account shares them. A user measured refusals above about 10,000 an hour in April 2026; 2.7 a second is 9,720. The day's 80,000 are done by about 00:15.
+
+**What a day needs** (Dhan's list of 25 December):
+
+| Order | What | Requests |
+| --- | --- | --- |
+| 1 | Index spots, India VIX first | 191 |
+| 2 | Everything that expires today: indices, stocks, then BSE's stocks | 0 to 35,000 |
+| 3 | The nearest expiry of every NSE underlying and of BSE's indices, every strike | up to 36,400 |
+| 4 | Futures of NSE and BSE | 1,300 |
+| 5 | NSE cash stocks | 3,284 |
+| 6 | Every other expiry of NIFTY and SENSEX | 6,000 |
+| 7 | MCX, after 23:56: what expires today, futures, nearest options | 3,700 |
+| 8 | All other expiries, the longest unasked first | about 100,000 a week |
+
+An ordinary day is about 50,000 requests and ends about 21:15. The rest of the budget, and the weekend, go to row 8.
+
+- **One request covers 90 days,** so a contract in row 8 is asked about once a week. It is asked at once when it expires within five sessions.
+- **Why every strike of the nearest expiry,** when a chain file holds 50 each side: the file's strikes are the 50 *that have traded*, so the window depends on answers not yet held. Asking the expiry whole also means nothing is left to chance on its last day.
+- **It resumes from the last kept candle.** The day of that candle is asked again, at no extra request. If Dhan's answer for that day has changed since (a late candle), the day file is written again.
+- **A missed night** costs only what expired that day. A later night asks for it once more, in case Dhan still serves it.
+- **MCX trades to 23:30, or 23:55 in winter,** so its day is asked after 23:56. What expires on MCX that day is asked in the evening as well, in case Dhan drops it at midnight.
+- **Not asked:** currency, NSE's commodity options, and the exchange's test symbols (`011NSETEST`).
+
+**If Dhan no longer serves a contract on its last evening** (not known yet): the first six strikes around the money are asked. If none answers, the rest of that expiry is not wasted on. Its options are then asked through `rollingoption`, which holds ATM±10 for an index and ATM±3 for a stock, and put back on their own strikes. A strike outside that window is unknown for that day. A future has no such second way.
+
+**When Dhan refuses:**
+
+| Answer | What the job does |
+| --- | --- |
+| Too many requests | waits a minute and asks more slowly for the rest of the session; the fifth time it stops until the next one |
+| Token refused | fetches a token once more; the same token refused twice stops the session |
+| Data plan not active | stops and says so |
+| No such data | an answer like any other: the contract has no candle |
+| Server error or timeout | three more tries, then again at the end of the session |
+| NIFTY has no candle for a trading day | waits, up to an hour; without it nothing else is asked |
+
+## 3. The files
+
+Under `1MIN/`, one file a day, each `.bin.zst`:
+
+| Folder | Holds | Written when |
+| --- | --- | --- |
+| `INDEX/<EXCH>/<NAME>/<YYYY>/` | one index | the index is held |
+| `CHAIN/<EXCH>/<NAME>/<YYYY>/` | the nearest expiry, up to 50 traded strikes each side of the day's ATM, the spot, India VIX | every strike of that expiry is held |
+| `FUTURES/<EXCH>/<NAME>/<YYYY>/` | that day's futures of one underlying | every one is held |
+| `EQUITY/NSE/<YYYY>/` | every NSE stock | every one is held |
+| `EXPIRY/<EXCH>/<NAME>/<YYYY>/<DAY>/<EXPIRY>` | NIFTY's and SENSEX's later expiries | every strike of it is held |
+| `FNO/<EXCH>/<NAME>/<YYYY>/` | every strike, expiry and future of one underlying (SRC-27), MCX among them | the last stage, §7 |
+
+- **A file is written only when it is whole.** A day still waiting for an answer has no file, and the report names it. A contract that failed on three sessions no longer holds a file up; the report names that too.
+- `candles.changed.json` is rewritten after a run that wrote a file, so StrategySpace scans. As with `tools/fyers`, `EXPIRY` alone does not touch it.
+- **BSE's stock options** are kept raw and have no `CHAIN` file, as today.
+
+**What ends with FYERS, because Dhan does not list it:** the spot of `NIFTYFPI`, and so its chain (its futures go on), and about 15 minor NSE indices and one of BSE's.
+
+## 4. Who writes
+
+**A service of its own, `candles`, in the same compose file: the backend's image, another command.** It is switched on by a compose profile, so until the operator turns it on nothing at all changes.
+
+| Question | Answer | Why |
+| --- | --- | --- |
+| User | `1000:1000` | the OHLC folder's owner; the backend stays 10001 and never mounts it |
+| Memory | 1.5 GB, no swap beyond it | past it the system ends this container and nothing else |
+| Processor | one core, lowest share | end-of-day compression of the live capture comes first |
+| Mounts | the OHLC folder, nothing else | it cannot reach the live data or the archive |
+| Secrets | the token URL and the four `DHAN_` values, by name | it is not handed the backend's `.env` |
+| Ports, dependencies | none | the deploy's health gate looks at the backend and frontend alone |
+
+Two choices keep a mistake in it away from live capture:
+
+- **The backend does not read the `DHAN_` values.** Its settings refuse to start on a bad value, so a typing error in a Dhan seed would stop live capture. The job checks them itself.
+- **The mount does not demand that its folder exists.** A missing bind folder fails the whole `compose up`, and with it the deploy. Docker creates it instead, and the job then says it cannot write there.
+
+A second compose project was the alternative. It would be freer still, but it needs its own upload, image retention and rollback in the release tool, and the health gate already ignores this service.
+
+## 5. The token
+
+`POST` to the same `KITE_TOKEN_BROKER_URL`, with a fresh code each time. The Kite client's request, limits and errors move to `app/token_service/`, and both brokers use them; the Kite path behaves as before, and its tests are unchanged.
+
+| Value | What it is |
+| --- | --- |
+| `DHAN_CLIENT_ID` | the Dhan account's client id |
+| `DHAN_TOKEN_BROKER_TOTP_SEED` | the account's token API seed (not Dhan's login seed) |
+| `DHAN_TOKEN_BROKER_CF_CLIENT_ID` | the Cloudflare service token's id |
+| `DHAN_TOKEN_BROKER_CF_CLIENT_SECRET` | and its secret |
+
+- All four or none. With none, the job waits and does nothing.
+- Only an answer whose `broker` is `dhan` and whose `client_id` is ours is accepted.
+- The token lives in memory only. It is fetched again when it runs out, when Dhan refuses it, or after a restart.
+- **A refused code is never tried again in the same quarter of an hour,** across restarts too. Five wrong codes in ten minutes lock the source, and the Kite token is fetched from the same source.
+
+## 6. The handover from FYERS
+
+1. **The job starts keeping raw answers as soon as it is switched on.** That harms nothing, and from that night no expiring contract is lost.
+2. **A trial** writes to a folder of its own (`_trial/dhan`), and `compare` sets it against FYERS' files of the same day, candle by candle.
+3. **The operator sets `DHAN_CANDLES_FROM`** to the day after FYERS' last day. Until then the job writes no day file. This matters: `tools/fyers` replaces files, so a Dhan file on a day FYERS has yet to write would be lost, and a day must have one source.
+4. From that day on it writes what is missing. **A day that has a file is never replaced:** the file is put in place by a call that fails if the name exists. Only a file whose own header says `dhan` may be written again.
+
+**The dates.** The first expiry FYERS can no longer give is NIFTY's on **Tuesday 5 January**, so the job has to be on by Monday the 4th. The aim is earlier: the trial on Monday 28 December and the job from Tuesday the 29th, so that the monthly expiries of the 29th (NSE) and the 31st (BSE) are held from both sides and can be compared.
+
+## 7. Tasks, in build order
+
+| # | Task | Done when |
+| --- | --- | --- |
+| 1 | This plan | checked against the facts above |
+| 2 | The shared token client and Dhan's own, the env examples and docs | the Kite tests pass unchanged |
+| 3 | Dhan's list and the names | the real list gives every name in the sample |
+| 4 | The writers | fixtures made by `tools/fyers` come out byte for byte |
+| 5 | Dhan's client and the raw store | a torn write is repaired; every refusal has its test |
+| 6 | The order of a night, and the dry run | the real list, no token |
+| 7 | The day files from the store, the handover, the changed mark | FYERS' tree and ours are the same tree |
+| 8 | The fallback through `rollingoption` | strikes come back on their own axis |
+| 9 | The trial and the comparison | a shifted minute, a split and a wrong index are named |
+| 10 | The service, its compose entry, its docs | the compose file validates with today's `.env` |
+| 11 | `FNO`, and MCX with it | the layout StrategySpace settled in E32, checked against its writer |
+
+## 8. Known only from real answers
+
+The trial settles these; each has a check that names it.
+
+| Question | If the answer is no |
+| --- | --- |
+| Is a contract still served on its last evening? | the fallback above, for options |
+| Is a stamp the candle's start? | the job sees NIFTY open at 09:16, writes no day file and says so |
+| Are prices whole paise? | the rows are counted and left out; the raw answers are there to build from |
+| Does Dhan adjust for splits (TECHM 30 November, BOSCHLTD 23 December)? | `compare` shows the ratio of the two sources |
+| Does Dhan give a minute without a trade? | FYERS does, with a volume of 0; `compare` counts the minutes on one side only |
+| What unit is `iv` in `rollingoption`? | it stays unknown in the files and is kept raw |
+
+## 9. Not in this version
+
+- **`1DAY` year files.** `tools.fyers days` can build them from these minutes. It is StrategySpace's command, and someone has to run it after the handover.
+- **Past options** through `rollingoption`: FYERS holds that history.
+- **Removing the old Kite historical library** (`app/historical/`): it stays.
+
+## Sources
+
+- Dhan's documentation, exported 2026-11-25: https://docs.dhanhq.co/docs-export.md
+- Dhan's list: https://images.dhan.co/api-data/api-scrip-master-detailed.csv
+- Limits are per user: https://madefortrade.in/t/getting-429-toomanyrequests-error-from-dataapi/31968
+- The file contract: StrategySpace `docs/market_data/next/candles-plan.md` §3 and `tools/fyers/`
+- The operator's decisions: SRC-25 to SRC-28 in StrategySpace's `docs/records/decisions.json`
