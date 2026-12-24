@@ -34,7 +34,7 @@ There is no local deploy step: **Export, then Ship + Deploy.** Export proves bot
 | Stack directory (compose, scripts, images, `.env`, the live `MARKET_DATA`) | `/srv/dev_stack/DATA_DOWNLOADER` |
 | Rollback archives | `/srv/backup/DATA_DOWNLOADER/backup/rollback/images/<version>` |
 | Deploy and app logs | `/srv/backup/DATA_DOWNLOADER/logs/{deploy,app}` |
-| Compose project and containers | `data-downloader`: `market-data-dwndr-backend`, `market-data-dwndr-frontend` |
+| Compose project and containers | `data-downloader`: `market-data-dwndr-backend`, `market-data-dwndr-frontend`, and `market-data-dwndr-candles` with `COMPOSE_PROFILES=candles` (the nightly candle job; the health gate does not wait for it) |
 
 [`stacks/data_downloader/paths.json`](stacks/data_downloader/paths.json) is the **only** authority for these paths. No script derives a remote path. To change a path, edit the contract, then validate it (Provision → Validate) and re-export.
 

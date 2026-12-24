@@ -16,7 +16,8 @@ You normally never run anything here by hand. This guide is for the one-time mov
 | Compressed archive (bind-mounted; `ARCHIVE_DATA_PATH` in `.env`) | `/srv/data/DATA_DOWNLOADER/ARCHIVE` |
 | Rollback archives, one folder per release | `/srv/backup/DATA_DOWNLOADER/backup/rollback/images/<version>` |
 | Deploy logs, and container logs captured on a failure | `/srv/backup/DATA_DOWNLOADER/logs/{deploy,app}` |
-| Compose project and containers | `data-downloader`: `market-data-dwndr-backend`, `market-data-dwndr-frontend` |
+| Compose project and containers | `data-downloader`: `market-data-dwndr-backend`, `market-data-dwndr-frontend`, and `market-data-dwndr-candles` if switched on |
+| StrategySpace's candle files, which only the candle job writes | `/srv/data/DATA_DOWNLOADER/OHLC` |
 | Lock shared by deploy, reload and rollback | `/run/lock/data-downloader.lock` |
 
 `.env` belongs to you. No script reads, writes or removes it: only Docker reads it, through `env_file` and compose interpolation. A deploy uploads files by name, never with `--delete`, so `.env`, `MARKET_DATA` and the archive are never touched.
@@ -71,6 +72,48 @@ In order: lock → release folder → backup tree → disk space → versions �
 - **Auto-rollback.** If the gate fails, the previous release's images come back from its archive and start.
 
 `--force` redeploys the same version and bypasses the window and the running check, for a stuck stack that must be replaced now. The writers are still drained if the backend answers; the health gate and auto-rollback still apply. `--reload` recreates the running release's containers so an edited `.env` takes effect, under the same guards.
+
+## The candle job
+
+`market-data-dwndr-candles` asks Dhan for 1-minute candles every evening and writes StrategySpace's day files. It uses the backend's image and shares nothing else with live capture. It exists only while `.env` has `COMPOSE_PROFILES=candles`.
+
+**Start it, or restart it after a change to its values.** Only its own container is touched, so this is safe at any hour:
+
+```bash
+cd /srv/dev_stack/DATA_DOWNLOADER && DD_VERSION=$(jq -r .version version.json) docker compose -p data-downloader up -d --no-deps candles
+```
+
+**See what it did:**
+
+```bash
+docker exec market-data-dwndr-candles python -m app.candles_dhan status
+```
+
+```bash
+docker logs --tail 60 market-data-dwndr-candles
+```
+
+**What it would ask next** (nothing is asked):
+
+```bash
+docker exec market-data-dwndr-candles python -m app.candles_dhan plan
+```
+
+**Stop it:**
+
+```bash
+docker stop market-data-dwndr-candles
+```
+
+**A trial** writes to `OHLC/_trial/dhan` and compares with FYERS' files of the same day. The job and a trial never ask at the same time, so stop the job first if it runs. After 16:00 on a trading day, about half an hour:
+
+```bash
+cd /srv/dev_stack/DATA_DOWNLOADER && DD_VERSION=$(jq -r .version version.json) docker compose -p data-downloader run --rm --no-deps candles python -m app.candles_dhan trial
+```
+
+`trial --whole` asks for all a real night does, from about 16:00 to the next morning.
+
+A rollback to a release from before the job removes its container, since that release's compose file does not know it. Its files stay, and it goes on where it was after the next deploy.
 
 ## Rollback
 

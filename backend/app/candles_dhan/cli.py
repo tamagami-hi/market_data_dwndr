@@ -335,5 +335,10 @@ def _settings() -> CandleSettings:
 
 
 def _log_to_stdout() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%d %b %H:%M:%S"
+    )
+    for handler in logging.getLogger().handlers:
+        # The container's clock is UTC; the operator's day is not.
+        handler.formatter.converter = lambda seconds: ist_time(seconds).timetuple()
     logging.getLogger("httpx").setLevel(logging.WARNING)

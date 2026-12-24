@@ -99,3 +99,46 @@ services:
       timeout: 5s
       retries: 5
       start_period: 20s
+
+  # Nightly 1-minute candles from Dhan (docs/40-historical/dhan-candles-plan.md). The
+  # backend's image with another command, and nothing else in common with live capture:
+  # - It runs only when .env has COMPOSE_PROFILES=candles. Without that line, compose
+  #   ignores this whole block. Every value it reads has a default here, so a .env that
+  #   does not know them stays valid.
+  # - It has the owner of the candle folder as its user, that one folder as its mount, and
+  #   the few values it needs by name, not the backend's .env.
+  # - Past its memory limit the system ends this container and no other.
+  # - create_host_path is true on purpose: a missing bind folder fails the whole
+  #   `compose up`, and with it a deploy of the live stack. The job itself refuses a folder
+  #   that does not hold the candles.
+  candles:
+    container_name: market-data-dwndr-candles
+    <<: *service-security
+    profiles:
+      - candles
+    image: market-data-dwndr-backend:${DD_VERSION:?DD_VERSION is set by the deploy and rollback scripts}
+    command: ["python", "-m", "app.candles_dhan", "serve"]
+    user: "1000:1000"
+    stop_grace_period: 30s
+    mem_limit: 1536m
+    memswap_limit: 1536m
+    cpus: 1.0
+    cpu_shares: 128
+    oom_score_adj: 500
+    environment:
+      KITE_TOKEN_BROKER_URL: ${KITE_TOKEN_BROKER_URL:-}
+      DHAN_CLIENT_ID: ${DHAN_CLIENT_ID:-}
+      DHAN_TOKEN_BROKER_TOTP_SEED: ${DHAN_TOKEN_BROKER_TOTP_SEED:-}
+      DHAN_TOKEN_BROKER_CF_CLIENT_ID: ${DHAN_TOKEN_BROKER_CF_CLIENT_ID:-}
+      DHAN_TOKEN_BROKER_CF_CLIENT_SECRET: ${DHAN_TOKEN_BROKER_CF_CLIENT_SECRET:-}
+      DHAN_CANDLES_PATH: ${DHAN_CANDLES_PATH:-/srv/data/DATA_DOWNLOADER/OHLC}
+      DHAN_CANDLES_FROM: ${DHAN_CANDLES_FROM:-}
+      MARKET_HOLIDAYS: ${MARKET_HOLIDAYS:-}
+    volumes:
+      - type: bind
+        source: ${DHAN_CANDLES_PATH:-/srv/data/DATA_DOWNLOADER/OHLC}
+        target: ${DHAN_CANDLES_PATH:-/srv/data/DATA_DOWNLOADER/OHLC}
+        bind:
+          create_host_path: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m

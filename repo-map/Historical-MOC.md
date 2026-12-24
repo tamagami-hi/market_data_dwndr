@@ -16,6 +16,7 @@ related: ["[[Data-Storage-MOC]]", "[[option-chain-selection]]", "[[Code-Map]]"]
 | Note | Purpose | Status |
 |------|---------|:------:|
 | [[historical-data]] | Kite historical API, windowing, rate limits, resume | done |
+| [[dhan-candles-plan]] | The nightly 1-minute candle job from Dhan, for StrategySpace | built, waits for its trial |
 
 ## Implemented in
 - `backend/app/historical/intervals.py` — interval policy table

@@ -14,6 +14,17 @@ Design decisions and notable changes. Newest first.
 
 ---
 
+## 2026-12-25 — Nightly 1-minute candles from Dhan
+- A job of its own, `app/candles_dhan/`, carries StrategySpace's candle files on when
+  FYERS' plan ends (about 2 January 2027). It writes the same files, byte for byte, with
+  names built by rule from Dhan's list ([[dhan-candles-plan]]).
+- It runs in its own container (`candles`, switched on by `COMPOSE_PROFILES=candles`) with
+  the candle folder's owner as its user. Without the switch the resolved compose file is
+  the same as before.
+- The request to the token API moved to `app/token_service/`, shared by Kite and Dhan. The
+  Kite path's behaviour and tests are unchanged.
+- The backend ignores the `DHAN_` values on purpose: a wrong one must not stop capture.
+
 ## 2026-07-21 — Unattended token recovery and boot lifecycle completed
 - Kite REST/WebSocket authentication failures now stop and flush capture, invalidate
   only the exact rejected daily session, and return automation to the existing secure

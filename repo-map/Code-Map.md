@@ -67,6 +67,8 @@ backend/app/
 │   ├── eod.py              stop→verify→compress sweep, stale-raw prune
 │   ├── session_manager.py  resume-or-login orchestration
 │   └── retention.py        storage/history reports + .zst integrity check
+├── candles_dhan/           ← [[dhan-candles-plan]] (its own container; imports only token_service)
+├── token_service/          ← [[broker-session-authentication]] (one token API client for both brokers)
 ├── historical/             ← [[historical-data]]
 │   ├── intervals.py windows.py request.py limiter.py client.py assembly.py jobs.py
 └── reconstruct/            ← [[reconstruction]]
@@ -99,6 +101,7 @@ frontend/
 | [[stocks-capture]] | `stocks/*` | `test_board`, `test_table_matrix` |
 | [[live-data-pipeline]] | `kite/{ticks,ticker}`, `capture/*`, `chain/table` | `test_ticks`, `test_ticker`, `test_capture`, `test_monitor` |
 | [[websocket-protocol]] | `ws/*`, `capture/broadcaster`, `frontend/lib/ws*` | `test_ws_protocol`, `test_ws_routes`, `test_broadcaster` |
+| [[dhan-candles-plan]] | `candles_dhan/*`, `token_service/*` | `test_dhan_*`, `test_token_service` |
 | [[historical-data]] | `historical/*` | `test_historical_core`, `test_historical_assembly`, `test_historical_jobs` |
 | [[operations-runbook]] | `ops/*`, `main.py`, `capture/{bootstrap,run}`, `api/capture` | `test_calendar_scheduler`, `test_eod`, `test_session_manager`, `test_bootstrap`, `test_capture_run`, `test_capture_api` |
 | [[config-and-env]] / [[session-state]] | `config.py`, `kite/{login,quotes}`, `session*`, `api/auth` | `test_login`, `test_auth_api`, `test_quotes` |

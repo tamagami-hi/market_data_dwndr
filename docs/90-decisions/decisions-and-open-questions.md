@@ -34,6 +34,8 @@ related: ["[[overview-and-scope]]", "[[bin-structure-spec]]", "[[implementation-
 | 18 | Frontend | Reused option-chain/historical UI + a new **Capture Monitor** dashboard. ([[frontend]]) |
 | 19 | Knowledge base | `docs/` (domain folders) + `logs/` + `repo-map/` (Obsidian vault). |
 | 20 | Build order | Live downloader first (BIN codec → discovery → live capture → monitor), then historical. ([[implementation-plan]]) |
+| 21 | 1-minute candles | **From Dhan, by a job of its own, once FYERS ends (about 2 January 2027).** It writes the day files StrategySpace already reads, names built by rule, and keeps no raw answers: an answer goes once its candles are read back from a file. Own container, user, memory limit and mount, so that no fault in it reaches live capture. ([[dhan-candles-plan]]) |
+| 22 | Token API client | One client for both brokers (`app/token_service/`). The backend does not read the `DHAN_` values, so a wrong one cannot stop capture. ([[broker-session-authentication]]) |
 
 ## Still open (minor, non-blocking)
 
