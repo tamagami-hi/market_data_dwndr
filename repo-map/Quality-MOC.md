@@ -16,6 +16,8 @@ related: ["[[build-guide]]", "[[Build-Status]]", "[[Code-Map]]"]
 | Note | Purpose | Status |
 |------|---------|:------:|
 | [[testing-strategy]] | unit / integration / acceptance tests vs DoD gates | done |
+| [[dhan-candles-tests-2026-12-25]] | what was tested of the candle job, and what only real answers can show | record |
+| [[cleanup-candidates-2026-12-25]] | what could be removed, with the reason; waits for the operator | living |
 
 ## Implemented in
 - `backend/tests/` — about 100 modules (see [[Code-Map]] for the spec → test mapping)

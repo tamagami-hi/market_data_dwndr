@@ -318,4 +318,6 @@ The trial settles these; each has a check that names it.
 
 - **A real day at full size.** Every candle of 23 December from the server's files, told as Dhan's answers with Dhan's real list: 624 of 625 day files byte for byte FYERS' own. The one is BOSCHLTD, whose strikes from before its split are no longer in the list of the 25th. The 16 files Dhan has no source for are those named in §3.
 - **A whole invented night,** with Dhan's real list of 157,000 instruments: 97,764 requests between 16:00 and 02:03, everything a day file waits for by 21:00, MCX from 23:56, a stop at the evening's share. The job's own work took 5 to 9 minutes and at most 510 MB.
+- **The same night in its container,** with its limits, on the laptop and on `beonedge`: 74,587 requests of a shortened list, none between 09:00 and 16:00, at most 490 MB, the working area empty in the morning. The full report is [[dhan-candles-tests-2026-12-25]].
+- **Merging** later contracts into one whole day of `FNO` files takes 36 seconds of one core.
 - **Three reviews** (lost data, isolation and secrets, correctness) found 29 points, and a second look at the fixes 8 more. All are fixed; those that could have lost data each have a test (`test_dhan_losses.py`).

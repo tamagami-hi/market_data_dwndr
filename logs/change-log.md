@@ -24,6 +24,16 @@ Design decisions and notable changes. Newest first.
 - The request to the token API moved to `app/token_service/`, shared by Kite and Dhan. The
   Kite path's behaviour and tests are unchanged.
 - The backend ignores the `DHAN_` values on purpose: a wrong one must not stop capture.
+- No request leaves from 08:55 to 16:00 on a trading day: the check sits in the client
+  itself. The status counts each week: due, held, missing and why.
+- What was tested, and what only real answers can show:
+  [[dhan-candles-tests-2026-12-25]].
+
+## 2026-12-25 — Documents checked against the code
+- Every document outside the dated records was read against the code and corrected. Who holds
+  the Kite token is now told the same everywhere (the broker login service, decision 16);
+  sizes, times, routes, pages and folders are today's.
+- Old designs and records got one status line each. No file was removed.
 
 ## 2026-07-21 — Unattended token recovery and boot lifecycle completed
 - Kite REST/WebSocket authentication failures now stop and flush capture, invalidate
