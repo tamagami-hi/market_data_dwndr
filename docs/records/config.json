@@ -35,7 +35,9 @@
   "records": {
     "dir": "docs/records",
     "commitPrefix": "records:",
-    "commit": true
+    "commit": true,
+    "batch": true,
+    "commitAt": "phase"
   },
   "locks": [
     "landing"

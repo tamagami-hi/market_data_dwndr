@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "date": "2026-12-24",
+  "events": [
+    {
+      "at": "2026-12-24T20:54:09.748Z",
+      "session": "d3424a3c-1c68-4e3c-aad9-2b79e1a3493b",
+      "track": "main",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "verb": "session_open"
+    }
+  ]
+}
