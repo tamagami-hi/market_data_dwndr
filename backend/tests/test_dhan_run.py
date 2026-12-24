@@ -68,6 +68,8 @@ def _candles():
 
 
 class Bench:
+    since = None
+
     def __init__(self, root, now=EVENING, keeper=None, **pace):
         self.clock = Clock(now)
         self.dhan = FakeDhan(_candles())
@@ -90,6 +92,8 @@ class Bench:
             say=self.said.append,
             workers=1,
         )
+
+        self.run._free_bytes = lambda: 2**40
 
     def _fetch(self):
         self.list_calls += 1

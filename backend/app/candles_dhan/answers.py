@@ -27,6 +27,8 @@ OPEN_INTEREST = "open_interest"
 # Above this a price in rupees cannot be told to the paisa in a float.
 _MAX_RUPEES = 1e12
 _MAX_COUNT = 2**53
+# The year 5138: anything later is milliseconds or worse.
+_MAX_STAMP = 1e11
 
 
 class AnswerError(Exception):
@@ -63,6 +65,7 @@ def candles_of(body: dict, interest: object) -> Candles:
 
     seconds = _numbers(stamps)
     on_minute = np.isfinite(seconds) & (seconds > 0) & (seconds % MINUTE == 0)
+    on_minute &= np.where(on_minute, seconds, 0) < _MAX_STAMP
     rows["stamp"] = np.where(on_minute, seconds, 0)
     odd["stamp"] = int(np.count_nonzero(~on_minute))
 
@@ -92,9 +95,16 @@ def _listed(body: dict, name: str, size: int | None) -> list:
 
 def _numbers(values: list) -> np.ndarray:
     """The values as floats, with anything that is not a number as NaN."""
-    if not set(map(type, values)) <= {int, float}:
-        values = [v if type(v) in (int, float) else math.nan for v in values]
-    return np.array(values, dtype=np.float64)
+    if set(map(type, values)) <= {int, float}:
+        try:
+            return np.array(values, dtype=np.float64)
+        except OverflowError:
+            pass  # one of them is an integer no float can hold
+    return np.array([v if _is_number(v) else math.nan for v in values], dtype=np.float64)
+
+
+def _is_number(value: object) -> bool:
+    return type(value) is float or (type(value) is int and abs(value) < _MAX_COUNT)
 
 
 def _paise(rupees: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

@@ -1,6 +1,7 @@
 """The folder of day files: where each one is, who wrote it, and what it holds.
 
-A name is taken once. A file is written again only by the source its own header names.
+A name is taken once. A file is written again only by the source its own header names, and
+a file that cannot be read is nobody's to replace.
 """
 
 from __future__ import annotations
@@ -20,7 +21,6 @@ from app.candles_dhan.dayfile import (
     place_new,
     place_own,
     read_candles_file,
-    source_of,
 )
 from app.candles_dhan.names import folder_name
 
@@ -35,7 +35,7 @@ class Shelf:
     def __init__(self, out: Path, source: str = SOURCE) -> None:
         self.out = out
         self.source = source
-        self._read: OrderedDict[Path, Contents] = OrderedDict()
+        self._read: OrderedDict[Path, tuple[str | None, Contents]] = OrderedDict()
 
     def path(self, folder: str, exchange: str, name: str, day: date) -> Path:
         place = self.out / TIMEFRAME / folder / exchange
@@ -55,27 +55,41 @@ class Shelf:
         self._read.pop(path, None)
         return place_new(path, data) or place_own(path, data, self.source)
 
-    def is_anothers(self, path: Path) -> bool:
-        return path.exists() and source_of(path) != self.source
-
-    def contents(self, path: Path) -> Contents:
-        """What a ``candles`` file of our own holds, by symbol; nothing if there is none."""
+    def read(self, path: Path) -> tuple[str | None, Contents]:
+        """Who wrote a ``candles`` file and what it holds, by symbol; ``(None, {})`` when
+        there is none. Raises ``DayFileError`` for a file that cannot be read."""
         if path in self._read:
             self._read.move_to_end(path)
             return self._read[path]
-        found: Contents = {}
         try:
-            header, rows = read_candles_file(path.read_bytes())
-        except (FileNotFoundError, DayFileError):
-            pass
+            data = path.read_bytes()
+        except FileNotFoundError:
+            found: tuple[str | None, Contents] = (None, {})
+        except OSError as exc:
+            raise DayFileError(f"cannot be read ({exc.strerror})") from exc
         else:
-            if header.source == self.source:
-                listed = zip(header.instruments, rows, strict=True)
-                found = {item.symbol: (item, candles) for item, candles in listed}
+            header, rows = read_candles_file(data)
+            listed = zip(header.instruments, rows, strict=True)
+            found = header.source, {item.symbol: (item, candles) for item, candles in listed}
         self._read[path] = found
         if len(self._read) > _REMEMBERED:
             self._read.popitem(last=False)
         return found
+
+    def contents(self, path: Path) -> Contents:
+        """What a file of our own holds; nothing when it is missing or another's."""
+        source, found = self.read(path)
+        return found if source == self.source else {}
+
+    def newest_day(self, folder: str, exchange: str, name: str, before: date) -> date | None:
+        """The last day before ``before`` that has a file, whoever wrote it."""
+        place = self.path(folder, exchange, name, before).parent.parent
+        for year in sorted((p for p in place.glob("[0-9]*") if p.is_dir()), reverse=True):
+            days = [p.name.removesuffix(SUFFIX) for p in year.glob(f"*{SUFFIX}")]
+            held = [day for day in days if day < before.isoformat()]
+            if held:
+                return date.fromisoformat(max(held))
+        return None
 
     def look_again(self) -> None:
         """Forget what was read, so that the next look is at the disk."""

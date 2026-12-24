@@ -3,126 +3,223 @@
 ``FNO`` holds every contract of an underlying on a day. Its contracts are not all asked on
 the same evening, so a file gains the later ones by a merge: a minute that is in the file
 stays, and a later answer may correct it.
+
+An answer is removed only if each of its candles was found in a file. The check starts from
+the candles, not from the lists, so a candle no list accounts for is found missing too.
 """
 
 from __future__ import annotations
 
-from collections import Counter
-from collections.abc import Iterator
-from datetime import date
+from collections import Counter, defaultdict
+from collections.abc import Callable, Iterator
+from datetime import date, timedelta
 
 import numpy as np
 
 from app.candles_dhan.book import Book
-from app.candles_dhan.dayfile import CandleHeader
+from app.candles_dhan.catalogue import Key
+from app.candles_dhan.dayfile import CandleHeader, DayFileError, HeaderInstrument
 from app.candles_dhan.instruments import CASH_SEGMENT, INDEX_SEGMENT, Instrument
-from app.candles_dhan.ist import days_between
-from app.candles_dhan.shelf import WIDE, Contents, Shelf
-from app.candles_dhan.store import Line, Store, key_of, merged
+from app.candles_dhan.ist import DAY_SECONDS, OFFSET_SECONDS, ist_day
+from app.candles_dhan.rolling import strikes_of
+from app.candles_dhan.shelf import INDEX_FOLDER, WIDE, Shelf
+from app.candles_dhan.store import Line, Store, Unserved, merged
+
+# So many days of an underlying's contracts are held in memory at once.
+DAYS_AT_ONCE = 3
+_NIFTY = ("NSE", "NIFTY")
+
+Entry = tuple[HeaderInstrument, np.ndarray]
 
 
 class Filing:
-    def __init__(self, store: Store, shelf: Shelf, book: Book, since: date, write) -> None:
-        """``write(header, rows)`` makes a file's bytes (``dayfile.candles_file``)."""
+    def __init__(
+        self,
+        store: Store,
+        shelf: Shelf,
+        book: Book,
+        since: date,
+        write: Callable[[CandleHeader, list[np.ndarray]], bytes],
+    ) -> None:
+        """``write`` makes a file's bytes (``dayfile.candles_file``)."""
         self._store = store
         self._shelf = shelf
         self._book = book
         self._since = since
         self._write = write
+        self.written = 0
+        self.notes: list[str] = []
 
-    def widen(self) -> int:
-        """Merge every unfiled contract into its underlying's file. How many were written."""
-        written = 0
+    # --- into the files ------------------------------------------------------------------
+
+    def widen(self) -> None:
+        """Merge every unfiled contract into its underlying's file of each day."""
         for line in self._store.lines():
-            for day, items in self._days(line):
-                written += self._merge(line, day, items)
-        return written
+            first = max(line.first, self._since)
+            while first <= line.last:
+                last = min(first + timedelta(days=DAYS_AT_ONCE - 1), line.last)
+                self._widen(line, first, last)
+                first = last + timedelta(days=1)
 
-    def clear(self) -> list[str]:
+    def _widen(self, line: Line, first: date, last: date) -> None:
+        places: dict[tuple[date, str, str], dict[str, Entry]] = defaultdict(dict)
+        items: dict[tuple[date, str, str], Instrument] = {}
+
+        def add(item: Instrument, day: date, rows: np.ndarray) -> None:
+            entry = self._book.entry(item)
+            place = (day, item.exchange, item.name)
+            items[place] = item
+            places[place].setdefault(entry.symbol, (entry, rows))
+
+        for key in self._store.unfiled(line.segment, line.name):
+            for item, day, rows in self._days(key, first, last):
+                add(item, day, rows)
+        for one in self._store.fallbacks():
+            if (one.segment, one.name) == (line.segment, line.name) and first <= one.expiry <= last:
+                for item, rows in self._from_fallback(one)[0]:
+                    add(item, one.expiry, rows)
+        for place in sorted(places):
+            self._merge(place[0], items[place], places[place])
+
+    def _merge(self, day: date, item: Instrument, given: dict[str, Entry]) -> None:
+        path = self._book.home(item, day)
+        try:
+            source, held = self._shelf.read(path)
+        except DayFileError as exc:
+            self.notes.append(f"{self._shelf.title(path)} {exc}; it is left as it is")
+            return
+        if source not in (None, self._shelf.source):
+            return
+        contents = dict(held)
+        for symbol, (entry, rows) in given.items():
+            before = held.get(symbol)
+            after = rows if before is None else merged([rows, before[1]])
+            if before is None or not np.array_equal(before[1], after):
+                contents[symbol] = (entry, after)
+        if all(contents[symbol] is held.get(symbol) for symbol in contents):
+            return
+        ordered = [contents[symbol] for symbol in sorted(contents)]
+        header = CandleHeader(
+            day.isoformat(),
+            WIDE,
+            item.exchange,
+            item.name,
+            self._shelf.source,
+            tuple(entry for entry, _ in ordered),
+        )
+        self.written += self._shelf.put(path, self._write(header, [rows for _, rows in ordered]))
+
+    # --- out of the work folder -------------------------------------------------------------
+
+    def clear(self) -> None:
         """Remove every answer that is wholly in the files. What stays is said."""
         self._shelf.look_again()
         kept: set[str] = set()
-        unfiled: Counter[str] = Counter()
-        examples: dict[str, str] = {}
-        for item, day in self._answers():
-            if not self._is_filed(item, day):
-                path = self._shelf.title(self._book.home(item, day))
-                unfiled[path] += 1
-                examples.setdefault(path, self._book.entry(item).symbol)
-                kept |= self._store.packs_of(item)
-        notes = [
-            f"{path} does not hold {count} answered instruments yet, such as {examples[path]}; "
-            "their answers are kept"
-            for path, count in unfiled.items()
+        missing: Counter[str] = Counter()
+        early: set[date] = set()
+        covered = self._shelf.newest_day(INDEX_FOLDER, *_NIFTY, before=self._since)
+        for key in self._keys():
+            for item, day, rows in self._days(key):
+                if day < self._since:
+                    if covered is None or day > covered:
+                        early.add(day)
+                        kept |= self._store.packs_of(key)
+                elif not self._is_filed(item, day, rows):
+                    missing[self._shelf.title(self._book.home(item, day))] += 1
+                    kept |= self._store.packs_of(key)
+        kept |= self._unfiled_fallbacks()
+        self.notes += [
+            f"{path} does not hold {count} answered instruments; their answers are kept"
+            for path, count in sorted(missing.items())
         ]
+        if early:
+            self.notes.append(
+                f"no file holds {min(early)} to {max(early)}, days before DHAN_CANDLES_FROM: "
+                "FYERS has to write them, or that date has to be earlier; the answers are kept"
+            )
         for pack in self._store.packs():
             if pack.odd:
-                notes.append(
+                self.notes.append(
                     f"{pack.odd} odd or unreadable things were answered; "
                     f"_state/dhan/work/{pack.name} is kept to look into"
                 )
             elif pack.name not in kept:
                 self._store.forget(pack.name)
-        return notes
 
-    def _days(self, line: Line) -> Iterator[tuple[date, list[Instrument]]]:
-        """The days the line's answers reach, each with the contracts that were asked."""
-        asked = self._store.unfiled(line.segment, line.name)
-        for day in days_between(max(line.first, self._since), line.last):
-            listed = self._store.instruments(day, line.segment, line.name)
-            # The fallback answers for an expiry, not for a contract.
-            rescued = {i.expiry for i in listed if i.expiry == day and self._store.is_rescued(i)}
-            items = [i for i in listed if key_of(i) in asked or i.expiry in rescued]
-            if items:
-                yield day, items
-
-    def _merge(self, line: Line, day: date, items: list[Instrument]) -> bool:
-        path = self._book.home(items[0], day)
-        if self._shelf.is_anothers(path):
-            return False
-        held = self._shelf.contents(path)
-        contents: Contents = dict(held)
-        for item in items:
-            rows = self._book.answered(item, day)
-            if not len(rows):
-                continue
-            entry = self._book.entry(item)
-            before = held.get(entry.symbol)
-            after = rows if before is None else merged([rows, before[1]])
-            if before is None or not np.array_equal(before[1], after):
-                contents[entry.symbol] = (entry, after)
-        if all(contents[symbol] is held.get(symbol) for symbol in contents):
-            return False
-        ordered = [contents[symbol] for symbol in sorted(contents)]
-        header = CandleHeader(
-            day.isoformat(),
-            WIDE,
-            items[0].exchange,
-            line.name,
-            self._shelf.source,
-            tuple(entry for entry, _ in ordered),
-        )
-        return self._shelf.put(path, self._write(header, [rows for _, rows in ordered]))
-
-    def _answers(self) -> Iterator[tuple[Instrument, date]]:
-        """Each instrument and day with candles that are still only an answer."""
+    def _keys(self) -> Iterator[Key]:
         for line in self._store.lines():
-            for day, items in self._days(line):
-                yield from ((item, day) for item in items)
+            yield from self._store.unfiled(line.segment, line.name)
         for segment in (INDEX_SEGMENT, CASH_SEGMENT):
-            asked = self._store.unfiled(segment)
-            span = self._store.span(segment)
-            if span is None:
-                continue
-            for day in days_between(max(span[0], self._since), span[1]):
-                for item in self._store.instruments(day, segment):
-                    if key_of(item) in asked:
-                        yield item, day
+            yield from self._store.unfiled(segment)
 
-    def _is_filed(self, item: Instrument, day: date) -> bool:
-        rows = self._book.answered(item, day)
-        if not len(rows) or self._shelf.is_anothers(self._book.home(item, day)):
-            return True
-        filed = self._book.filed(item, day)
-        at = np.searchsorted(filed["stamp"], rows["stamp"])
-        return bool(len(filed)) and int(at[-1]) < len(filed) and np.array_equal(filed[at], rows)
+    def _days(
+        self, key: Key, first: date = date.min, last: date = date.max
+    ) -> Iterator[tuple[Instrument, date, np.ndarray]]:
+        """An instrument's unfiled candles day by day, each under its name of that day."""
+        rows = self._store.rows_of(key, first, last)
+        numbers = (rows["stamp"] + OFFSET_SECONDS) // DAY_SECONDS
+        for number in np.unique(numbers):
+            mine = rows[numbers == number]
+            day = ist_day(int(mine["stamp"][0]))
+            item = self._book.form(key, day)
+            if item is None:
+                raise DayFileError(f"no list names {key}, which has candles on {day}")
+            yield item, day, mine
+
+    def _is_filed(self, item: Instrument, day: date, rows: np.ndarray) -> bool:
+        try:
+            source, contents = self._shelf.read(self._book.home(item, day))
+        except DayFileError:
+            return False
+        held = contents.get(self._book.entry(item).symbol)
+        if held is None:
+            return False
+        filed = held[1][np.isin(held[1]["stamp"], rows["stamp"])]
+        if source != self._shelf.source:  # another's own words for the same minutes
+            return len(filed) == len(rows)
+        return np.array_equal(filed, rows)
+
+    # --- the fallback's answers ------------------------------------------------------------------
+
+    def _from_fallback(
+        self, one: Unserved
+    ) -> tuple[list[tuple[Instrument, np.ndarray]], dict[str, int]]:
+        """What the answers by distance hold for listed contracts, and what was odd in them."""
+        records = self._store.rolling(one.segment, one.name, one.expiry)
+        strikes = strikes_of((r.reply.text for r in records), one.expiry)
+        listed = {
+            (i.strike_paise, i.side): i
+            for i in self._store.instruments(one.expiry, one.segment, one.name)
+            if i.is_option and i.expiry == one.expiry
+        }
+        odd = dict(strikes.odd)
+        unknown = strikes.rows.keys() - listed.keys()
+        if unknown:
+            odd["not listed"] = len(unknown)
+        return [(listed[p], rows) for p, rows in strikes.rows.items() if p in listed], odd
+
+    def _unfiled_fallbacks(self) -> set[str]:
+        """The packs whose fallback answers are not yet wholly understood and filed."""
+        kept: set[str] = set()
+        unsettled = {(one.segment, one.name, one.expiry) for one in self._store.unserved()}
+        for one in self._store.fallbacks():
+            found, odd = self._from_fallback(one)
+            filed = one.expiry < self._since or all(
+                self._has_minutes(item, one.expiry, rows) for item, rows in found
+            )
+            is_open = (one.segment, one.name, one.expiry) in unsettled
+            if odd or not filed or is_open:
+                kept |= self._store.packs_of_fallback(one)
+            if odd or not filed:
+                why = ", ".join(f"{count} {what}" for what, count in odd.items()) or "not filed"
+                self.notes.append(f"{one.title}: answers by distance are kept ({why})")
+        return kept
+
+    def _has_minutes(self, item: Instrument, day: date, rows: np.ndarray) -> bool:
+        """An answer by contract, where there is one, is the better word for a minute."""
+        try:
+            _, contents = self._shelf.read(self._book.home(item, day))
+        except DayFileError:
+            return False
+        held = contents.get(self._book.entry(item).symbol)
+        return held is not None and bool(np.isin(rows["stamp"], held[1]["stamp"]).all())

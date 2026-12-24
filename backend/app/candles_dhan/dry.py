@@ -6,12 +6,13 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 
+from app.candles_dhan.catalogue import Key, key_of
 from app.candles_dhan.due import due_works
 from app.candles_dhan.ist import DAY, IST
 from app.candles_dhan.order import Phase, Work, first_day, windows
 from app.candles_dhan.pace import EVENING_SHARE, PER_DAY, PER_SECOND
 from app.candles_dhan.sessions import MCX_OVER, OPENS, QUIET_FROM, Sessions
-from app.candles_dhan.store import NOTHING, Held, Key, Store, key_of
+from app.candles_dhan.store import NOTHING, Held, Store
 
 _EXAMPLES = 3
 

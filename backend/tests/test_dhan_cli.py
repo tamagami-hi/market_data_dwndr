@@ -9,6 +9,7 @@ from datetime import date, datetime
 import dhan_tree as market
 import pytest
 from dhan_world import IST, Clock, FakeDhan, FakeKeeper, at, listing
+from test_dhan_build import without_disk_syncs
 
 from app.candles_dhan import cli
 from app.candles_dhan.cli import Tools, main
@@ -21,7 +22,8 @@ SEED = base64.b32encode(b"0123456789abcdefghij").decode()
 @pytest.fixture(autouse=True)
 def _apart(monkeypatch, tmp_path):
     """No .env, no real settings, no disk syncs."""
-    monkeypatch.setattr("app.candles_dhan.packs.os.fsync", lambda _: None)
+    without_disk_syncs(monkeypatch)
+    monkeypatch.setattr("app.candles_dhan.run.LEAST_FREE_BYTES", 0)
     monkeypatch.chdir(tmp_path)
     for name in ("MARKET_HOLIDAYS", "DHAN_CANDLES_FROM", "KITE_TOKEN_BROKER_URL"):
         monkeypatch.delenv(name, raising=False)

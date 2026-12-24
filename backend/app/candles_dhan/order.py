@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from enum import StrEnum
 
+from app.candles_dhan.catalogue import Key, key_of
 from app.candles_dhan.instruments import (
     CASH_SEGMENT,
     INDEX_SEGMENT,
@@ -20,11 +21,11 @@ from app.candles_dhan.instruments import (
     Instrument,
 )
 from app.candles_dhan.ist import DAY
-from app.candles_dhan.store import NOTHING, Held, Key, key_of
+from app.candles_dhan.store import NOTHING, Held
 
 # Dhan's limit is 90 days a request; both ends and its open end stay inside it.
 WINDOW_DAYS = 88
-# A contract is asked again from its last candle, but not across weeks of nothing.
+# After an absence longer than a window, a contract is asked again from a little before.
 OVERLAP_DAYS = 7
 REST_DAYS = 7
 SOON_DAYS = 7
@@ -107,13 +108,19 @@ def plan(
 
 
 def first_day(held: Held, through: date, listed: date | None) -> date:
-    """The first day to ask for. ``listed``: when a list first had it, if that is known."""
-    if held.to is None:
-        first = through - timedelta(days=WINDOW_DAYS - 1)
-        return max(first, listed) if listed else first
-    if held.last_day is None:
-        return held.to + DAY
-    return max(held.last_day, held.to - timedelta(days=OVERLAP_DAYS))
+    """The first day to ask for. ``listed``: the first day it can have candles, if known.
+
+    One request covers the whole window, so it starts as far back as that costs nothing: at
+    the last candle held, or at the window's start for a contract that has none yet.
+    """
+    window = through - timedelta(days=WINDOW_DAYS - 1)
+    if held.to is None or held.to >= window - DAY:
+        first = max(held.last_day or window, window)
+    elif held.last_day is None:
+        first = held.to + DAY
+    else:
+        first = max(held.last_day, held.to - timedelta(days=OVERLAP_DAYS))
+    return max(first, listed) if listed else first
 
 
 def windows(first: date, last: date) -> list[tuple[date, date]]:

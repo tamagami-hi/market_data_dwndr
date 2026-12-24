@@ -21,6 +21,9 @@ def as_json(report: Report, waiting: list[str]) -> dict:
         },
         "unserved": report.unserved,
         "failed": report.failed,
+        "silent": report.silent,
+        "lacking": report.lacking,
+        "lost": report.lost,
         "odd": dict(report.odd),
         "notes": report.notes,
         "waiting": waiting,
@@ -44,7 +47,10 @@ def as_text(kept: dict) -> str:
     ]
     for title, names in (
         ("Not served on its last evening", kept["unserved"]),
+        ("LOST", kept["lost"]),
+        ("Expired without a candle on their last day, asked for again", kept["silent"]),
         ("Failed", kept["failed"]),
+        ("Written without someone who did not answer", kept["lacking"]),
         ("Waiting for an answer", kept["waiting"]),
     ):
         if names:

@@ -92,8 +92,8 @@ def test_the_answer_is_kept_word_for_word():
         (_json({"errorCode": "DH-908"}, 500), ServerTrouble),
         (httpx.Response(502, text="<html>"), ServerTrouble),
         (httpx.Response(200, text="<html>"), ServerTrouble),
-        (_json([1, 2]), ServerTrouble),
-        (_json({"unexpected": True}), ServerTrouble),
+        (_json({"errorCode": "DH-999"}), ServerTrouble),
+        (_json({"unexpected": True}, 500), ServerTrouble),
         (httpx.Response(302, headers={"location": "https://elsewhere"}), ServerTrouble),
         (httpx.ReadTimeout("slow"), ServerTrouble),
         (httpx.ConnectError("down"), ServerTrouble),
@@ -121,6 +121,24 @@ def test_a_refusal_about_the_contract_is_an_answer(answer, code):
 
     assert reply.refusal == code
     assert json.loads(reply.text)
+
+
+@pytest.mark.parametrize("body", [[1, 2], {"unexpected": True}, {"candles": []}])
+def test_data_in_an_unknown_form_is_an_answer_to_keep(body):
+    client, _ = _client(_json(body))
+
+    reply = client.ask(Ask.candles(OPTION, date(2026, 12, 1), date(2026, 12, 1)), "JWT")
+
+    assert json.loads(reply.text) == body
+    assert reply.refusal is None
+
+
+def test_an_answer_beyond_all_size_is_cut_off(monkeypatch):
+    monkeypatch.setattr("app.candles_dhan.client.MAX_ANSWER_BYTES", 1_000)
+    client, _ = _client(httpx.Response(200, content=b"[" + b"1," * 5_000))
+
+    with pytest.raises(ServerTrouble, match="larger"):
+        client.ask(Ask.candles(SPOT, date(2026, 12, 1), date(2026, 12, 1)), "JWT")
 
 
 def test_an_error_never_carries_the_token():

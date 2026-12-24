@@ -8,7 +8,16 @@ from datetime import date
 import dhan_tree as market
 import pytest
 from dhan_world import at
-from test_dhan_build import MON, TUE, WED, Evenings, _fails, _fyers_tree, _tree
+from test_dhan_build import (
+    MON,
+    TUE,
+    WED,
+    Evenings,
+    _fails,
+    _fyers_tree,
+    _tree,
+    without_disk_syncs,
+)
 
 from app.candles_dhan import build
 from app.candles_dhan.client import Reply
@@ -17,7 +26,7 @@ from app.candles_dhan.dayfile import read_candles_file
 
 @pytest.fixture(autouse=True)
 def _no_disk_syncs(monkeypatch):
-    monkeypatch.setattr("app.candles_dhan.packs.os.fsync", lambda _: None)
+    without_disk_syncs(monkeypatch)
 
 
 @pytest.fixture

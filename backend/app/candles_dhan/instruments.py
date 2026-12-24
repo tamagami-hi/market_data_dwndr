@@ -56,6 +56,8 @@ _COLUMNS = (
 _EXCHANGE_TEST_SUFFIX = "NSETEST"
 _NOTHING = frozenset({"", "NA"})
 _SIDES = frozenset({"CE", "PE"})
+# Beyond any id or strike there is, and still a number every store can hold.
+_MOST = 2**53
 
 
 class ListError(Exception):
@@ -137,9 +139,12 @@ def _is_untyped_share(row: dict[str, str]) -> bool:
 def _instrument(row: dict[str, str], segment: str) -> Instrument:
     kind = row["INSTRUMENT"]
     name = row["UNDERLYING_SYMBOL"].strip()
-    if name in _NOTHING:
-        raise ValueError("no name")
-    base = (row["EXCH_ID"], segment, int(row["SECURITY_ID"]), kind, name)
+    if name in _NOTHING or not name.strip("."):
+        raise ValueError(f"name {name!r}")
+    security = int(row["SECURITY_ID"])
+    if not 0 < security < _MOST:
+        raise ValueError("an id out of all bounds")
+    base = (row["EXCH_ID"], segment, security, kind, name)
     if kind == INDEX:
         return Instrument(*base)
     if kind == EQUITY:
@@ -165,6 +170,6 @@ def _instrument(row: dict[str, str], segment: str) -> Instrument:
 
 def _strike_paise(text: str) -> int:
     paise = Decimal(text) * 100
-    if not paise.is_finite() or paise <= 0 or paise != paise.to_integral_value():
+    if not paise.is_finite() or not 0 < paise < _MOST or paise != paise.to_integral_value():
         raise ValueError(f"strike {text!r}")
     return int(paise)

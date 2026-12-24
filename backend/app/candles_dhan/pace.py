@@ -42,7 +42,7 @@ class Pace:
         """``asked``: how many requests a day already had, from an earlier run."""
         self._asked_before = dict(asked or {})
         self._per_day = per_day
-        self._gap = 1 / per_second
+        self._first_gap = self._gap = 1 / per_second
         self._clock = clock
         self._sleep = sleep
         self._lock = threading.Lock()
@@ -59,6 +59,8 @@ class Pace:
             today = ist_day(now)
             if today != self._day:
                 self._day, self._asked = today, self._asked_before.get(today, 0)
+                # Yesterday's refusals say nothing about today.
+                self._gap, self._refusals = self._first_gap, 0
             if self._asked >= self._per_day:
                 raise DayIsFull(f"{self._per_day:,} requests were asked on {today}")
             if leave and self._asked >= self._per_day - leave:

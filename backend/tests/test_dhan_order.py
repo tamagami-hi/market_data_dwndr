@@ -200,9 +200,18 @@ def test_a_contract_listed_since_is_not_asked_for_days_before_it():
 
 def test_the_day_of_the_last_candle_is_asked_again():
     assert first_day(Held(to=MON, last_day=MON), TUE, None) == MON
-    # A quiet contract is not asked for weeks of nothing.
-    assert first_day(Held(to=MON, last_day=date(2026, 11, 3)), TUE, None) == MON - timedelta(days=7)
-    assert first_day(Held(to=MON), TUE, None) == TUE
+    # One request covers the window, so a quiet contract is asked from its last candle...
+    assert first_day(Held(to=MON, last_day=date(2026, 11, 3)), TUE, None) == date(2026, 11, 3)
+    # ...and one that never had any from the window's start.
+    assert first_day(Held(to=MON), TUE, None) == TUE - timedelta(days=87)
+
+
+def test_after_a_long_absence_it_goes_on_a_week_before_where_it_stopped():
+    stopped = date(2026, 6, 1)
+
+    assert first_day(Held(to=stopped, last_day=date(2026, 3, 2)), TUE, None) == date(2026, 5, 25)
+    assert first_day(Held(to=stopped, last_day=stopped), TUE, None) == stopped
+    assert first_day(Held(to=stopped), TUE, None) == stopped + timedelta(days=1)
 
 
 def test_a_long_absence_is_asked_in_pieces_oldest_first():

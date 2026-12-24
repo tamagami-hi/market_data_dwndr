@@ -44,16 +44,17 @@ def _ask(run: Run, one: Unserved) -> bool:
     underlying = _underlying(listed, one)
     if option is None or underlying is None:
         return False
-    first, *others = [
+    jobs = [
         _job(replace(option, side=side), underlying, offset, one.expiry)
         for offset in offsets_of(option)
         for side in ("CE", "PE")
     ]
-    run.ask(Phase.LATE, [first])
-    if not _holds(run, one):
-        return False
-    run.ask(Phase.LATE, others)
-    return True
+    if not _answered(run, one):
+        run.ask(Phase.LATE, jobs[:1])
+        if not _answered(run, one):
+            return False
+    run.ask(Phase.LATE, _missing(run, one, jobs))
+    return not _missing(run, one, jobs)
 
 
 def _job(option: Instrument, underlying: int, offset: int, day: date) -> Job:
@@ -61,9 +62,22 @@ def _job(option: Instrument, underlying: int, offset: int, day: date) -> Job:
     return Job(option, (ask,))
 
 
-def _holds(run: Run, one: Unserved) -> bool:
+def _missing(run: Run, one: Unserved, jobs: list[Job]) -> list[Job]:
+    answered = _answered(run, one)
+    return [job for job in jobs if _distance(job.asks[0]) not in answered]
+
+
+def _answered(run: Run, one: Unserved) -> set[tuple[str, str]]:
+    """The distances answered since Dhan has the day; before that an answer means nothing."""
     records = run.store.rolling(one.segment, one.name, one.expiry)
-    return bool(strikes_of((r.reply.text for r in records), one.expiry).rows)
+    for at, record in enumerate(records):
+        if strikes_of([record.reply.text], one.expiry).rows:
+            return {_distance(later.ask) for later in records[at:]}
+    return set()
+
+
+def _distance(ask: Ask) -> tuple[str, str]:
+    return ask.body["strike"], ask.body["drvOptionType"]
 
 
 def _underlying(listed: list[Instrument], one: Unserved) -> int | None:

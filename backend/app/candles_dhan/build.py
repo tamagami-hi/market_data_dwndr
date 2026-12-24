@@ -11,7 +11,8 @@ from __future__ import annotations
 import logging
 import time
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -19,12 +20,14 @@ from pathlib import Path
 import numpy as np
 
 from app.candles_dhan.book import Book
+from app.candles_dhan.catalogue import Key, key_of
 from app.candles_dhan.chain import Axis, Leg, axis_of
 from app.candles_dhan.dayfile import (
     SOURCE,
     TIMEFRAME,
     CandleHeader,
     ChainHeader,
+    DayFileError,
     candles_file,
     chain_file,
 )
@@ -35,15 +38,13 @@ from app.candles_dhan.ist import days_between
 from app.candles_dhan.names import VIX, cash_symbol, index_names, spot_index
 from app.candles_dhan.order import EVERY_EXPIRY, is_nightly
 from app.candles_dhan.shelf import CHAIN, EQUITY, EXPIRY, FUTURES, INDEX_FOLDER, Shelf
-from app.candles_dhan.store import NOTHING, Held, Key, Store, key_of
+from app.candles_dhan.store import GIVEN_UP_AFTER, NOTHING, Held, Store
 
 logger = logging.getLogger(__name__)
 
 CHANGED_FILE = "candles.changed.json"
 # How many days back a session looks for files that are still missing.
 LOOK_BACK_DAYS = 10
-# An instrument that failed on so many sessions no longer holds a file up.
-GIVEN_UP_AFTER = 3
 _NIFTY = ("NSE", "NIFTY")
 _VIX = ("NSE", "INDIA VIX")
 _CASH_EXCHANGE = "NSE"
@@ -93,8 +94,8 @@ class DayBuilder:
         """``since``: the first day to write, or ``None`` to write and remove nothing.
         ``keep_answers``: the trial's way, so that nothing is removed once it is filed.
         ``only``: the instruments a small trial asks for; its files hold no others."""
+        self.since = since
         self._store = store
-        self._since = since
         self._keep_answers = keep_answers
         self._only = only or (lambda item: True)
         self._clock = clock
@@ -104,13 +105,13 @@ class DayBuilder:
         self._held: dict[Key, Held] = {}
         self._complete: set[tuple[str, date]] = set()
         self.placed: list[Placed] = []
-        # Files that wait for an answer, in the operator's words.
+        # Files that wait for an answer or cannot be made, in the operator's words.
         self.waiting: list[str] = []
 
     def build(self, session: date, mcx_day: date, *, back: int = LOOK_BACK_DAYS) -> None:
         """Write every file that is due up to ``session``, and MCX's up to ``mcx_day``."""
         self.placed, self.waiting = [], []
-        if self._since is None:
+        if self.since is None:
             return
         revised = self._store.changed()
         changed: dict[date, set[Key]] = defaultdict(set)
@@ -118,8 +119,11 @@ class DayBuilder:
             changed[day].add(key_of(item))
         self._held = self._store.held_all()
         self._book.begin()
+        oldest = self._store.oldest_unfiled()
         for write, last in ((self._build_day, session), (self._build_mcx_day, mcx_day)):
-            for day in days_between(max(self._since, last - timedelta(days=back)), last):
+            # Back to the first answer that waits, however late the first day was set.
+            first = min(last - timedelta(days=back), oldest or last)
+            for day in days_between(max(self.since, first), last):
                 if (write.__name__, day) in self._complete and day not in changed:
                     continue
                 waiting = len(self.waiting)
@@ -131,25 +135,29 @@ class DayBuilder:
 
     def settle(self, session: date, mcx_day: date) -> list[str]:
         """File every contract, then remove the answers that are filed. What stays is said."""
-        if self._since is None:
+        if self.since is None:
             return []
         self._book.begin()
-        filing = Filing(self._store, self._shelf, self._book, self._since, candles_file)
-        written = filing.widen()
-        self._say(f"{written} FNO files written")
-        return [] if self._keep_answers else filing.clear()
+        filing = Filing(self._store, self._shelf, self._book, self.since, candles_file)
+        filing.widen()
+        self._say(f"{filing.written} FNO files written")
+        if not self._keep_answers:
+            filing.clear()
+        return filing.notes
 
     def rows(self, item: Instrument, day: date) -> np.ndarray:
         """An instrument's candles of a day, still an answer or filed."""
-        return self._book.rows(item, day)
+        try:
+            return self._book.rows(item, day)
+        except DayFileError:  # its file is damaged; the answers are kept for as long as it is
+            return self._book.answered(item, day)
 
     # --- a day ------------------------------------------------------------------------------
 
     def _build_day(self, day: date, changed: set[Key]) -> bool:
         listed = self._listed(day, changed)
-        nifty = listed.spots.get(_NIFTY)
-        if nifty is None or not len(self._book.rows(nifty, day)):
-            return False  # no market that day, or Dhan does not have it yet
+        if not self._has_market(listed):
+            return False
         for spot in listed.spots.values():
             if spot.segment == INDEX_SEGMENT and (spot.exchange, spot.name) in index_names():
                 name = index_names()[(spot.exchange, spot.name)].name
@@ -161,6 +169,11 @@ class DayBuilder:
         for line, expiries in sorted(listed.options.items()):
             self._write_chains(listed, line, expiries)
         return True
+
+    def _has_market(self, listed: _Day) -> bool:
+        """Whether NIFTY traded that day, and Dhan has it."""
+        nifty = listed.spots.get(_NIFTY)
+        return nifty is not None and len(self.rows(nifty, listed.day)) > 0
 
     def _build_mcx_day(self, day: date, changed: set[Key]) -> bool:
         listed = _Day(day, changed)
@@ -196,8 +209,14 @@ class DayBuilder:
         """One file of ``items`` in their order: those that traded that day."""
         exchange, name = line
         path = self._shelf.path(folder, exchange, name, listed.day)
-        if not self._is_due(path, listed, items):
-            return
+        with self._one_file(path):
+            if self._is_due(path, listed, items):
+                self._make_candles(listed, folder, line, path, items)
+
+    def _make_candles(
+        self, listed: _Day, folder: str, line: Line, path: Path, items: Sequence[Instrument]
+    ) -> None:
+        exchange, name = line
         found = [(self._book.entry(item), self._book.rows(item, listed.day)) for item in items]
         traded = [(entry, rows) for entry, rows in found if len(rows)]
         if traded:
@@ -210,7 +229,7 @@ class DayBuilder:
                 tuple(entry for entry, _ in traded),
             )
             data = candles_file(header, [rows for _, rows in traded])
-            self._put(folder, exchange, path, listed.day, data)
+            self._put(folder, exchange, path, listed, items, data)
 
     def _write_futures(self, listed: _Day, line: Line, items: list[Instrument]) -> None:
         since = _listing_days(self._store.expiries(*line, {item.kind for item in items}))
@@ -240,8 +259,19 @@ class DayBuilder:
         items: Sequence[Instrument],
     ) -> None:
         vix = listed.spots.get(_VIX)
-        if vix is None or not self._is_due(path, listed, [spot, vix, *items]):
-            return
+        with self._one_file(path):
+            if vix is not None and self._is_due(path, listed, [spot, vix, *items]):
+                self._make_chain(listed, folder, path, spot, vix, items)
+
+    def _make_chain(
+        self,
+        listed: _Day,
+        folder: str,
+        path: Path,
+        spot: Instrument,
+        vix: Instrument,
+        items: Sequence[Instrument],
+    ) -> None:
         prices = self._book.rows(spot, listed.day)
         axis = self._axis(listed.day, prices, items)
         if axis is None or (folder == EXPIRY and not axis.has_candles):
@@ -259,21 +289,26 @@ class DayBuilder:
         )
         money = (prices, self._book.rows(vix, listed.day))
         data = chain_file(header, *money, axis.calls, axis.strikes, axis.puts)
-        self._put(folder, first.exchange, path, listed.day, data)
+        self._put(folder, first.exchange, path, listed, items, data)
 
     def _axis(self, day: date, prices: np.ndarray, items: Iterable[Instrument]) -> Axis | None:
         if not len(prices):
             return None
-        legs = [
-            Leg(
-                item.strike_paise,
-                item.side,
-                self._held.get(key_of(item), NOTHING).first_stamp,
-                self._book.rows(item, day),
-            )
-            for item in items
-        ]
+        legs = []
+        for item in items:
+            rows = self._book.rows(item, day)
+            known = [self._held.get(key_of(item), NOTHING).first_stamp, *rows["stamp"][:1].tolist()]
+            first = min((stamp for stamp in known if stamp is not None), default=None)
+            legs.append(Leg(item.strike_paise, item.side, first, rows))
         return axis_of(prices, legs)
+
+    @contextmanager
+    def _one_file(self, path: Path) -> Iterator[None]:
+        """What cannot be made or read is said, and the other files are still written."""
+        try:
+            yield
+        except DayFileError as exc:
+            self.waiting.append(f"{self._shelf.title(path)}: {exc}")
 
     # --- small parts ----------------------------------------------------------------------------
 
@@ -294,16 +329,30 @@ class DayBuilder:
         return not awaited
 
     def _is_answered(self, item: Instrument, day: date) -> bool:
+        return self._is_known(item, day) or self._store.failures(item) >= GIVEN_UP_AFTER
+
+    def _is_known(self, item: Instrument, day: date) -> bool:
         to = self._held.get(key_of(item), NOTHING).to
         if to is not None and to >= day:
             return True
-        if item.expiry == day and item.is_option and self._store.is_rescued(item):
-            return True
-        return self._store.failures(item) >= GIVEN_UP_AFTER
+        return item.expiry == day and item.is_option and self._store.is_rescued(item)
 
-    def _put(self, folder: str, exchange: str, path: Path, day: date, data: bytes) -> None:
-        if self._shelf.put(path, data):
-            self.placed.append(Placed(folder, exchange, day))
+    def _put(
+        self,
+        folder: str,
+        exchange: str,
+        path: Path,
+        listed: _Day,
+        items: Sequence[Instrument],
+        data: bytes,
+    ) -> None:
+        if not self._shelf.put(path, data):
+            return
+        self.placed.append(Placed(folder, exchange, listed.day))
+        given_up = [item for item in items if not self._is_known(item, listed.day)]
+        if given_up:
+            titles = ((i, f"{folder} without {self._book.entry(i).symbol}") for i in given_up)
+            self._store.note_lacking(titles, listed.day)
 
     def _mark(self) -> None:
         """Rewrite the mark that makes StrategySpace scan, if it has something to find."""

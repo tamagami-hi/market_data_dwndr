@@ -29,6 +29,8 @@ _RATE_CODES = frozenset({"DH-904", "RL001", "805"})
 _CONTRACT_CODES = frozenset({"DH-905", "DH-907", "811", "812", "813", "814"})
 _RATE_WORDS = "too many"
 _OK, _UNAUTHORIZED, _TOO_MANY = 200, 401, 429
+# 88 days of minutes are about 3 MB.
+MAX_ANSWER_BYTES = 64 * 1_024 * 1_024
 
 
 class DhanError(Exception):
@@ -48,7 +50,7 @@ class RateLimited(DhanError):
 
 
 class ServerTrouble(DhanError):
-    """A server error, a timeout or an answer that is none."""
+    """A server error, a timeout or an answer that is no data at all."""
 
 
 @dataclass(frozen=True)
@@ -107,8 +109,10 @@ class DhanClient:
     def ask(self, ask: Ask, token: str) -> Reply:
         headers = {"access-token": token, "Accept": "application/json", "User-Agent": USER_AGENT}
         try:
-            response = self._http.post(BASE_URL + ask.path, json=ask.body, headers=headers)
-            text = response.content.decode("utf-8")
+            with self._http.stream(
+                "POST", BASE_URL + ask.path, json=ask.body, headers=headers
+            ) as response:
+                text = _read(response).decode("utf-8")
         except (httpx.HTTPError, UnicodeDecodeError) as exc:
             raise ServerTrouble(f"no answer ({type(exc).__name__})") from None
         return _judged(response.status_code, text)
@@ -122,8 +126,18 @@ def _build_http() -> httpx.Client:
     return httpx.Client(timeout=timeout, follow_redirects=False, trust_env=False)
 
 
+def _read(response: httpx.Response) -> bytes:
+    data = bytearray()
+    for chunk in response.iter_bytes():
+        data += chunk
+        if len(data) > MAX_ANSWER_BYTES:
+            raise ServerTrouble("an answer far larger than candles can be")
+    return bytes(data)
+
+
 def _judged(status: int, text: str) -> Reply:
-    body = _object(text)
+    parsed = _parsed(text)
+    body = parsed if isinstance(parsed, dict) else None
     if status == _OK and body is not None and _holds_candles(body):
         return Reply(text)
     code = _error_code(body or {})
@@ -136,15 +150,18 @@ def _judged(status: int, text: str) -> Reply:
         raise TokenRefused(said)
     if code in _CONTRACT_CODES:
         return Reply(text, code)
+    if status == _OK and parsed is not None and code is None:
+        # Data in a form this job does not know. It is kept as it came: on a contract's
+        # last evening it may be the only copy there will ever be.
+        return Reply(text)
     raise ServerTrouble(said)
 
 
-def _object(text: str) -> dict | None:
+def _parsed(text: str) -> object:
     try:
-        body = json.loads(text)
+        return json.loads(text)
     except ValueError:
         return None
-    return body if isinstance(body, dict) else None
 
 
 def _holds_candles(body: dict) -> bool:

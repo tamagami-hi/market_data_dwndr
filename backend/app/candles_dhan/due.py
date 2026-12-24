@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 
+from app.candles_dhan.catalogue import key_of
 from app.candles_dhan.instruments import INDEX, MCX_SEGMENT, Instrument
 from app.candles_dhan.names import index_names
 from app.candles_dhan.order import Work, plan
 from app.candles_dhan.sessions import MCX_OVER, OPENS, SATURDAY, Sessions
-from app.candles_dhan.store import Store
+from app.candles_dhan.store import GIVEN_UP_AFTER, Store
 
 # How long a contract that expired unheld is still asked for.
 LATE_DAYS = 7
@@ -42,10 +42,23 @@ def _is_named(item: Instrument) -> bool:
     return item.kind != INDEX or (item.exchange, item.name) in index_names()
 
 
-def _late(store: Store, session: date, mcx_day: date) -> Iterable[Instrument]:
+def lost_contracts(store: Store, session: date, mcx_day: date) -> list[Instrument]:
+    """Contracts whose last day was never answered and is not asked for any more."""
+    still = {key_of(item) for item in _late(store, session, mcx_day)}
+    first = min(session, mcx_day) - timedelta(days=2 * LATE_DAYS)
+    return [
+        item
+        for item in store.expired_unheld(first, max(session, mcx_day))
+        if item.expiry < (mcx_day if item.segment == MCX_SEGMENT else session)
+        and key_of(item) not in still
+        and not (item.is_option and store.is_rescued(item))
+    ]
+
+
+def _late(store: Store, session: date, mcx_day: date) -> list[Instrument]:
     first = min(session, mcx_day) - timedelta(days=LATE_DAYS)
     return [
         i
-        for i in store.expired_unheld(first, max(session, mcx_day))
+        for i in store.expired_unheld(first, max(session, mcx_day), given_up_after=GIVEN_UP_AFTER)
         if i.expiry < (mcx_day if i.segment == MCX_SEGMENT else session)
     ]

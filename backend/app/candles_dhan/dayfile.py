@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 import zstandard
 
-from app.candles_dhan.files import PARTIAL
+from app.candles_dhan.files import sync_folder, write_beside
 
 TIMEFRAME = "1MIN"
 SOURCE = "dhan"
@@ -193,13 +193,14 @@ def source_of(path: Path) -> str | None:
 
 def place_new(path: Path, data: bytes) -> bool:
     """Write ``path`` unless it exists. The name is taken in one step, or not at all."""
-    partial = _written_beside(path, data)
+    partial = write_beside(path, data, f".{SOURCE}")
     try:
         os.link(partial, path)
     except FileExistsError:
         return False
     finally:
         partial.unlink()
+        sync_folder(path.parent)
     return True
 
 
@@ -207,18 +208,9 @@ def place_own(path: Path, data: bytes, source: str = SOURCE) -> bool:
     """Replace ``path`` only if its own header says ``source`` wrote it."""
     if source_of(path) != source:
         return False
-    os.replace(_written_beside(path, data), path)
+    os.replace(write_beside(path, data, f".{SOURCE}"), path)
+    sync_folder(path.parent)
     return True
-
-
-def _written_beside(path: Path, data: bytes) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    partial = path.with_name(f"{path.name}.{SOURCE}{PARTIAL}")
-    with partial.open("wb") as handle:
-        handle.write(data)
-        handle.flush()
-        os.fsync(handle.fileno())
-    return partial
 
 
 class _Head:

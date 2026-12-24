@@ -81,10 +81,29 @@ def test_what_is_held_reaches_the_last_day_asked_even_without_a_candle_on_it(sto
 
 
 def test_a_refused_contract_is_held_and_has_no_candles(store):
-    _keep(store, CALL, MON, TUE, [], refusal="DH-907")
+    _keep(store, CALL, SAT, MON, [], refusal="DH-907")
 
+    assert store.held(CALL).to == MON
+    assert len(store.rows(CALL, SAT, MON)) == 0
+
+
+def test_a_contract_first_asked_and_refused_on_its_last_day_is_asked_once_more(store):
+    _keep(store, CALL, MON, TUE, [], refusal="DH-907")
+    assert store.held(CALL).to is None
+
+    _keep(store, CALL, MON, TUE, [], refusal="DH-907")
     assert store.held(CALL).to == TUE
-    assert len(store.rows(CALL, MON, TUE)) == 0
+
+
+def test_a_contract_that_traded_yesterday_and_is_refused_today_is_not_held(store):
+    _keep(store, CALL, MON, MON, [_row(MON, "09:15")])
+
+    for _ in range(3):
+        _keep(store, CALL, MON, TUE, [], refusal="DH-907")
+        assert store.held(CALL).to == MON
+
+    _keep(store, CALL, MON, TUE, [_row(MON, "09:15"), _row(TUE, "09:15")])
+    assert store.held(CALL).to == TUE
 
 
 def test_an_ask_before_the_day_was_over_holds_nothing_but_is_kept(store):

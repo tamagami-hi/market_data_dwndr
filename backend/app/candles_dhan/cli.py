@@ -319,6 +319,8 @@ def _copy_index(root: Path, into: Path) -> None:
         sqlite3.connect(into / STATE / "store.sqlite") as copy,
     ):
         held.backup(copy)
+        # The answers themselves are not copied, and the dry run needs none.
+        copy.execute("DELETE FROM answer")
 
 
 def _stop(tools: Tools, run: Run) -> None:

@@ -8,7 +8,7 @@ from datetime import date
 import dhan_tree as market
 import pytest
 from dhan_world import at
-from test_dhan_build import MON, TUE, WED, Evenings
+from test_dhan_build import MON, TUE, WED, Evenings, without_disk_syncs
 
 from app.candles_dhan.client import ROLLING, Ask, Reply
 from app.candles_dhan.dayfile import source_of
@@ -22,7 +22,7 @@ T = [at(DAY, clock) for clock in ("09:15", "09:16", "09:17")]
 
 @pytest.fixture(autouse=True)
 def _no_disk_syncs(monkeypatch):
-    monkeypatch.setattr("app.candles_dhan.packs.os.fsync", lambda _: None)
+    without_disk_syncs(monkeypatch)
 
 
 def _reply(rows, side="ce"):
@@ -93,6 +93,22 @@ def test_two_answers_that_agree_are_one_candle():
 )
 def test_an_answer_without_candles_gives_no_strikes(text):
     assert strikes_of([text], DAY).rows == {}
+
+
+@pytest.mark.parametrize(
+    ("text", "odd"),
+    [
+        ('{"data": {"ce": null, "pe": null}}', {}),
+        ('{"errorCode": "DH-907"}', {}),
+        ('{"data": {"ce": {"timestamp": [], "strike": []}}}', {}),
+        ("<html>", {"unreadable": 1}),
+        ('{"data": {"ce": {"timestamp": [1], "strike": []}}}', {"unreadable": 1}),
+        ('{"data": {"ce": {"timestamp": [1], "strike": ["x"]}}}', {"strike": 1}),
+        ('{"data": {"ce": {"timestamp": [1], "strike": [5]}}}', {"unreadable": 1}),
+    ],
+)
+def test_what_was_not_understood_is_counted(text, odd):
+    assert strikes_of([text], DAY).odd == odd
 
 
 def test_other_days_and_odd_strikes_are_left_out():

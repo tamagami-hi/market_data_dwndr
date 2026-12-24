@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
+from app.candles_dhan.catalogue import Key
 from app.candles_dhan.dayfile import NO_CANDLES, HeaderInstrument
 from app.candles_dhan.instruments import EQUITY, INDEX, OPTIONS, Instrument
 from app.candles_dhan.names import cash_symbol, future_symbol, index_names, option_symbol
@@ -22,11 +23,13 @@ class Book:
         self._shelf = shelf
         self._months: dict[tuple[str, str], set[date]] = {}
         self._rescued: dict[tuple[str, str, date], Strikes] = {}
+        self._forms: dict[Key, list[tuple[Instrument, date]]] = {}
 
     def begin(self) -> None:
         """Forget what a new list or a new answer may have changed."""
         self._months.clear()
         self._rescued.clear()
+        self._forms.clear()
 
     def entry(self, item: Instrument) -> HeaderInstrument:
         """How a file's header names the instrument."""
@@ -67,6 +70,14 @@ class Book:
     def filed(self, item: Instrument, day: date) -> np.ndarray:
         held = self._shelf.contents(self.home(item, day)).get(self.entry(item).symbol)
         return held[1] if held else NO_CANDLES
+
+    def form(self, key: Key, day: date) -> Instrument | None:
+        """The instrument as it was listed on ``day``: its name and strike can change."""
+        if key not in self._forms:
+            self._forms[key] = self._store.forms(key)
+        forms = self._forms[key]
+        listed = [item for item, first in forms if first <= day]
+        return listed[-1] if listed else forms[0][0] if forms else None
 
     def rows(self, item: Instrument, day: date) -> np.ndarray:
         """All candles known; an answer that is not filed yet is the later word."""

@@ -18,6 +18,7 @@ from typing import BinaryIO
 import zstandard
 
 from app.candles_dhan.client import INTRADAY, ROLLING, Ask, Reply
+from app.candles_dhan.files import make_folder, sync_folder
 from app.candles_dhan.instruments import Instrument
 
 PACK_SUFFIX = ".jsonl.zst"
@@ -138,7 +139,7 @@ class Packs:
             handle.close()
         path = self.root / name
         path.unlink(missing_ok=True)
-        if not any(path.parent.iterdir()):
+        if path.parent.is_dir() and not any(path.parent.iterdir()):
             path.parent.rmdir()
 
     def close(self) -> None:
@@ -149,8 +150,9 @@ class Packs:
     def _handle(self, name: str) -> BinaryIO:
         if name not in self._open:
             path = self.root / name
-            path.parent.mkdir(parents=True, exist_ok=True)
+            make_folder(path.parent)
             self._open[name] = path.open("ab")
+            sync_folder(path.parent)
         return self._open[name]
 
 

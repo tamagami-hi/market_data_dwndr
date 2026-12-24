@@ -71,10 +71,26 @@ def test_each_refusal_for_pace_waits_a_minute_and_slows_what_follows():
 def test_refusals_that_come_together_count_once():
     clock = Clock(at(MON, "16:00"))
     pace = _pace(clock)
+    pace.take()
 
     assert [pace.slow_down() for _ in range(4)] == [1, 1, 1, 1]
     pace.take()
     assert pace.slow_down() == 2
+
+
+def test_a_new_day_starts_at_the_full_pace_again():
+    clock = Clock(at(MON, "16:00"))
+    pace = _pace(clock)
+    for _ in range(4):
+        pace.take()
+        pace.slow_down()
+    assert pace.slow_down() == 4
+
+    clock.now = at(TUE, "16:00")
+    times = _taken(pace, clock, 2)
+
+    assert times[1] - times[0] == pytest.approx(1 / 2.7)
+    assert pace.slow_down() == 1
 
 
 def test_the_day_ends_at_its_share_what_an_earlier_run_asked_included():

@@ -7,17 +7,19 @@ plan is made afresh from it each time.
 from __future__ import annotations
 
 import logging
+import shutil
 import time
 from collections import Counter
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import numpy as np
 
 from app.candles_dhan.answers import AnswerError
 from app.candles_dhan.asker import WORKERS, Asker, Halt, Job, Outcome
-from app.candles_dhan.due import due_works
+from app.candles_dhan.client import INTRADAY
+from app.candles_dhan.due import due_works, lost_contracts
 from app.candles_dhan.fallback import ask_unserved
 from app.candles_dhan.instruments import (
     CASH_SEGMENT,
@@ -26,12 +28,12 @@ from app.candles_dhan.instruments import (
     Instrument,
     ListError,
 )
-from app.candles_dhan.ist import at, ist_day, ist_time
+from app.candles_dhan.ist import at, ist_time
 from app.candles_dhan.names import index_names, spot_index
 from app.candles_dhan.order import Phase, Work, is_nightly
 from app.candles_dhan.pace import Pace
 from app.candles_dhan.sessions import OPENS, Sessions
-from app.candles_dhan.store import Store
+from app.candles_dhan.store import RECENTLY_DAYS, Store
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +42,9 @@ PROBES = 6
 LIST_WAIT_SECONDS = 10 * 60.0
 FIRST_WAIT_SECONDS = 10 * 60.0
 MOST_FIRST_WAITS = 6
+LEAST_FREE_BYTES = 20 * 2**30
+FULL_SECONDS = 60 * 60.0
+LOSSES_SHOWN_DAYS = 14
 _FIRST = ("NSE", "NIFTY")
 _FIRST_MINUTE, _SECOND_MINUTE = (9, 15), (9, 16)
 # The day files are written after these, and once more at the end.
@@ -59,6 +64,11 @@ class Report:
     phases: dict[Phase, Counter] = field(default_factory=dict)
     unserved: list[str] = field(default_factory=list)
     failed: list[str] = field(default_factory=list)
+    # Contracts that expired and gave no candle for their last day.
+    silent: list[str] = field(default_factory=list)
+    # Files that were written without an instrument, and what is gone for good.
+    lacking: list[str] = field(default_factory=list)
+    lost: list[str] = field(default_factory=list)
     odd: Counter = field(default_factory=Counter)
     notes: list[str] = field(default_factory=list)
     stopped: str | None = None
@@ -97,11 +107,12 @@ class Run:
         self._asker = Asker(
             client, keeper, pace, sessions, clock=clock, sleep=sleep, workers=workers
         )
-        self._failed: list[tuple[Instrument, date, bool]] = []
+        self._failed: list[Job] = []
         self._first_waits: Counter[date] = Counter()
         self._early_done: date | None = None
         self._spots: dict[date, dict[tuple[str, str], Instrument]] = {}
         self._stamps_shifted = False
+        self._free_bytes: Callable[[], int] = lambda: shutil.disk_usage(store.root).free
 
     def stop(self) -> None:
         self._asker.stop()
@@ -124,6 +135,7 @@ class Run:
         mcx_day = self.sessions.last_mcx_closed(now)
         self.report.session, self.report.mcx_day = session, mcx_day
         try:
+            self._check_disk()
             self._learn_list(now)
             whole = self._ask_first(session)
             fallen_back = False
@@ -141,9 +153,9 @@ class Run:
         except Halt as halt:
             self.report.stopped, self.report.resume_at = halt.reason, halt.resume_at
         self._name_failed(session)
-        if not self._asker.stopping and self._write_days(session, mcx_day):
-            for text in self._files.settle(session, mcx_day) or ():
-                self.note(text)
+        if not self._asker.stopping:
+            self._write_days(session, mcx_day, settle=True)
+        self._name_losses(session, mcx_day)
         self.report.ended = self._clock()
         return self.report
 
@@ -235,36 +247,71 @@ class Run:
             mcx_day,
         ):
             raise Halt("a day has closed", now.timestamp())
+        self._check_disk()
+
+    def _check_disk(self) -> None:
+        """The disk is shared with the archive of the live capture, which comes first."""
+        free = self._free_bytes()
+        if free < LEAST_FREE_BYTES:
+            raise Halt(f"only {free // 2**30} GB free on the disk", self._clock() + FULL_SECONDS)
 
     # --- one phase ------------------------------------------------------------------------
 
     def _do(self, work: Work) -> None:
-        is_last_evening = work.phase in (Phase.EXPIRING, Phase.LATE)
-        if is_last_evening and work.items[0].is_option:
+        if work.phase in (Phase.EXPIRING, Phase.LATE) and work.items[0].is_option:
             self._ask_while_served(work)
             return
-        self.ask(work.phase, self._jobs(work.items, work))
+        self._ask_work(work, work.items)
         if work.phase is Phase.MCX_EARLY:
             self._early_done = work.through
 
+    def _ask_work(self, work: Work, items: Sequence[Instrument]) -> dict[Instrument, np.ndarray]:
+        found = self.ask(work.phase, self._jobs(items, work))
+        if work.whole:
+            self._name_silent(item for item in found if item.expiry == work.through)
+        return found
+
     def _ask_while_served(self, work: Work) -> None:
         """The strikes around the money first: does Dhan still serve this expiry?"""
-        spot = self._spot_close(work.items[0], work.through)
+        option, day = work.items[0], work.through
+        if self.store.traded_on(option, day):  # an earlier run has its answer already
+            self._ask_work(work, work.items)
+            return
+        spot = self._spot_close(option, day)
         ordered = _from_the_money(work.items, spot)
         probes, rest = ordered[:PROBES], ordered[PROBES:]
-        found = self.ask(work.phase, self._jobs(probes, work))
-        answered = [i for i in probes if i in found]
-        last_stamps = [int(rows["stamp"][-1]) for rows in found.values() if len(rows)]
-        traded = any(ist_day(stamp) == work.through for stamp in last_stamps)
-        # A stock's options on BSE may not trade all day: there, silence proves nothing.
-        silence_tells = spot is not None and is_nightly(work.items[0])
-        refused = answered and all(self.store.was_refused(i) for i in answered)
-        if answered and not traded and (refused or silence_tells):
+        found = self._ask_work(work, probes)
+        if not self.store.traded_on(option, day) and self._is_dropped(option, spot, found, day):
             self.report.unserved.append(work.title)
-            self.store.note_unserved(work.items[0])
+            self.store.note_unserved(option)
             self.note(f"Dhan does not serve {work.title} on its last evening")
             return
-        self.ask(work.phase, self._jobs(rest, work))
+        self._ask_work(work, rest)
+
+    def _is_dropped(
+        self, option: Instrument, spot: int | None, found: Iterable[Instrument], day: date
+    ) -> bool:
+        """Whether the probes' silence means that Dhan no longer serves the expiry.
+
+        It does if one of them traded in the days before. Without that, only the money of an
+        underlying that trades all day is sure to have candles.
+        """
+        held = [(item, self.store.held(item).last_day) for item in found]
+        recent = day - timedelta(days=RECENTLY_DAYS)
+        traded = [item for item, last in held if last is not None and last >= recent]
+        is_liquid = spot is not None and is_nightly(option)
+        if traded:
+            return is_liquid or all(self.store.was_refused(item) for item in traded)
+        return is_liquid and bool(held) and all(last is None for _, last in held)
+
+    def _name_silent(self, items: Iterable[Instrument]) -> None:
+        """Contracts whose last day is still not known: they are asked for once more."""
+        for item in items:
+            to = self.store.held(item).to
+            if to is None or to < item.expiry:
+                self.store.note_failure(item, self.report.session)
+                what = "future" if item.is_future else f"{item.strike_paise / 100:g}{item.side}"
+                self.report.silent.append(f"{item.exchange} {item.name} {item.expiry} {what}")
 
     def _spot_close(self, item: Instrument, day: date) -> int | None:
         """The underlying's last price on ``day``, in paise."""
@@ -311,11 +358,11 @@ class Run:
                 )
             except AnswerError as exc:
                 trouble = str(exc)
-                break
+                continue
             self.report.odd.update(found.odd)
             rows = found.rows if rows is None else np.concatenate([rows, found.rows])
         if trouble is not None:
-            self._failed.append((job.item, job.asks[-1].last, job.whole))
+            self._failed.append(job)
             return None
         return rows
 
@@ -323,20 +370,46 @@ class Run:
 
     def _try_failed_again(self) -> None:
         failed, self._failed = self._failed, []
-        jobs = [self._job(item, through, whole=whole) for item, through, whole in failed]
-        if jobs:
-            self.ask(Phase.REST, jobs)
+        if failed:
+            self.ask(Phase.REST, [self._again(job) for job in failed])
+
+    def _again(self, job: Job) -> Job:
+        """The same question; for candles, from where they are held by now."""
+        if job.asks[0].path != INTRADAY:
+            return job
+        return self._job(job.item, job.asks[-1].last, whole=job.whole)
 
     def _name_failed(self, session: date) -> None:
-        for item, _, _ in self._failed:
-            self.store.note_failure(item, session)
+        for job in self._failed:
+            item = job.item
+            if job.asks[0].path == INTRADAY:
+                self.store.note_failure(item, session)
             self.report.failed.append(f"{item.segment} {item.security_id} {item.name}")
 
-    def _write_days(self, session: date, mcx_day: date) -> bool:
+    def _name_losses(self, session: date, mcx_day: date) -> None:
+        """What can never be had again, and the files that had to be written without someone."""
+        lost: Counter[tuple[str, str, date]] = Counter(
+            (item.exchange, item.name, item.expiry)
+            for item in lost_contracts(self.store, session, mcx_day)
+            if self._files.since is None or item.expiry >= self._files.since
+        )
+        for (exchange, name, expiry), count in lost.items():
+            what = f"{exchange} {name} {expiry}"
+            self.store.note_lost(what, expiry, f"no last day for {count} contracts")
+        self.report.lost = self.store.lost(session - timedelta(days=LOSSES_SHOWN_DAYS))
+        self.report.lacking = self.store.lacking()
+
+    def _write_days(self, session: date, mcx_day: date, *, settle: bool = False) -> None:
+        """A fault here is said and never stops the asking: what expires cannot wait."""
         if self._stamps_shifted or self.store.newest_list() is None:
-            return False
-        self._files.build(session, mcx_day)
-        return True
+            return
+        try:
+            self._files.build(session, mcx_day)
+            for text in self._files.settle(session, mcx_day) if settle else ():
+                self.note(text)
+        except Exception as exc:  # noqa: BLE001 - a full disk, a refused folder, a fault of ours
+            logger.exception("the day files could not be written")
+            self.note(f"the day files could not be written ({type(exc).__name__}: {exc})")
 
     def _now(self) -> datetime:
         return ist_time(self._clock())

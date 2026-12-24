@@ -24,6 +24,11 @@ FIXTURE = Path(__file__).parent / "fixtures" / "dhan_candles" / "tree.json.gz"
 MON, TUE, WED = market.DAYS
 
 
+def without_disk_syncs(monkeypatch) -> None:
+    monkeypatch.setattr("app.candles_dhan.packs.os.fsync", lambda _: None)
+    monkeypatch.setattr("app.candles_dhan.store.SYNCHRONOUS", "OFF")
+
+
 def _fyers_tree() -> dict[str, bytes]:
     packed = json.loads(gzip.decompress(FIXTURE.read_bytes()))
     return {path: base64.b64decode(data) for path, data in packed.items()}
@@ -31,13 +36,22 @@ def _fyers_tree() -> dict[str, bytes]:
 
 def _tree(root: Path) -> dict[str, bytes]:
     found = (root / "1MIN").rglob("*") if (root / "1MIN").is_dir() else ()
-    return {p.relative_to(root).as_posix(): p.read_bytes() for p in found if p.is_file()}
+    files = {p.relative_to(root).as_posix(): p.read_bytes() for p in found if p.is_file()}
+    return {name: data for name, data in files.items() if str(market.BEFORE) not in name}
+
+
+def _fyers_wrote_before(root: Path) -> None:
+    """FYERS has every day up to the one before the job's first."""
+    name = f"1MIN/INDEX/NSE/NIFTY/2026/{MON}.bin.zst"
+    path = root / name.replace(str(MON), str(market.BEFORE))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(_fyers_tree()[name])
 
 
 @pytest.fixture(autouse=True)
 def _no_disk_syncs(monkeypatch):
     """A sync after each of some thousand answers is most of the time these tests take."""
-    monkeypatch.setattr("app.candles_dhan.packs.os.fsync", lambda _: None)
+    without_disk_syncs(monkeypatch)
 
 
 class Evenings:
@@ -47,6 +61,7 @@ class Evenings:
         self, root: Path, *, since: date | None = MON, source: str = "fyers", keep: bool = False
     ):
         self.root = root
+        _fyers_wrote_before(root)
         self.clock = Clock(at(MON, "16:05"))
         self.dhan = FakeDhan(market.dhan_candles())
         self.dhan.before = self._serve
@@ -76,6 +91,8 @@ class Evenings:
             say=self.said.append,
             workers=1,
         )
+
+        self.run._free_bytes = lambda: 2**40
 
     today = MON
 
@@ -125,7 +142,7 @@ def test_only_the_source_differs_in_the_files_the_job_really_writes(evenings, tm
     job = evenings(source="dhan")
     job.on(MON)
 
-    paths = [p for p in (tmp_path / "1MIN").rglob("*.zst")]
+    paths = [tmp_path / name for name in _tree(tmp_path)]
 
     assert len(paths) == 20
     assert {source_of(path) for path in paths} == {"dhan"}
@@ -153,7 +170,7 @@ def test_no_day_before_the_first_is_written(evenings, tmp_path):
 
 def test_a_day_that_has_a_file_is_never_replaced(evenings, tmp_path):
     taken = tmp_path / "1MIN/INDEX/NSE/NIFTY/2026/2026-12-28.bin.zst"
-    taken.parent.mkdir(parents=True)
+    taken.parent.mkdir(parents=True, exist_ok=True)
     taken.write_bytes(b"FYERS' own")
 
     evenings().on(MON)

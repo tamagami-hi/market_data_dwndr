@@ -8,7 +8,7 @@ strike gets back the candles that named it. A minute in which no distance did is
 from __future__ import annotations
 
 import json
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date
@@ -22,6 +22,7 @@ from app.candles_dhan.ist import DAY_SECONDS, day_start
 
 INDEX_REACH = 10
 STOCK_REACH = 3
+_MOST_RUPEES = 1e9
 _PARTS = (("ce", "CE"), ("pe", "PE"))
 _LISTS = (STAMP, *PRICES, "volume", "oi")
 
@@ -43,40 +44,48 @@ def offsets_of(item: Instrument) -> list[int]:
 def strikes_of(texts: Iterable[str], day: date) -> Strikes:
     """What the answers of one expiry hold for ``day``, strike by strike."""
     parts: dict[tuple[int, str], list[np.ndarray]] = defaultdict(list)
+    odd: Counter[str] = Counter()
     for text in texts:
-        for side, body in _bodies(text):
-            for strike, rows in _by_strike(body):
+        for side, body in _bodies(text, odd):
+            for strike, rows in _by_strike(body, odd):
                 parts[(strike, side)].append(_on(rows, day))
-    disagreed = 0
     found = {}
     for place, some in parts.items():
-        rows, lost = _agreed(np.concatenate(some))
-        disagreed += lost
+        rows, disagreed = _agreed(np.concatenate(some))
+        odd["disagreed"] += disagreed
         if len(rows):
             found[place] = rows
-    return Strikes(found, {"disagreed": disagreed} if disagreed else {})
+    return Strikes(found, {what: count for what, count in odd.items() if count})
 
 
-def _bodies(text: str) -> list[tuple[str, dict]]:
+def _bodies(text: str, odd: Counter[str]) -> list[tuple[str, dict]]:
     try:
-        data = json.loads(text).get("data")
-    except (ValueError, AttributeError):
+        body = json.loads(text)
+    except ValueError:
+        body = None
+    if not isinstance(body, dict):
+        odd["unreadable"] += 1
         return []
-    if not isinstance(data, dict):
+    data = body.get("data")
+    if not isinstance(data, dict):  # a refusal: there is nothing in it
         return []
     return [(side, data[key]) for key, side in _PARTS if isinstance(data.get(key), dict)]
 
 
-def _by_strike(body: dict) -> list[tuple[int, np.ndarray]]:
+def _by_strike(body: dict, odd: Counter[str]) -> list[tuple[int, np.ndarray]]:
     strikes, stamps = body.get("strike"), body.get(STAMP)
     if not isinstance(strikes, list) or not isinstance(stamps, list):
+        odd["unreadable"] += bool(body)
         return []
     places: dict[int, list[int]] = defaultdict(list)
     if len(strikes) != len(stamps):
+        odd["unreadable"] += 1
         return []
     for at, strike in enumerate(strikes):
-        if type(strike) in (int, float) and strike > 0:
+        if type(strike) in (int, float) and 0 < strike < _MOST_RUPEES:
             places[round(strike * 100)].append(at)
+        else:
+            odd["strike"] += 1
     found = []
     for strike, held in places.items():
         part = {
@@ -85,9 +94,12 @@ def _by_strike(body: dict) -> list[tuple[int, np.ndarray]]:
             if isinstance(body.get(name), list) and len(body[name]) == len(strikes)
         }
         try:
-            found.append((strike, candles_of(part, part.get("oi")).rows))
+            candles = candles_of(part, part.get("oi"))
         except AnswerError:
+            odd["unreadable"] += 1
             continue
+        odd.update({what: n for what, n in candles.odd.items() if what in ("price", "stamp")})
+        found.append((strike, candles.rows))
     return found
 
 
