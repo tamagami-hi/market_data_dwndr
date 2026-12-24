@@ -19,9 +19,9 @@ from pathlib import Path
 import numpy as np
 import zstandard
 
-from app.candles_dhan.answers import AnswerError, read_candles
+from app.candles_dhan.answers import AnswerError, Candles, read_candles
 from app.candles_dhan.client import INTRADAY, Ask, Reply
-from app.candles_dhan.dayfile import CANDLE
+from app.candles_dhan.dayfile import NO_CANDLES
 from app.candles_dhan.files import write_whole
 from app.candles_dhan.instruments import CONTRACTS, Instrument, ListError, Listing, read_list
 from app.candles_dhan.ist import day_start, ist_day
@@ -40,10 +40,12 @@ CREATE TABLE IF NOT EXISTS instrument (
     expiry TEXT, strike INTEGER, side TEXT, flag TEXT, first_listed TEXT, last_listed TEXT,
     PRIMARY KEY (segment, security, expiry, name, series, strike, side)
 ) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS list (day TEXT PRIMARY KEY, instruments INTEGER) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS list (
+    day TEXT PRIMARY KEY, instruments INTEGER, fetched_at REAL
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS answer (
     id INTEGER PRIMARY KEY, path TEXT, segment TEXT, security INTEGER, name TEXT, expiry TEXT,
-    first TEXT, last TEXT, candles INTEGER, pack TEXT, start INTEGER, size INTEGER
+    first TEXT, last TEXT, refusal TEXT, candles INTEGER, pack TEXT, start INTEGER, size INTEGER
 );
 CREATE INDEX IF NOT EXISTS answer_of ON answer (segment, security, expiry, last);
 CREATE INDEX IF NOT EXISTS answer_in ON answer (pack, start);
@@ -58,6 +60,10 @@ CREATE TABLE IF NOT EXISTS failure (
 CREATE TABLE IF NOT EXISTS changed (
     segment TEXT, security INTEGER, expiry TEXT, day TEXT,
     PRIMARY KEY (segment, security, expiry, day)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS unserved (
+    segment TEXT, exchange TEXT, name TEXT, expiry TEXT, settled INTEGER,
+    PRIMARY KEY (segment, exchange, name, expiry)
 ) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS request (day TEXT PRIMARY KEY, asked INTEGER) WITHOUT ROWID;
 """
@@ -81,6 +87,16 @@ class Held:
     to: date | None = None
     first_stamp: int | None = None
     last_day: date | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Unserved:
+    """One expiry whose options Dhan did not serve on their last evening."""
+
+    segment: str
+    exchange: str
+    name: str
+    expiry: date
 
 
 NOTHING = Held()
@@ -125,7 +141,7 @@ class Store:
 
     # --- Dhan's lists ---------------------------------------------------------------
 
-    def save_list(self, day: date, data: bytes) -> Listing:
+    def save_list(self, day: date, data: bytes, *, fetched_at: float = 0.0) -> Listing:
         """Keep the list of ``day`` as it came and learn its instruments."""
         listing = _parsed(data)
         last = self._one("SELECT instruments FROM list ORDER BY day DESC LIMIT 1")
@@ -135,12 +151,17 @@ class Store:
             )
         packed = zstandard.ZstdCompressor(level=_LIST_LEVEL).compress(data)
         write_whole(self.root / RAW / "lists" / f"{day}{_LIST_SUFFIX}", packed)
-        self._learn(day, listing)
+        self._learn(day, listing, fetched_at)
         return listing
 
     def newest_list(self) -> date | None:
         [(day,)] = self._db.execute("SELECT max(day) FROM list")
         return date.fromisoformat(day) if day else None
+
+    def list_time(self) -> float:
+        """When the newest list was fetched, or 0 when that is not known."""
+        row = self._one("SELECT fetched_at FROM list ORDER BY day DESC LIMIT 1")
+        return row[0] if row else 0.0
 
     def instruments(self, day: date) -> list[Instrument]:
         """What was listed on ``day``: a contract the list has dropped on its last day too."""
@@ -185,14 +206,21 @@ class Store:
 
     # --- answers --------------------------------------------------------------------
 
-    def keep(
-        self, ask: Ask, reply: Reply, *, session: date, asked_at: int, whole: bool
-    ) -> np.ndarray:
+    def keep(self, ask: Ask, reply: Reply, *, session: date, asked_at: int, whole: bool) -> Candles:
         """Keep one answer and return its candles. An answer that cannot be read raises
         ``AnswerError`` after it is kept."""
         record = Record(ask, reply, asked_at, whole)
         place = self._packs.append(session, ask.instrument.segment, encode(record))
         return self._index(record, place, strict=True)
+
+    def was_refused(self, item: Instrument) -> bool:
+        """Whether Dhan's last word on it was a refusal."""
+        row = self._one(
+            "SELECT refusal FROM answer WHERE segment = ? AND security = ? AND expiry = ? "
+            "ORDER BY id DESC LIMIT 1",
+            key_of(item),
+        )
+        return row is not None and row[0] is not None
 
     def held(self, item: Instrument) -> Held:
         row = self._one(
@@ -216,9 +244,9 @@ class Store:
             "ORDER BY id DESC",
             (*key_of(item), INTRADAY, last.isoformat(), first.isoformat()),
         )
-        found = [self._candles(decode(self._packs.read(Place(*p)))) for p in places]
+        found = [_candles_in(decode(self._packs.read(Place(*p)))).rows for p in places]
         if not found:
-            return np.empty(0, CANDLE)
+            return NO_CANDLES
         return _between(_merged(found), first, last)
 
     def rolling(self, segment: str, name: str, expiry: date) -> list[Record]:
@@ -250,6 +278,44 @@ class Store:
                 [(*key_of(item), day.isoformat()) for item, day in settled],
             )
 
+    def expired_unheld(self, first: date, before: date) -> list[Instrument]:
+        """Contracts whose last day fell in the range and was never answered whole."""
+        rows = self._db.execute(
+            f"""SELECT {_FIELDS} FROM instrument AS i WHERE expiry >= ? AND expiry < ?
+            AND NOT EXISTS (
+                SELECT 1 FROM held WHERE held.segment = i.segment
+                AND held.security = i.security AND held.expiry = i.expiry
+                AND held.upto >= i.expiry)
+            AND last_listed = (
+                SELECT max(last_listed) FROM instrument AS other
+                WHERE other.segment = i.segment AND other.security = i.security)
+            ORDER BY segment, security""",
+            (first.isoformat(), before.isoformat()),
+        )
+        return [_instrument(row) for row in rows]
+
+    def note_unserved(self, item: Instrument) -> None:
+        with self._db:
+            self._db.execute(
+                "INSERT OR IGNORE INTO unserved VALUES (?, ?, ?, ?, 0)",
+                (item.segment, item.exchange, item.name, item.expiry.isoformat()),
+            )
+
+    def unserved(self) -> list[Unserved]:
+        rows = self._db.execute(
+            "SELECT segment, exchange, name, expiry FROM unserved WHERE NOT settled "
+            "ORDER BY expiry, segment DESC, name"
+        )
+        return [Unserved(*row[:3], date.fromisoformat(row[3])) for row in rows]
+
+    def settle_unserved(self, one: Unserved) -> None:
+        with self._db:
+            self._db.execute(
+                "UPDATE unserved SET settled = 1 WHERE segment = ? AND exchange = ? "
+                "AND name = ? AND expiry = ?",
+                (one.segment, one.exchange, one.name, one.expiry.isoformat()),
+            )
+
     # --- failures and the day's count -------------------------------------------------
 
     def note_failure(self, item: Instrument, session: date) -> None:
@@ -267,14 +333,13 @@ class Store:
         )
         return count
 
-    def count_request(self, day: date) -> int:
+    def count_requests(self, day: date, asked: int = 1) -> None:
         with self._db:
             self._db.execute(
-                "INSERT INTO request VALUES (?, 1) ON CONFLICT (day) DO UPDATE "
-                "SET asked = asked + 1",
-                (day.isoformat(),),
+                "INSERT INTO request VALUES (?, ?) ON CONFLICT (day) DO UPDATE "
+                "SET asked = asked + excluded.asked",
+                (day.isoformat(), asked),
             )
-        return self.requests(day)
 
     def requests(self, day: date) -> int:
         row = self._one("SELECT asked FROM request WHERE day = ?", (day.isoformat(),))
@@ -285,7 +350,7 @@ class Store:
     def _one(self, query: str, values: tuple = ()) -> tuple | None:
         return self._db.execute(query, values).fetchone()
 
-    def _learn(self, day: date, listing: Listing) -> None:
+    def _learn(self, day: date, listing: Listing, fetched_at: float = 0.0) -> None:
         listed = day.isoformat()
         with self._db:
             self._db.executemany(
@@ -297,7 +362,8 @@ class Store:
                 ((*_columns(item), listed, listed) for item in listing.instruments),
             )
             self._db.execute(
-                "INSERT OR REPLACE INTO list VALUES (?, ?)", (listed, len(listing.instruments))
+                "INSERT OR REPLACE INTO list VALUES (?, ?, ?)",
+                (listed, len(listing.instruments), fetched_at),
             )
 
     def _index_lists(self) -> None:
@@ -316,17 +382,17 @@ class Store:
                 for place, frame in self._packs.tail(name, end):
                     self._index(decode(frame), place, strict=False)
 
-    def _index(self, record: Record, place: Place, *, strict: bool) -> np.ndarray:
+    def _index(self, record: Record, place: Place, *, strict: bool) -> Candles:
         ask, item = record.ask, record.ask.instrument
         unread: AnswerError | None = None
         try:
-            rows = self._candles(record)
+            found = _candles_in(record)
         except AnswerError as exc:
-            rows, unread = np.empty(0, CANDLE), exc
+            found, unread = Candles(NO_CANDLES), exc
         with self._db:
             self._db.execute(
                 "INSERT INTO answer (path, segment, security, name, expiry, first, last, "
-                "candles, pack, start, size) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "refusal, candles, pack, start, size) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     ask.path,
                     *key_of(item)[:2],
@@ -334,17 +400,18 @@ class Store:
                     key_of(item)[2],
                     ask.first.isoformat(),
                     ask.last.isoformat(),
-                    len(rows),
+                    record.reply.refusal,
+                    len(found.rows),
                     place.pack,
                     place.offset,
                     place.size,
                 ),
             )
             if ask.path == INTRADAY and record.whole and unread is None:
-                self._hold(record, rows)
+                self._hold(record, found.rows)
         if unread is not None and strict:
             raise unread
-        return rows
+        return found
 
     def _hold(self, record: Record, rows: np.ndarray) -> None:
         key, ask = key_of(record.ask.instrument), record.ask
@@ -376,13 +443,14 @@ class Store:
             "DELETE FROM failure WHERE segment = ? AND security = ? AND expiry = ?", key
         )
 
-    def _candles(self, record: Record) -> np.ndarray:
-        ask = record.ask
-        if record.reply.refusal is not None or ask.path != INTRADAY:
-            return np.empty(0, CANDLE)
-        found = read_candles(record.reply.text, has_oi=ask.instrument.kind in CONTRACTS)
-        # Dhan's word for the end of a range is not trusted: only the days asked count.
-        return _between(found.rows, ask.first, ask.last)
+
+def _candles_in(record: Record) -> Candles:
+    ask = record.ask
+    if record.reply.refusal is not None or ask.path != INTRADAY:
+        return Candles(NO_CANDLES)
+    found = read_candles(record.reply.text, has_oi=ask.instrument.kind in CONTRACTS)
+    # Dhan's word for the end of a range is not trusted: only the days asked count.
+    return Candles(_between(found.rows, ask.first, ask.last), found.odd)
 
 
 def _parsed(data: bytes) -> Listing:

@@ -1,0 +1,88 @@
+"""When the job may ask, and which day is over."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+
+import pytest
+from dhan_world import IST
+
+from app.candles_dhan.sessions import Sessions
+
+HOLIDAY = date(2026, 12, 25)  # a Friday
+SESSIONS = Sessions(frozenset({HOLIDAY}))
+
+
+def _at(text: str) -> datetime:
+    return datetime.fromisoformat(text).replace(tzinfo=IST)
+
+
+@pytest.mark.parametrize(
+    ("moment", "quiet"),
+    [
+        ("2026-12-28T08:54:59", False),
+        ("2026-12-28T08:55:00", True),
+        ("2026-12-28T09:00:00", True),
+        ("2026-12-28T15:59:59", True),
+        ("2026-12-28T16:00:00", False),
+        ("2026-12-28T23:59:00", False),
+        ("2026-12-25T11:00:00", False),  # a holiday
+        ("2026-12-26T11:00:00", False),  # Saturday
+        ("2026-12-27T11:00:00", False),  # Sunday
+    ],
+)
+def test_nothing_is_asked_in_market_hours_of_a_trading_day(moment, quiet):
+    assert SESSIONS.is_quiet(_at(moment)) is quiet
+
+
+@pytest.mark.parametrize(
+    ("moment", "session"),
+    [
+        ("2026-12-24T15:59:00", "2026-12-23"),
+        ("2026-12-24T16:00:00", "2026-12-24"),
+        ("2026-12-25T18:00:00", "2026-12-24"),
+        ("2026-12-27T10:00:00", "2026-12-24"),
+        ("2026-12-28T08:00:00", "2026-12-24"),
+        ("2026-12-28T16:00:00", "2026-12-28"),
+    ],
+)
+def test_the_last_session_is_the_last_trading_day_that_has_closed(moment, session):
+    assert SESSIONS.last_closed(_at(moment)) == date.fromisoformat(session)
+
+
+@pytest.mark.parametrize(
+    ("moment", "day"),
+    [
+        ("2026-12-28T20:00:00", "2026-12-25"),  # MCX may trade on NSE's holidays
+        ("2026-12-28T23:55:59", "2026-12-25"),
+        ("2026-12-28T23:56:00", "2026-12-28"),
+        ("2026-12-29T03:00:00", "2026-12-28"),
+        ("2026-12-27T12:00:00", "2026-12-25"),
+    ],
+)
+def test_an_mcx_day_is_over_only_near_midnight(moment, day):
+    assert SESSIONS.last_mcx_closed(_at(moment)) == date.fromisoformat(day)
+
+
+@pytest.mark.parametrize(
+    ("session", "last"),
+    [
+        ("2026-12-24", True),  # Friday the 25th is a holiday
+        ("2026-12-28", False),
+        ("2027-01-01", True),  # an ordinary Friday
+    ],
+)
+def test_the_week_is_finished_before_a_break(session, last):
+    assert SESSIONS.is_before_a_break(date.fromisoformat(session)) is last
+
+
+@pytest.mark.parametrize(
+    ("moment", "opens"),
+    [
+        ("2026-12-28T10:00:00", "2026-12-28T16:00:00"),
+        ("2026-12-28T17:00:00", "2026-12-28T17:00:00"),
+        ("2026-12-26T10:00:00", "2026-12-26T10:00:00"),
+    ],
+)
+def test_after_the_quiet_hours_it_may_ask_from_four(moment, opens):
+    assert SESSIONS.may_ask_from(_at(moment)) == _at(opens)

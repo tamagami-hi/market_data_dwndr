@@ -1,0 +1,338 @@
+"""One run of the job: ask what is due, in order, then have the day files written.
+
+A run can end anywhere and the next one goes on: what is held is in the store, and the
+plan is made afresh from it each time.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from collections import Counter
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
+
+import numpy as np
+
+from app.candles_dhan.answers import AnswerError
+from app.candles_dhan.asker import WORKERS, Asker, Halt, Job, Outcome
+from app.candles_dhan.instruments import (
+    CASH_SEGMENT,
+    INDEX_SEGMENT,
+    MCX_SEGMENT,
+    Instrument,
+    ListError,
+)
+from app.candles_dhan.ist import at, ist_day, ist_time
+from app.candles_dhan.names import spot_index
+from app.candles_dhan.order import Phase, Work, is_nightly, plan
+from app.candles_dhan.pace import Pace
+from app.candles_dhan.sessions import MCX_OVER, OPENS, SATURDAY, Sessions
+from app.candles_dhan.store import Store
+
+logger = logging.getLogger(__name__)
+
+# Strikes asked first, to learn whether Dhan still serves an expiry on its last evening.
+PROBES = 6
+LATE_DAYS = 7
+LIST_WAIT_SECONDS = 10 * 60.0
+FIRST_WAIT_SECONDS = 10 * 60.0
+MOST_FIRST_WAITS = 6
+_FIRST = ("NSE", "NIFTY")
+_FIRST_MINUTE, _SECOND_MINUTE = (9, 15), (9, 16)
+# The day files are written after these, and once more at the end.
+_BUILD_AFTER = frozenset({Phase.CASH, Phase.LATER})
+
+
+@dataclass
+class Report:
+    """What one run did, in the words the operator reads."""
+
+    session: date | None = None
+    mcx_day: date | None = None
+    began: float = 0.0
+    ended: float = 0.0
+    asked: int = 0
+    phases: dict[Phase, Counter] = field(default_factory=dict)
+    unserved: list[str] = field(default_factory=list)
+    failed: list[str] = field(default_factory=list)
+    odd: Counter = field(default_factory=Counter)
+    notes: list[str] = field(default_factory=list)
+    stopped: str | None = None
+    resume_at: float | None = None
+
+
+class Run:
+    def __init__(
+        self,
+        store: Store,
+        client,
+        keeper,
+        sessions: Sessions,
+        *,
+        fetch_list: Callable[[], bytes],
+        build: Callable[[date, date], object],
+        pace: Pace,
+        fall_back: Callable[[Run], None] | None = None,
+        only: Callable[[Work], Work | None] | None = None,
+        clock: Callable[[], float] = time.time,
+        sleep: Callable[[float], object] | None = None,
+        say: Callable[[str], None] = logger.info,
+        workers: int = WORKERS,
+    ) -> None:
+        """``only`` narrows the plan (the trial). ``fall_back`` asks for unserved expiries."""
+        self.store = store
+        self.sessions = sessions
+        self.report = Report()
+        self._fetch_list = fetch_list
+        self._build = build
+        self._fall_back = fall_back
+        self._only = only or (lambda work: work)
+        self._clock = clock
+        self._say = say
+        self._asker = Asker(
+            client, keeper, pace, sessions, clock=clock, sleep=sleep, workers=workers
+        )
+        self._failed: list[tuple[Instrument, date, bool]] = []
+        self._first_waits: Counter[date] = Counter()
+        self._early_done: date | None = None
+        self._spots: dict[date, dict[tuple[str, str], Instrument]] = {}
+        self._stamps_shifted = False
+
+    def stop(self) -> None:
+        self._asker.stop()
+
+    def once(self) -> Report:
+        """Ask everything that is due now. Never raises for what Dhan or the network does."""
+        now = self._now()
+        self.report = Report(began=now.timestamp())
+        self._failed, self._spots = [], {}
+        self._asker.begin()
+        session = self.sessions.last_closed(now)
+        mcx_day = self.sessions.last_mcx_closed(now)
+        self.report.session, self.report.mcx_day = session, mcx_day
+        try:
+            self._learn_list(now)
+            whole = self._ask_first(session)
+            for work in self._works(now, session, mcx_day):
+                self._do(work if whole or work.through != session else _partly(work))
+                if work.phase in _BUILD_AFTER:
+                    self._write_days(session, mcx_day)
+            self._try_failed_again()
+        except Halt as halt:
+            self.report.stopped, self.report.resume_at = halt.reason, halt.resume_at
+        self._name_failed(session)
+        if not self._asker.stopping:
+            self._write_days(session, mcx_day)
+        self.report.ended = self._clock()
+        return self.report
+
+    def ask(self, phase: Phase, jobs: Iterable[Job]) -> dict[Instrument, np.ndarray]:
+        """Ask, keep every answer, and return each instrument's candles."""
+        counts = self.report.phases.setdefault(phase, Counter())
+        found: dict[Instrument, np.ndarray] = {}
+        for outcome in self._asker.outcomes(jobs):
+            rows = self._keep(outcome)
+            if outcome.answers and rows is not None:
+                found[outcome.job.item] = rows
+                counts["asked"] += 1
+                counts["with candles"] += bool(len(rows))
+        return found
+
+    def note(self, text: str) -> None:
+        if text not in self.report.notes:
+            self.report.notes.append(text)
+            self._say(text)
+
+    # --- the plan -----------------------------------------------------------------------
+
+    def _works(self, now: datetime, session: date, mcx_day: date) -> list[Work]:
+        today = now.date()
+        trades_on_mcx = today.weekday() < SATURDAY and OPENS <= now.time() < MCX_OVER
+        evening_of = today if trades_on_mcx and self._early_done != today else None
+        works = plan(
+            [
+                *(i for i in self.store.instruments(session) if i.segment != MCX_SEGMENT),
+                *(i for i in self.store.instruments(mcx_day) if i.segment == MCX_SEGMENT),
+            ],
+            self.store.held_all(),
+            session=session,
+            mcx_day=mcx_day,
+            evening_of=evening_of,
+            finish=self.sessions.is_before_a_break(session),
+            late=self._late(session, mcx_day),
+        )
+        return [narrowed for work in works if (narrowed := self._only(work)) is not None]
+
+    def _late(self, session: date, mcx_day: date) -> list[Instrument]:
+        """What expired in the last days without having been answered for its last day."""
+        first = min(session, mcx_day) - timedelta(days=LATE_DAYS)
+        return [
+            i
+            for i in self.store.expired_unheld(first, max(session, mcx_day))
+            if i.expiry < (mcx_day if i.segment == MCX_SEGMENT else session)
+        ]
+
+    def _learn_list(self, now: datetime) -> None:
+        """Fetch the day's list, and once more after four: contracts are added each day."""
+        newest, opened = self.store.newest_list(), at(now.date(), OPENS)
+        is_todays = newest == now.date()
+        if is_todays and (now.timestamp() < opened or self.store.list_time() >= opened):
+            return
+        try:
+            data = self._fetch_list()
+            listing = self.store.save_list(now.date(), data, fetched_at=now.timestamp())
+        except (ListError, OSError) as exc:
+            if newest is None:
+                raise Halt(
+                    f"Dhan's instrument list could not be read ({exc})",
+                    self._clock() + LIST_WAIT_SECONDS,
+                ) from exc
+            self.note(f"today's instrument list could not be read ({exc}); using {newest}'s")
+            return
+        if listing.refused:
+            example = listing.refused[0]
+            self.note(f"{len(listing.refused)} rows of the list were refused, such as {example}")
+
+    def _ask_first(self, session: date) -> bool:
+        """NIFTY, before all else: does Dhan have the day yet? False: not, after an hour."""
+        nifty = self._spots_of(session).get(_FIRST)
+        if nifty is None:
+            raise Halt("NIFTY is not in Dhan's instrument list", self._clock() + LIST_WAIT_SECONDS)
+        if self.store.held(nifty).last_day != session:
+            self.ask(Phase.SPOTS, [self._job(nifty, session, whole=True)])
+        rows = self.store.rows(nifty, session, session)
+        if not len(rows):
+            if self._first_waits[session] < MOST_FIRST_WAITS:
+                self._first_waits[session] += 1
+                raise Halt(
+                    f"Dhan has no candle of NIFTY for {session} yet",
+                    self._clock() + FIRST_WAIT_SECONDS,
+                )
+            self.note(
+                f"Dhan has had no candle of NIFTY for {session} for an hour. The rest is asked, "
+                "and asked again next time. If that day was a holiday, add it to MARKET_HOLIDAYS"
+            )
+            return False
+        clocks = {(t.hour, t.minute) for t in map(ist_time, rows["stamp"][:2].tolist())}
+        self._stamps_shifted = _SECOND_MINUTE in clocks and _FIRST_MINUTE not in clocks
+        if self._stamps_shifted:
+            self.note(
+                "NIFTY's first candle is stamped 09:16, not 09:15: Dhan stamps a candle's end. "
+                "No day file is written; the raw answers are kept"
+            )
+        return True
+
+    # --- one phase ------------------------------------------------------------------------
+
+    def _do(self, work: Work) -> None:
+        is_last_evening = work.phase in (Phase.EXPIRING, Phase.LATE)
+        if is_last_evening and work.items[0].is_option:
+            self._ask_while_served(work)
+            return
+        self.ask(work.phase, self._jobs(work.items, work))
+        if work.phase is Phase.MCX_EARLY:
+            self._early_done = work.through
+
+    def _ask_while_served(self, work: Work) -> None:
+        """The strikes around the money first: does Dhan still serve this expiry?"""
+        spot = self._spot_close(work.items[0], work.through)
+        ordered = _from_the_money(work.items, spot)
+        probes, rest = ordered[:PROBES], ordered[PROBES:]
+        found = self.ask(work.phase, self._jobs(probes, work))
+        answered = [i for i in probes if i in found]
+        last_stamps = [int(rows["stamp"][-1]) for rows in found.values() if len(rows)]
+        traded = any(ist_day(stamp) == work.through for stamp in last_stamps)
+        # A stock's options on BSE may not trade all day: there, silence proves nothing.
+        silence_tells = spot is not None and is_nightly(work.items[0])
+        refused = answered and all(self.store.was_refused(i) for i in answered)
+        if answered and not traded and (refused or silence_tells):
+            self.report.unserved.append(work.title)
+            self.store.note_unserved(work.items[0])
+            self.note(f"Dhan does not serve {work.title} on its last evening")
+            return
+        self.ask(work.phase, self._jobs(rest, work))
+
+    def _spot_close(self, item: Instrument, day: date) -> int | None:
+        """The underlying's last price on ``day``, in paise."""
+        spots = self._spots_of(day)
+        name = spot_index(item.exchange, item.name)
+        # A stock's options on BSE have the same stock's price on NSE for their middle.
+        spot = spots.get((item.exchange, name)) or spots.get((CASH_SEGMENT, item.name))
+        rows = self.store.rows(spot, day, day) if spot is not None else ()
+        return int(rows["close"][-1]) if len(rows) else None
+
+    def _spots_of(self, day: date) -> dict[tuple[str, str], Instrument]:
+        """Indices by exchange and name, stocks by segment and name."""
+        if day not in self._spots:
+            self._spots = {
+                day: {
+                    (i.exchange if i.segment == INDEX_SEGMENT else i.segment, i.name): i
+                    for i in self.store.instruments(day)
+                    if i.expiry is None
+                }
+            }
+        return self._spots[day]
+
+    def _jobs(self, items: Iterable[Instrument], work: Work) -> Iterable[Job]:
+        return (self._job(item, work.through, whole=work.whole) for item in items)
+
+    def _job(self, item: Instrument, through: date, *, whole: bool) -> Job:
+        listed = self.store.first_listed(item)
+        return Job.of(item, self.store.held(item), through, listed, whole=whole)
+
+    def _keep(self, outcome: Outcome) -> np.ndarray | None:
+        for day, sent in outcome.sent.items():
+            self.store.count_requests(day, sent)
+            self.report.asked += sent
+        job, rows = outcome.job, None
+        trouble = outcome.trouble
+        for answered in outcome.answers:
+            try:
+                found = self.store.keep(
+                    answered.ask,
+                    answered.reply,
+                    session=self.report.session,
+                    asked_at=answered.at,
+                    whole=job.whole,
+                )
+            except AnswerError as exc:
+                trouble = str(exc)
+                break
+            self.report.odd.update(found.odd)
+            rows = found.rows if rows is None else np.concatenate([rows, found.rows])
+        if trouble is not None:
+            self._failed.append((job.item, job.asks[-1].last, job.whole))
+            return None
+        return rows
+
+    # --- the end ----------------------------------------------------------------------------
+
+    def _try_failed_again(self) -> None:
+        failed, self._failed = self._failed, []
+        jobs = [self._job(item, through, whole=whole) for item, through, whole in failed]
+        if jobs:
+            self.ask(Phase.REST, jobs)
+
+    def _name_failed(self, session: date) -> None:
+        for item, _, _ in self._failed:
+            self.store.note_failure(item, session)
+            self.report.failed.append(f"{item.segment} {item.security_id} {item.name}")
+
+    def _write_days(self, session: date, mcx_day: date) -> None:
+        if not self._stamps_shifted and self.store.newest_list() is not None:
+            self._build(session, mcx_day)
+
+    def _now(self) -> datetime:
+        return ist_time(self._clock())
+
+
+def _partly(work: Work) -> Work:
+    return Work(work.phase, work.title, work.items, work.through, whole=False)
+
+
+def _from_the_money(items: Iterable[Instrument], spot: int | None) -> list[Instrument]:
+    ordered = sorted(items, key=lambda i: (i.strike_paise, i.side))
+    centre = spot if spot is not None else ordered[len(ordered) // 2].strike_paise
+    return sorted(ordered, key=lambda i: abs(i.strike_paise - centre))

@@ -114,6 +114,28 @@ def test_a_day_that_changed_since_it_was_first_answered_is_named_once(store):
     assert store.changed() == []
 
 
+def test_a_contract_that_expired_before_it_was_held_is_named(store):
+    expiring = [option("NSE", n, "NIFTY", "2026-12-28", 25000 + n, "CE") for n in (1, 2, 3)]
+    store.save_list(MON, _list_of(*expiring, option("NSE", 4, "NIFTY", "2026-12-29", 1, "CE")))
+    held, behind, never, _ = (i for i in store.instruments(MON) if i.is_option)
+    _keep(store, held, MON, MON, [])
+    _keep(store, behind, SAT, SAT, [])
+
+    assert store.expired_unheld(SAT, TUE) == [behind, never]
+    assert store.expired_unheld(TUE, TUE) == []
+
+
+def test_an_expiry_dhan_stopped_serving_is_remembered_until_it_is_settled(tmp_path):
+    with Store(tmp_path) as store:
+        store.note_unserved(CALL)
+        store.note_unserved(CALL)
+    with Store(tmp_path) as store:
+        [(found, expiry)] = [((u.segment, u.exchange, u.name), u.expiry) for u in store.unserved()]
+        assert (found, expiry) == (("NSE_FNO", "NSE", "NIFTY"), TUE)
+        store.settle_unserved(store.unserved()[0])
+        assert store.unserved() == []
+
+
 def test_the_same_day_answered_the_same_again_is_no_change(store):
     _keep(store, CALL, MON, MON, [_row(MON, "09:15")])
     _keep(store, CALL, MON, TUE, [_row(MON, "09:15"), _row(TUE, "09:15")])
@@ -133,10 +155,10 @@ def test_failures_are_counted_by_session_until_an_answer_comes(store):
 
 def test_requests_are_counted_by_day_across_a_restart(tmp_path):
     with Store(tmp_path) as store:
-        assert store.count_request(MON) == 1
-        assert store.count_request(MON) == 2
+        store.count_requests(MON)
+        store.count_requests(MON, 4)
     with Store(tmp_path) as store:
-        assert (store.requests(MON), store.requests(TUE)) == (2, 0)
+        assert (store.requests(MON), store.requests(TUE)) == (5, 0)
 
 
 def _list_of(*rows) -> bytes:

@@ -81,3 +81,61 @@ def answer(rows, oi=True) -> dict[str, list]:
     padded = [tuple(item) + (0,) * (len(names) - len(item)) for item in rows]
     lists = {name: [item[i] for item in padded] for i, name in enumerate(names)}
     return lists if oi else {k: v for k, v in lists.items() if k != "open_interest"}
+
+
+class Clock:
+    """A clock that only moves when somebody sleeps."""
+
+    def __init__(self, now: float):
+        self.now = now
+
+    def __call__(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.now += max(seconds, 0)
+
+
+class FakeKeeper:
+    """A token service that always has the next token."""
+
+    def __init__(self, *failures: Exception):
+        self.count = 0
+        self.refusals: list[str] = []
+        self.failures = list(failures)
+
+    def token(self) -> str:
+        if self.failures:
+            raise self.failures.pop(0)
+        return f"T{self.count}"
+
+    def refused(self, token: str) -> None:
+        self.refusals.append(token)
+        self.count += 1
+
+
+class FakeDhan:
+    """Answers from candles by (segment, id), and fails the way it is told to."""
+
+    def __init__(self, candles: dict[tuple[str, int], list]):
+        self.candles = candles
+        self.asked: list = []
+        # Called before each answer; may raise, or return a Reply of its own.
+        self.before = lambda ask, token: None
+
+    def ask(self, ask, token):
+        import json
+
+        from app.candles_dhan.client import Reply
+
+        self.asked.append(ask)
+        given = self.before(ask, token)
+        if given is not None:
+            return given
+        item = ask.instrument
+        first, last = at(ask.first, "00:00"), at(ask.last, "23:59") + 59
+        rows = self.candles.get((item.segment, item.security_id), [])
+        return Reply(json.dumps(answer([r for r in rows if first <= r[0] <= last])))
+
+    def ids(self) -> list[int]:
+        return [ask.instrument.security_id for ask in self.asked]

@@ -1,0 +1,74 @@
+"""How fast the job asks, shared by its workers.
+
+Dhan allows a user 5 requests a second and 100,000 a day, everything on the account
+together. A user measured refusals above about 10,000 an hour, so the pace stays below it.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections.abc import Callable, Mapping
+from datetime import date
+
+from app.candles_dhan.ist import ist_day
+
+PER_SECOND = 2.7
+PER_DAY = 80_000
+REFUSED_WAIT_SECONDS = 60.0
+SLOWER = 1.5
+
+
+class DayIsFull(Exception):
+    """The day's share of requests is used up; the next starts at midnight."""
+
+
+class Pace:
+    def __init__(
+        self,
+        asked: Mapping[date, int] | None = None,
+        *,
+        per_second: float = PER_SECOND,
+        per_day: int = PER_DAY,
+        clock: Callable[[], float] = time.time,
+        sleep: Callable[[float], object] = time.sleep,
+    ) -> None:
+        """``asked``: how many requests a day already had, from an earlier run."""
+        self._asked_before = dict(asked or {})
+        self._per_day = per_day
+        self._gap = 1 / per_second
+        self._clock = clock
+        self._sleep = sleep
+        self._lock = threading.Lock()
+        self._day: date | None = None
+        self._asked = 0
+        self._next = 0.0
+        self._refusals = 0
+        self._waiting_until = 0.0
+
+    def take(self) -> None:
+        """Wait for this request's turn."""
+        with self._lock:
+            now = self._clock()
+            today = ist_day(now)
+            if today != self._day:
+                self._day, self._asked = today, self._asked_before.get(today, 0)
+            if self._asked >= self._per_day:
+                raise DayIsFull(f"{self._per_day:,} requests were asked on {today}")
+            turn = max(now, self._next)
+            self._next = turn + self._gap
+            self._asked += 1
+        if turn > now:
+            self._sleep(turn - now)
+
+    def slow_down(self) -> int:
+        """Dhan refused for pace: wait, then ask more slowly. How often that has happened."""
+        with self._lock:
+            now = self._clock()
+            # The workers' refusals of one moment are one refusal.
+            if now >= self._waiting_until:
+                self._refusals += 1
+                self._gap *= SLOWER
+                self._waiting_until = now + REFUSED_WAIT_SECONDS
+                self._next = self._waiting_until
+            return self._refusals
