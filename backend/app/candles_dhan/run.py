@@ -17,7 +17,7 @@ from datetime import date, datetime, timedelta
 import numpy as np
 
 from app.candles_dhan.answers import AnswerError
-from app.candles_dhan.asker import WORKERS, Asker, Halt, Job, Outcome
+from app.candles_dhan.asker import BLOCKED_SECONDS, WORKERS, Asker, Halt, Job, Outcome
 from app.candles_dhan.client import INTRADAY
 from app.candles_dhan.due import due_works, lost_contracts
 from app.candles_dhan.fallback import ask_unserved
@@ -32,7 +32,7 @@ from app.candles_dhan.ist import at, ist_time
 from app.candles_dhan.names import index_names, spot_index
 from app.candles_dhan.order import Phase, Work, is_nightly
 from app.candles_dhan.pace import Pace
-from app.candles_dhan.sessions import OPENS, Sessions
+from app.candles_dhan.sessions import OPENS, ClosedHours, Sessions
 from app.candles_dhan.store import RECENTLY_DAYS, Store
 
 logger = logging.getLogger(__name__)
@@ -137,6 +137,7 @@ class Run:
         try:
             self._check_disk()
             self._learn_list(now)
+            self._check_account()
             whole = self._ask_first(session)
             fallen_back = False
             for work in self._works(now):
@@ -191,6 +192,8 @@ class Run:
         try:
             data = self._fetch_list()
             listing = self.store.save_list(now.date(), data, fetched_at=now.timestamp())
+        except ClosedHours as exc:
+            raise Halt("the market's hours begin", exc.until.timestamp()) from exc
         except (ListError, OSError) as exc:
             if newest is None:
                 raise Halt(
@@ -209,6 +212,19 @@ class Run:
         if listing.refused:
             example = listing.refused[0]
             self.note(f"{len(listing.refused)} rows of the list were refused, such as {example}")
+
+    def _check_account(self) -> None:
+        """Before a night is spent: is the token accepted, and the data plan active?"""
+        account = self._asker.account()
+        if account is None or account.data_plan is None:
+            self.note("Dhan's profile did not say whether the data plan is active; going on")
+        elif account.is_refused:
+            until = f", valid until {account.data_until}" if account.data_until else ""
+            raise Halt(
+                f"Dhan says the account's data plan is {account.data_plan!r}{until}: "
+                "it has to be renewed with Dhan",
+                self._clock() + BLOCKED_SECONDS,
+            )
 
     def _ask_first(self, session: date) -> bool:
         """NIFTY, before all else: does Dhan have the day yet? False: not, after an hour."""

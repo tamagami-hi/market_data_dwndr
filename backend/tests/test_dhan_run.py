@@ -21,7 +21,9 @@ from dhan_world import (
 from app.candles_dhan.asker import Job
 from app.candles_dhan.client import (
     INTRADAY,
+    Account,
     Blocked,
+    BlockWarning,
     RateLimited,
     Reply,
     ServerTrouble,
@@ -506,3 +508,98 @@ def test_the_report_counts_by_phase(bench):
 
     assert report.phases[Phase.EXPIRING] == {"asked": 9, "with candles": 9}
     assert report.phases[Phase.SPOTS] == {"asked": 2, "with candles": 2}
+
+
+# --- before a night starts, and when Dhan warns ------------------------------------------
+
+
+def test_a_data_plan_that_is_not_active_stops_the_night_before_the_first_question(bench):
+    b = bench()
+    b.dhan.account = lambda token: Account("Deactive", "2026-12-20 09:37:52.0")
+
+    report = b.run.once()
+
+    assert b.dhan.asked == []
+    assert "data plan" in report.stopped
+    assert "2026-12-20" in report.stopped
+    assert report.resume_at == b.clock.now + 3_600
+
+
+def test_an_account_dhan_says_nothing_clear_about_is_no_reason_to_lose_a_night(bench):
+    for silent in (Account(), ServerTrouble("HTTP 500"), RateLimited("HTTP 429")):
+        b = bench()
+
+        def said(token, silent=silent):
+            if isinstance(silent, Exception):
+                raise silent
+            return silent
+
+        b.dhan.account = said
+        report = b.run.once()
+        b.store.close()
+
+        assert report.stopped is None
+        assert any("profile" in note for note in report.notes)
+
+
+def test_a_token_the_profile_refuses_is_fetched_again_before_the_night(bench):
+    b = bench()
+
+    def said(token):
+        if token == "T0":
+            raise TokenRefused("HTTP 401")
+        return Account("Active")
+
+    b.dhan.account = said
+
+    assert b.run.once().stopped is None
+    assert b.keeper.refusals == ["T0"]
+
+
+def test_after_a_warning_of_a_block_nothing_is_sent_for_an_hour(bench):
+    b = bench()
+
+    def warn(ask, token):
+        if len(b.dhan.asked) == 3:
+            raise BlockWarning("HTTP 200, 805")
+
+    b.dhan.before = warn
+    report = b.run.once()
+
+    assert len(b.dhan.asked) == 3
+    assert "block the account" in report.stopped
+    assert report.resume_at == b.clock.now + 3_600
+
+    # Something else wakes the job before the hour is over.
+    b.clock.now += 1_800
+    assert "block the account" in b.run.once().stopped
+    assert len(b.dhan.asked) == 3
+
+    b.clock.now += 1_800
+    began = b.clock.now
+    assert b.run.once().stopped is None
+    assert (b.clock.now - began) / (len(b.dhan.asked) - 3) > 1.3  # four times slower
+
+
+def test_a_second_warning_the_same_day_ends_the_day(bench):
+    b = bench()
+
+    def warn(ask, token):
+        raise BlockWarning("HTTP 200, 805")
+
+    b.dhan.before = warn
+    b.clock.now = b.run.once().resume_at
+    report = b.run.once()
+
+    assert len(b.dhan.asked) == 2
+    assert report.resume_at == at(WED, "00:00")
+
+
+def test_the_list_is_not_fetched_either_in_the_markets_hours(bench):
+    b = bench(now=at(TUE, "11:00"))
+    b.run._fetch_list = lambda: Sessions().check_open(datetime.fromtimestamp(b.clock.now, IST))
+
+    report = b.run.once()
+
+    assert report.stopped == "the market's hours begin"
+    assert report.resume_at == at(TUE, "16:00")

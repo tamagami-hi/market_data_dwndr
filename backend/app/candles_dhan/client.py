@@ -1,5 +1,8 @@
 """One question to Dhan's candle endpoints, and what its refusals mean.
 
+Every request passes the door first, which is shut in the market's hours. It is here, and
+not only where the work is planned, so that no retry and no later caller can slip through.
+
 A refusal about the contract ("no data present") is an answer like any other and is kept.
 One about us (the token, the plan, the pace) or about Dhan's servers is raised, because
 the same question can be asked again.
@@ -8,6 +11,7 @@ the same question can be asked again.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
@@ -19,15 +23,18 @@ from app.token_service.client import USER_AGENT
 BASE_URL = "https://api.dhan.co/v2"
 INTRADAY = "/charts/intraday"
 ROLLING = "/charts/rollingoption"
+PROFILE = "/profile"
 ROLLING_DATA = ("open", "high", "low", "close", "volume", "oi", "strike")
 _SIDES = {"CE": "CALL", "PE": "PUT"}
 _WEEKLY_FLAG = "W"
 
 _TOKEN_CODES = frozenset({"DH-901", "807", "808", "809", "810"})
 _BLOCKED_CODES = frozenset({"DH-902", "DH-903", "806"})
-_RATE_CODES = frozenset({"DH-904", "RL001", "805"})
+_WARNING_CODE = "805"
+_RATE_CODES = frozenset({"DH-904", "RL001", _WARNING_CODE})
 _CONTRACT_CODES = frozenset({"DH-905", "DH-907", "811", "812", "813", "814"})
 _RATE_WORDS = "too many"
+_ACTIVE = "active"
 _OK, _UNAUTHORIZED, _TOO_MANY = 200, 401, 429
 # 88 days of minutes are about 3 MB.
 MAX_ANSWER_BYTES = 64 * 1_024 * 1_024
@@ -47,6 +54,10 @@ class Blocked(DhanError):
 
 class RateLimited(DhanError):
     """Too many requests from this user."""
+
+
+class BlockWarning(RateLimited):
+    """Code 805: Dhan may block the account if the requests go on."""
 
 
 class ServerTrouble(DhanError):
@@ -102,16 +113,38 @@ class Reply:
     refusal: str | None = None
 
 
+@dataclass(frozen=True)
+class Account:
+    """What Dhan says of the account. ``None``: nothing this job understands."""
+
+    data_plan: str | None = None
+    data_until: str | None = None
+
+    @property
+    def is_refused(self) -> bool:
+        return self.data_plan is not None and self.data_plan.strip().lower() != _ACTIVE
+
+
 class DhanClient:
-    def __init__(self, http: httpx.Client | None = None) -> None:
+    def __init__(self, door: Callable[[], None], http: httpx.Client | None = None) -> None:
+        """``door`` raises when nothing may be sent now."""
+        self._door = door
         self._http = http or _build_http()
 
     def ask(self, ask: Ask, token: str) -> Reply:
+        return self._send("POST", ask.path, token, ask.body)
+
+    def profile(self, token: str) -> Account:
+        """Whether the token is accepted and the data plan active. It is no data request."""
+        body = _parsed(self._send("GET", PROFILE, token).text)
+        said = body if isinstance(body, dict) else {}
+        return Account(_words(said.get("dataPlan")), _words(said.get("dataValidity")))
+
+    def _send(self, method: str, path: str, token: str, body: dict | None = None) -> Reply:
         headers = {"access-token": token, "Accept": "application/json", "User-Agent": USER_AGENT}
+        self._door()
         try:
-            with self._http.stream(
-                "POST", BASE_URL + ask.path, json=ask.body, headers=headers
-            ) as response:
+            with self._http.stream(method, BASE_URL + path, json=body, headers=headers) as response:
                 text = _read(response).decode("utf-8")
         except (httpx.HTTPError, UnicodeDecodeError) as exc:
             raise ServerTrouble(f"no answer ({type(exc).__name__})") from None
@@ -142,6 +175,8 @@ def _judged(status: int, text: str) -> Reply:
         return Reply(text)
     code = _error_code(body or {})
     said = f"HTTP {status}, {code or 'no code'}"
+    if code == _WARNING_CODE:
+        raise BlockWarning(said)
     if status == _TOO_MANY or code in _RATE_CODES or _speaks_of_pace(body or {}):
         raise RateLimited(said)
     if code in _BLOCKED_CODES:
@@ -155,6 +190,10 @@ def _judged(status: int, text: str) -> Reply:
         # last evening it may be the only copy there will ever be.
         return Reply(text)
     raise ServerTrouble(said)
+
+
+def _words(value: object) -> str | None:
+    return value if isinstance(value, str) and value.strip() else None
 
 
 def _parsed(text: str) -> object:

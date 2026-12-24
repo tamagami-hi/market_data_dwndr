@@ -4,7 +4,7 @@ serve     run every evening and weekend, as the container does
 plan      the dry run: what the next session would ask; no account, nothing asked
 trial     a small or whole night into a folder of its own, compared with FYERS
 compare   a trial day against FYERS' files of the same day
-status    the last run in a few lines
+status    the last run in a few lines, and whether the week is complete
 """
 
 from __future__ import annotations
@@ -40,10 +40,11 @@ from app.candles_dhan.pace import Pace
 from app.candles_dhan.report import as_json, as_text
 from app.candles_dhan.run import Run
 from app.candles_dhan.service import Service
-from app.candles_dhan.sessions import Sessions
+from app.candles_dhan.sessions import ClosedHours
 from app.candles_dhan.settings import CandleSettings
 from app.candles_dhan.store import STATE, Store, StoreError
 from app.candles_dhan.token import TokenKeeper
+from app.candles_dhan.week import last_weeks, together, week_of
 from app.token_service.client import TokenRequest
 
 logger = logging.getLogger("candles_dhan")
@@ -80,8 +81,9 @@ OK, NOT_DONE, REFUSED = 0, 1, 2
 class Tools:
     """What the commands reach the world with; the tests bring their own."""
 
-    fetch_list: Callable[[], bytes] = fetch_list
-    client: Callable[[], object] = DhanClient
+    # Both are given the door that is shut in the market's hours.
+    fetch_list: Callable[[Callable[[], None]], bytes] = fetch_list
+    client: Callable[[Callable[[], None]], object] = DhanClient
     keeper: Callable[[TokenRequest, Path], object] = TokenKeeper
     clock: Callable[[], float] = time.time
     sleep: Callable[[float], object] | None = None
@@ -162,9 +164,12 @@ def _serve(options, settings: CandleSettings, tools: Tools) -> int:
         service = Service(
             run,
             run.keeper,
-            Sessions(settings.holidays),
+            settings.sessions,
             root / LAST_RUN,
             waiting=lambda: builder.waiting,
+            week=lambda: week_of(
+                store, settings.sessions, ist_time(tools.clock()), waiting=builder.waiting
+            ),
             clock=tools.clock,
             sleep=tools.wait,
             say=tools.say,
@@ -180,15 +185,29 @@ def _serve(options, settings: CandleSettings, tools: Tools) -> int:
 def _plan(options, settings: CandleSettings, tools: Tools) -> int:
     now = options.at.replace(tzinfo=IST) if options.at else ist_time(tools.clock())
     try:
-        data = options.list.read_bytes() if options.list else tools.fetch_list()
         with tempfile.TemporaryDirectory() as folder:
             _copy_index(settings.dhan_candles_path, Path(folder))
             with Store(Path(folder)) as store:
-                store.save_list(now.date(), data)
-                tools.say(dry_run(store, Sessions(settings.holidays), now))
+                _learn_list(options, settings, tools, store, now.date())
+                tools.say(dry_run(store, settings.sessions, now))
     except (ListError, OSError) as exc:
         raise Refused(f"Dhan's instrument list could not be read ({exc})") from exc
     return OK
+
+
+def _learn_list(options, settings: CandleSettings, tools: Tools, store: Store, today: date) -> None:
+    """Dhan's list for the dry run: from disk, its public one, or the job's own."""
+    try:
+        data = (
+            options.list.read_bytes() if options.list else tools.fetch_list(_door(settings, tools))
+        )
+    except ClosedHours as exc:
+        newest = store.newest_list()
+        if newest is None:
+            raise Refused(f"{exc}, not even Dhan's list; give one from disk with --list") from exc
+        tools.say(f"{exc}: counted with the list of {newest}")
+        return
+    store.save_list(today, data)
 
 
 def _trial(options, settings: CandleSettings, tools: Tools) -> int:
@@ -199,7 +218,7 @@ def _trial(options, settings: CandleSettings, tools: Tools) -> int:
     request = settings.token_request()
     if request is None:
         raise Refused(f"{', '.join(ACCOUNT_NAMES)} are not set: the trial needs the account")
-    sessions = Sessions(settings.holidays)
+    sessions = settings.sessions
     # Some days back, so that there are days FYERS has written to compare with.
     since = options.since or sessions.sessions_back(ist_time(tools.clock()), TRIAL_SESSIONS_BACK)
     with asking(root), Store(into) as store:
@@ -237,7 +256,11 @@ def _compare(options, settings: CandleSettings, tools: Tools) -> int:
 
 def _status(options, settings: CandleSettings, tools: Tools) -> int:
     kept = read_json(settings.dhan_candles_path / LAST_RUN)
-    tools.say(as_text(kept) if kept else "The candle job has not run yet.")
+    if kept is None:
+        tools.say("The candle job has not run yet.")
+    else:
+        tools.say(as_text({**kept, "week": None}))
+        tools.say(_weeks(settings, tools, kept.get("waiting", [])))
     if settings.token_request() is None:
         tools.say(f"{', '.join(ACCOUNT_NAMES)} are not set.")
     if settings.dhan_candles_from is None:
@@ -245,6 +268,15 @@ def _status(options, settings: CandleSettings, tools: Tools) -> int:
     else:
         tools.say(f"It writes day files from {settings.dhan_candles_from}.")
     return OK
+
+
+def _weeks(settings: CandleSettings, tools: Tools, waiting: list[str]) -> str:
+    """This week and the last, counted now: a run of many hours may be under way."""
+    with tempfile.TemporaryDirectory() as folder:
+        _copy_index(settings.dhan_candles_path, Path(folder))
+        with Store(Path(folder)) as store:
+            now = ist_time(tools.clock())
+            return together(last_weeks(store, settings.sessions, now, waiting=waiting))
 
 
 # --- their parts ------------------------------------------------------------------------------
@@ -272,13 +304,13 @@ def _run(
     *,
     only: Callable[[Work], Work | None] | None = None,
 ) -> Run:
-    today = ist_day(tools.clock())
+    today, door = ist_day(tools.clock()), _door(settings, tools)
     return Run(
         store,
-        tools.client(),
+        tools.client(door),
         tools.keeper(request, settings.dhan_candles_path / HOLD),
-        Sessions(settings.holidays),
-        fetch_list=tools.fetch_list,
+        settings.sessions,
+        fetch_list=lambda: tools.fetch_list(door),
         files=builder,
         pace=Pace({today: store.requests(today)}, clock=tools.clock, sleep=tools.wait),
         only=only,
@@ -286,6 +318,11 @@ def _run(
         sleep=tools.sleep,
         say=tools.say,
     )
+
+
+def _door(settings: CandleSettings, tools: Tools) -> Callable[[], None]:
+    """What every request passes: it raises ``ClosedHours`` in the market's hours."""
+    return lambda: settings.sessions.check_open(ist_time(tools.clock()))
 
 
 def _builder(

@@ -322,26 +322,30 @@ class Store(Catalogue):
                 [(*key_of(item), day.isoformat()) for item, day in settled],
             )
 
-    def expired_unheld(
-        self, first: date, before: date, *, given_up_after: int | None = None
-    ) -> list[Instrument]:
-        """Contracts whose last day fell in the range and was not answered. Those that
-        failed on ``given_up_after`` sessions are left out."""
+    def expired(self, first: date, before: date, *, also: str = "") -> list[Instrument]:
+        """Contracts whose last day fell in the range, each in its last form."""
         rows = self._db.execute(
             f"""SELECT {FIELDS} FROM instrument AS i WHERE expiry >= ? AND expiry < ?
-            AND NOT EXISTS (
-                SELECT 1 FROM held WHERE held.segment = i.segment
-                AND held.security = i.security AND held.expiry = i.expiry
-                AND held.upto >= i.expiry)
             AND last_listed = (
                 SELECT max(last_listed) FROM instrument AS other
                 WHERE other.segment = i.segment AND other.security = i.security)
-            AND (SELECT count(*) FROM failure AS f WHERE f.segment = i.segment
-                AND f.security = i.security AND f.expiry = i.expiry) < ?
-            ORDER BY segment, security""",
-            (first.isoformat(), before.isoformat(), given_up_after or 1_000_000),
+            {also} ORDER BY segment, security""",
+            (first.isoformat(), before.isoformat()),
         )
         return [instrument_of(row) for row in rows]
+
+    def expired_unheld(
+        self, first: date, before: date, *, given_up_after: int = 1_000_000
+    ) -> list[Instrument]:
+        """Those whose last day was not answered. The ones that failed on
+        ``given_up_after`` sessions are left out."""
+        unanswered = f"""AND NOT EXISTS (
+                SELECT 1 FROM held WHERE held.segment = i.segment
+                AND held.security = i.security AND held.expiry = i.expiry
+                AND held.upto >= i.expiry)
+            AND (SELECT count(*) FROM failure AS f WHERE f.segment = i.segment
+                AND f.security = i.security AND f.expiry = i.expiry) < {given_up_after:d}"""
+        return self.expired(first, before, also=unanswered)
 
     def note_unserved(self, item: Instrument) -> None:
         with self._db:
@@ -375,6 +379,13 @@ class Store(Catalogue):
         )
         return row is not None and row[0] == _RESCUED
 
+    def rescued(self) -> set[tuple[str, str, str, date]]:
+        """The expiries whose last day came from the fallback."""
+        rows = self._db.execute(
+            "SELECT segment, exchange, name, expiry FROM unserved WHERE settled = ?", (_RESCUED,)
+        )
+        return {(*row[:3], date.fromisoformat(row[3])) for row in rows}
+
     # --- failures and the day's count -------------------------------------------------
 
     def note_failure(self, item: Instrument, session: date) -> None:
@@ -383,6 +394,10 @@ class Store(Catalogue):
                 "INSERT OR IGNORE INTO failure VALUES (?, ?, ?, ?)",
                 (*key_of(item), session.isoformat()),
             )
+
+    def failed(self) -> set[Key]:
+        """Whoever could not be asked since it last answered."""
+        return set(self._db.execute("SELECT DISTINCT segment, security, expiry FROM failure"))
 
     def failures(self, item: Instrument) -> int:
         """On how many sessions it could not be asked since it last answered."""

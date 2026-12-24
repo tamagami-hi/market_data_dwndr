@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from app.candles_dhan.ist import ist_time
 from app.candles_dhan.run import Report
+from app.candles_dhan.week import Week, text_of
+from app.candles_dhan.week import as_json as week_json
 
 _MOST_NAMES = 8
 
 
-def as_json(report: Report, waiting: list[str]) -> dict:
+def as_json(report: Report, waiting: list[str], week: Week | None = None) -> dict:
     return {
         "session": str(report.session),
         "mcx_day": str(report.mcx_day),
@@ -29,6 +31,7 @@ def as_json(report: Report, waiting: list[str]) -> dict:
         "waiting": waiting,
         "stopped": report.stopped,
         "resume_at": ist_time(report.resume_at).isoformat() if report.resume_at else None,
+        "week": week_json(week) if week else None,
     }
 
 
@@ -59,4 +62,6 @@ def as_text(kept: dict) -> str:
     if kept["odd"]:
         lines.append(f"Odd candles left out: {kept['odd']}")
     lines += [f"Note: {note}" for note in kept["notes"]]
+    if kept.get("week"):
+        lines.append(text_of(kept["week"]))
     return "\n".join(lines)

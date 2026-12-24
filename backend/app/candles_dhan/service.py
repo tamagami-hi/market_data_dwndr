@@ -19,6 +19,7 @@ from app.candles_dhan.report import as_json, as_text
 from app.candles_dhan.run import Report
 from app.candles_dhan.sessions import MCX_OVER, OPENS, TOKEN_AT, Sessions
 from app.candles_dhan.token import NoToken
+from app.candles_dhan.week import Week
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +36,7 @@ class Service:
         report_path: Path,
         *,
         waiting: Callable[[], list[str]],
+        week: Callable[[], Week | None] = lambda: None,
         clock: Callable[[], float] = time.time,
         sleep: Callable[[float], object] = time.sleep,
         say: Callable[[str], None] = logger.info,
@@ -44,11 +46,13 @@ class Service:
         self._sessions = sessions
         self._report_path = report_path
         self._waiting = waiting
+        self._week = week
         self._clock = clock
         self._sleep = sleep
         self._say = say
         # A fresh start fetches its token when it first needs one.
         self._token_day = self._last_token_day()
+        self._token_again: float | None = None
 
     def forever(self, stopping: Callable[[], bool]) -> None:
         while not stopping():
@@ -61,7 +65,7 @@ class Service:
         self._renew_token()
         now = self._now()
         if self._sessions.is_quiet(now):
-            return self._sessions.may_ask_from(now).timestamp()
+            return self._first_of([self._sessions.may_ask_from(now).timestamp()])
         self._run.deadline = self._next_token_time()
         try:
             report = self._run.once()
@@ -75,10 +79,15 @@ class Service:
         moments = [self._next_token_time(), *self._closings()]
         if report.resume_at is not None:
             moments.append(report.resume_at)
-        return max(min(moments), self._clock() + LEAST_WAIT_SECONDS)
+        return self._first_of(moments)
+
+    def _first_of(self, moments: list[float]) -> float:
+        """The first moment of these, or when the token service said to try again."""
+        again = [self._token_again] if self._token_again is not None else []
+        return max(min([*moments, *again]), self._clock() + LEAST_WAIT_SECONDS)
 
     def _tell(self, report: Report, resume_at: float | None) -> None:
-        kept = as_json(replace(report, resume_at=resume_at), self._waiting())
+        kept = as_json(replace(report, resume_at=resume_at), self._waiting(), self._week())
         self._say(as_text(kept))
         try:
             write_json(self._report_path, kept)
@@ -86,15 +95,19 @@ class Service:
             self._say(f"the report could not be written ({exc})")
 
     def _renew_token(self) -> None:
-        """At 08:31:37 each morning, by when the account has been logged in."""
+        """At 08:31:37 every morning, and again when the service said to: a token is not
+        a download, so the market's hours do not matter. A refused code is not repeated."""
         day = self._last_token_day()
-        if day == self._token_day:
+        is_time_again = self._token_again is not None and self._clock() >= self._token_again
+        if day == self._token_day and not is_time_again:
             return
-        self._token_day = day
+        self._token_day, self._token_again = day, None
         try:
             self._keeper.renew()
         except NoToken as exc:
-            self._say(f"no Dhan token this morning ({exc}); asked for again when it is needed")
+            self._token_again = exc.retry_at
+            when = f"at {ist_time(exc.retry_at):%H:%M:%S}" if exc.retry_at else "when it is needed"
+            self._say(f"no Dhan token ({exc}); asked for again {when}")
 
     def _last_token_day(self) -> date:
         now = self._now()

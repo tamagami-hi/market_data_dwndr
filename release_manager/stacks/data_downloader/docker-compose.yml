@@ -137,6 +137,7 @@ services:
       DHAN_CANDLES_PATH: /srv/data/DATA_DOWNLOADER/OHLC
       DHAN_CANDLES_FROM: ${DHAN_CANDLES_FROM:-}
       MARKET_HOLIDAYS: ${MARKET_HOLIDAYS:-}
+      MARKET_SPECIAL_SESSIONS: ${MARKET_SPECIAL_SESSIONS:-}
     volumes:
       - type: bind
         source: /srv/data/DATA_DOWNLOADER/OHLC

@@ -91,11 +91,15 @@ def test_a_bad_value_is_refused_without_showing_it(monkeypatch, bad):
 
 def test_dates_are_read(monkeypatch):
     settings = _settings(
-        monkeypatch, DHAN_CANDLES_FROM="2027-01-02", MARKET_HOLIDAYS="2026-12-25, 2027-01-26"
+        monkeypatch,
+        DHAN_CANDLES_FROM="2027-01-02",
+        MARKET_HOLIDAYS="2026-12-25, 2027-01-26",
+        MARKET_SPECIAL_SESSIONS="2027-01-31",
     )
 
     assert settings.dhan_candles_from == date(2027, 1, 2)
-    assert settings.holidays == {date(2026, 12, 25), date(2027, 1, 26)}
+    assert settings.sessions.holidays == {date(2026, 12, 25), date(2027, 1, 26)}
+    assert settings.sessions.special == {date(2027, 1, 31)}
 
 
 def test_the_backend_ignores_a_bad_dhan_value_so_capture_always_starts(monkeypatch, tmp_path):

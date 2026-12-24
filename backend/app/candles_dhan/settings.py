@@ -13,6 +13,7 @@ from typing import Annotated
 from pydantic import AnyHttpUrl, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+from app.candles_dhan.sessions import Sessions
 from app.token_service.client import (
     TOKEN_BROKER_HOST_SUFFIX,
     TOKEN_PATH,
@@ -59,6 +60,9 @@ class CandleSettings(BaseSettings):
         ),
     )
     market_holidays: Annotated[tuple[date, ...], NoDecode] = Field(default=())
+    market_special_sessions: Annotated[tuple[date, ...], NoDecode] = Field(
+        default=(), description="Weekends and holidays on which the exchange trades all the same"
+    )
 
     @field_validator("*", mode="before")
     @classmethod
@@ -68,7 +72,7 @@ class CandleSettings(BaseSettings):
             return cls.model_fields[info.field_name].default
         return value.strip() if isinstance(value, str) else value
 
-    @field_validator("market_holidays", mode="before")
+    @field_validator("market_holidays", "market_special_sessions", mode="before")
     @classmethod
     def _split_dates(cls, value: object) -> object:
         if not isinstance(value, str):
@@ -104,8 +108,8 @@ class CandleSettings(BaseSettings):
         return self
 
     @property
-    def holidays(self) -> frozenset[date]:
-        return frozenset(self.market_holidays)
+    def sessions(self) -> Sessions:
+        return Sessions(frozenset(self.market_holidays), frozenset(self.market_special_sessions))
 
     def token_request(self) -> TokenRequest | None:
         """What to send the token API, or ``None`` when no Dhan account is set."""

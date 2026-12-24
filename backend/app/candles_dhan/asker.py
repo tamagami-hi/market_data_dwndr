@@ -15,8 +15,10 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from app.candles_dhan.client import (
+    Account,
     Ask,
     Blocked,
+    BlockWarning,
     RateLimited,
     Reply,
     ServerTrouble,
@@ -25,8 +27,8 @@ from app.candles_dhan.client import (
 from app.candles_dhan.instruments import Instrument
 from app.candles_dhan.ist import DAY, at, day_start, ist_day, ist_time
 from app.candles_dhan.order import first_day, windows
-from app.candles_dhan.pace import EVENING_SHARE, DayIsFull, EveningsShare, Pace
-from app.candles_dhan.sessions import OPENS, Sessions
+from app.candles_dhan.pace import EVENING_SHARE, MUCH_SLOWER, DayIsFull, EveningsShare, Pace
+from app.candles_dhan.sessions import OPENS, ClosedHours, Sessions
 from app.candles_dhan.store import Held
 from app.candles_dhan.token import NoToken
 
@@ -42,6 +44,8 @@ MOST_PACE_REFUSALS = 5
 MOST_TOKEN_WAITS = 6
 MOST_TOKENS_REFUSED = 2
 BLOCKED_SECONDS = 60 * 60.0
+# After Dhan warned of a block. A second warning the same day ends the day.
+WARNED_SECONDS = 60 * 60.0
 
 
 class Halt(Exception):
@@ -107,11 +111,13 @@ class Asker:
         self._sleep = sleep or self._stop.wait
         self._workers = workers
         self._halt: Halt | None = None
-        self._token_lock = threading.Lock()
+        self._token_lock, self._warning_lock = threading.Lock(), threading.Lock()
         self._last_refused: str | None = None
         self._refused_in_a_row = 0
         self._down_in_a_row = 0
         self._can_wait = False
+        self._warning: Halt | None = None
+        self._warned_on: date | None = None
         # When the run has to end for something else, in epoch seconds.
         self.deadline: float | None = None
 
@@ -150,6 +156,21 @@ class Asker:
         if self._halt is not None:
             raise self._halt
 
+    def account(self) -> Account | None:
+        """What Dhan says of the account, or ``None`` when it does not say."""
+        while True:
+            token = self._token()
+            try:
+                found = self._send(self._client.profile, token)
+            except TokenRefused as exc:
+                self._refused(token, exc)
+            except (RateLimited, ServerTrouble) as exc:
+                logger.warning("Dhan's profile call: %s", exc)
+                return None
+            else:
+                self._refused_in_a_row = 0
+                return found
+
     def _work(self, job: Job) -> Outcome:
         answers: list[Answered] = []
         sent: dict[date, int] = {}
@@ -171,17 +192,11 @@ class Asker:
             today = ist_day(self._clock())
             sent[today] = sent.get(today, 0) + 1
             try:
-                reply = self._client.ask(ask, token)
+                reply = self._send(self._client.ask, ask, token)
             except RateLimited as exc:
                 self._too_fast(exc)
             except TokenRefused as exc:
                 self._refused(token, exc)
-            except Blocked as exc:
-                raise Halt(
-                    f"Dhan does not let this account use its data ({exc}): "
-                    "is the data plan active?",
-                    self._clock() + BLOCKED_SECONDS,
-                ) from exc
             except ServerTrouble:
                 if tries == len(RETRY_SECONDS):
                     raise
@@ -190,6 +205,20 @@ class Asker:
             else:
                 self._refused_in_a_row = self._down_in_a_row = 0
                 return Answered(ask, reply, int(self._clock()))
+
+    def _send(self, call: Callable, *given: object):
+        """One request. What ends the run for whoever sent it becomes a halt here."""
+        try:
+            return call(*given)
+        except ClosedHours as exc:
+            raise Halt("the market's hours begin", exc.until.timestamp()) from exc
+        except BlockWarning as exc:
+            raise self._warned(exc) from exc
+        except Blocked as exc:
+            raise Halt(
+                f"Dhan does not let this account use its data ({exc}): is the data plan active?",
+                self._clock() + BLOCKED_SECONDS,
+            ) from exc
 
     def _turn(self) -> None:
         self._check()
@@ -210,8 +239,12 @@ class Asker:
             raise Halt("asked to stop")
         if self._halt is not None:
             raise self._halt
-        if self._sessions.is_quiet(ist_time(self._clock())):
-            raise Halt("the market's hours begin")
+        now = ist_time(self._clock())
+        if self._sessions.is_quiet(now):
+            until = self._sessions.may_ask_from(now)
+            raise Halt("the market's hours begin", until.timestamp())
+        if self._warning is not None and self._clock() < self._warning.resume_at:
+            raise self._warning
         if self.deadline is not None and self._clock() >= self.deadline:
             raise Halt("the morning's token is due", self.deadline)
 
@@ -247,6 +280,23 @@ class Asker:
             now = ist_time(self._clock())
             hour = now.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1, minutes=1)
             raise Halt(f"too many requests for Dhan, {times} times", hour.timestamp()) from exc
+
+    def _warned(self, exc: BlockWarning) -> Halt:
+        """Nothing more is sent for an hour, and after a second warning not this day."""
+        with self._warning_lock:
+            now = self._clock()
+            if self._warning is not None and now < self._warning.resume_at:
+                return self._warning  # another worker's question of the same moment
+            today = ist_day(now)
+            is_second = self._warned_on == today
+            self._warned_on = today
+            self._pace.slow_down(MUCH_SLOWER)
+            self._warning = Halt(
+                f"Dhan warns that it may block the account ({exc})"
+                + (", for the second time today" if is_second else ""),
+                day_start(today + DAY) if is_second else now + WARNED_SECONDS,
+            )
+            return self._warning
 
     def _note_down(self, trouble: str) -> None:
         self._down_in_a_row += 1

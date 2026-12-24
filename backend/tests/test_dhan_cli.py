@@ -49,14 +49,18 @@ class Bench:
         self.fetched = 0
         self.tools = Tools(
             fetch_list=self._fetch,
-            client=lambda: self.dhan,
+            client=self._client,
             keeper=lambda request, hold: FakeKeeper(),
             clock=self.clock,
             sleep=self.clock.sleep,
             say=self.said.append,
         )
 
-    def _fetch(self):
+    def _client(self, door):
+        return self.dhan
+
+    def _fetch(self, door):
+        door()
         self.fetched += 1
         return listing(market.dhan_rows(MON)).encode()
 
@@ -69,7 +73,7 @@ class Bench:
 
 
 def test_the_dry_run_needs_no_account_and_leaves_no_trace(tmp_path):
-    bench = Bench(at(MON, "11:00"))
+    bench = Bench(at(MON, "17:00"))
 
     assert bench.run("plan") == 0
 
@@ -141,7 +145,7 @@ def test_the_trial_waits_for_a_moment_that_is_near_and_gives_up_on_one_that_is_n
     assert bench.run("trial") == 1
 
     assert "market's hours" in bench.text
-    assert bench.dhan.asked == []
+    assert (bench.fetched, bench.dhan.asked) == (0, [])
 
 
 def test_the_trial_never_writes_into_the_folder_strategyspace_reads(tmp_path, account):
@@ -198,6 +202,22 @@ def test_the_service_runs_an_evening_and_status_tells_it(tmp_path, monkeypatch, 
     assert bench.run("status") == 0
     assert "Dhan candles for 2026-12-28" in bench.text
     assert f"files from {MON}" in bench.text
+    assert "Week of 28 December, to Monday 28" in bench.text
+    kept = json.loads((tmp_path / "ohlc/_state/dhan/last-run.json").read_text())
+    assert kept["week"]["due"] >= kept["week"]["held"] > 0
+
+
+def test_the_status_counts_the_week_beside_a_job_that_is_running(tmp_path, account):
+    bench = Bench(at(MON, "16:05"))
+    rounds = iter([False, True])
+    bench.tools.stopping = lambda: next(rounds)
+    bench.run("serve")
+    bench.said.clear()
+
+    with Store(tmp_path / "ohlc"):  # the running job holds the store
+        assert bench.run("status") == 0
+
+    assert bench.text.count("Week of") == 1
 
 
 def test_status_before_the_first_run_says_so_and_names_what_is_missing():
@@ -239,3 +259,33 @@ def test_the_report_file_holds_no_secret(tmp_path, monkeypatch, account):
         assert secret not in text
     assert json.loads((tmp_path / "ohlc/_state/dhan/last-run.json").read_text())["asked"] > 0
     assert datetime.fromtimestamp(bench.clock.now, IST).date() >= date(2026, 12, 28)
+
+
+def test_in_market_hours_the_dry_run_counts_with_the_jobs_own_list(tmp_path):
+    bench = Bench(at(MON, "11:00"))
+    with Store(tmp_path / "ohlc") as store:
+        store.save_list(MON, listing(market.dhan_rows(MON)).encode())
+
+    assert bench.run("plan") == 0
+
+    assert bench.fetched == 0
+    assert f"with the list of {MON}" in bench.text
+    assert "nearest expiries" in bench.text
+
+
+def test_in_market_hours_without_a_list_the_dry_run_says_what_to_do():
+    bench = Bench(at(MON, "11:00"))
+
+    assert bench.run("plan") == 2
+
+    assert bench.fetched == 0
+    assert "--list" in bench.text
+
+
+def test_a_special_session_named_in_the_settings_is_a_trading_day(monkeypatch, account):
+    monkeypatch.setenv("MARKET_SPECIAL_SESSIONS", "2027-01-31")
+    bench = Bench(at("2027-01-31", "11:00"))
+
+    assert bench.run("trial") == 1
+
+    assert (bench.fetched, bench.dhan.asked) == (0, [])

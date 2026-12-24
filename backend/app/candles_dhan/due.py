@@ -8,7 +8,7 @@ from app.candles_dhan.catalogue import key_of
 from app.candles_dhan.instruments import INDEX, MCX_SEGMENT, Instrument
 from app.candles_dhan.names import index_names
 from app.candles_dhan.order import Work, plan
-from app.candles_dhan.sessions import MCX_OVER, OPENS, SATURDAY, Sessions
+from app.candles_dhan.sessions import MCX_OVER, OPENS, Sessions
 from app.candles_dhan.store import GIVEN_UP_AFTER, Store
 
 # How long a contract that expired unheld is still asked for.
@@ -22,10 +22,10 @@ def due_works(
     contracts were already asked."""
     session, mcx_day = sessions.last_closed(now), sessions.last_mcx_closed(now)
     today = now.date()
-    is_mcx_evening = today.weekday() < SATURDAY and OPENS <= now.time() < MCX_OVER
+    is_mcx_evening = sessions.is_mcx_day(today) and OPENS <= now.time() < MCX_OVER
     return plan(
         [
-            *(i for i in store.instruments(session) if i.segment != MCX_SEGMENT and _is_named(i)),
+            *(i for i in store.instruments(session) if i.segment != MCX_SEGMENT and is_named(i)),
             *(i for i in store.instruments(mcx_day) if i.segment == MCX_SEGMENT),
         ],
         store.held_all(),
@@ -33,18 +33,18 @@ def due_works(
         mcx_day=mcx_day,
         evening_of=today if is_mcx_evening and early_done != today else None,
         finish=sessions.is_before_a_break(session),
-        late=_late(store, session, mcx_day),
+        late=late_contracts(store, session, mcx_day),
     )
 
 
-def _is_named(item: Instrument) -> bool:
+def is_named(item: Instrument) -> bool:
     """An index without a spelling has no file to go to, so it is not asked for."""
     return item.kind != INDEX or (item.exchange, item.name) in index_names()
 
 
 def lost_contracts(store: Store, session: date, mcx_day: date) -> list[Instrument]:
     """Contracts whose last day was never answered and is not asked for any more."""
-    still = {key_of(item) for item in _late(store, session, mcx_day)}
+    still = {key_of(item) for item in late_contracts(store, session, mcx_day)}
     first = min(session, mcx_day) - timedelta(days=2 * LATE_DAYS)
     return [
         item
@@ -55,7 +55,8 @@ def lost_contracts(store: Store, session: date, mcx_day: date) -> list[Instrumen
     ]
 
 
-def _late(store: Store, session: date, mcx_day: date) -> list[Instrument]:
+def late_contracts(store: Store, session: date, mcx_day: date) -> list[Instrument]:
+    """Contracts that expired unheld and are still asked for."""
     first = min(session, mcx_day) - timedelta(days=LATE_DAYS)
     return [
         i

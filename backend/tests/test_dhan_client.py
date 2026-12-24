@@ -9,8 +9,10 @@ import httpx
 import pytest
 
 from app.candles_dhan.client import (
+    Account,
     Ask,
     Blocked,
+    BlockWarning,
     DhanClient,
     RateLimited,
     ServerTrouble,
@@ -33,7 +35,8 @@ def _client(answer) -> tuple[DhanClient, list[httpx.Request]]:
             raise answer
         return answer
 
-    return DhanClient(http=httpx.Client(transport=httpx.MockTransport(respond))), sent
+    http = httpx.Client(transport=httpx.MockTransport(respond))
+    return DhanClient(lambda: None, http=http), sent
 
 
 def _json(body, status=200) -> httpx.Response:
@@ -86,7 +89,7 @@ def test_the_answer_is_kept_word_for_word():
         (_json({"errorCode": "DH-903"}, 400), Blocked),
         (_json({"errorType": "Rate_Limit", "errorCode": "DH-904"}, 429), RateLimited),
         (_json({"errorCode": "RL001", "errorType": "RATE_LIMIT_ERROR"}), RateLimited),
-        (_json({"data": {"805": "Too many requests"}, "status": "failed"}, 200), RateLimited),
+        (_json({"data": {"805": "Too many requests"}, "status": "failed"}, 200), BlockWarning),
         (_json({"errorCode": "DH-905", "errorMessage": "Too many requests"}, 400), RateLimited),
         (httpx.Response(429, text="slow down"), RateLimited),
         (_json({"errorCode": "DH-908"}, 500), ServerTrouble),
@@ -167,3 +170,40 @@ def test_an_expired_option_is_asked_by_its_distance_from_the_money():
         "fromDate": "2026-12-29",
         "toDate": "2026-12-30",
     }
+
+
+def test_the_profile_tells_the_data_plan_and_is_no_candle_request():
+    client, sent = _client(
+        _json({"dhanClientId": "1", "dataPlan": "Active", "dataValidity": "2027-12-05 09:37:52.0"})
+    )
+
+    account = client.profile("JWT")
+
+    [request] = sent
+    assert (request.method, str(request.url)) == ("GET", "https://api.dhan.co/v2/profile")
+    assert (request.headers["access-token"], request.content) == ("JWT", b"")
+    assert account == Account("Active", "2027-12-05 09:37:52.0")
+    assert not account.is_refused
+
+
+@pytest.mark.parametrize(
+    ("body", "refused"),
+    [
+        ({"dataPlan": "Deactive"}, True),
+        ({"dataPlan": "active "}, False),
+        ({"dataPlan": True}, False),  # not a form this job knows
+        ({"status": "success"}, False),
+        (["Active"], False),
+    ],
+)
+def test_only_a_plain_no_about_the_plan_counts_as_one(body, refused):
+    client, _ = _client(_json(body))
+
+    assert client.profile("JWT").is_refused is refused
+
+
+def test_a_token_the_profile_does_not_accept_is_a_refused_token():
+    client, _ = _client(_json({"errorCode": "DH-901"}, 401))
+
+    with pytest.raises(TokenRefused):
+        client.profile("JWT")

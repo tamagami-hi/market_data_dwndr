@@ -19,6 +19,7 @@ PER_DAY = 80_000
 EVENING_SHARE = 60_000
 REFUSED_WAIT_SECONDS = 60.0
 SLOWER = 1.5
+MUCH_SLOWER = 4.0
 
 
 class DayIsFull(Exception):
@@ -71,14 +72,14 @@ class Pace:
         if turn > now:
             self._sleep(turn - now)
 
-    def slow_down(self) -> int:
+    def slow_down(self, by: float = SLOWER) -> int:
         """Dhan refused for pace: wait, then ask more slowly. How often that has happened."""
         with self._lock:
             now = self._clock()
             # The workers' refusals of one moment are one refusal.
             if now >= self._waiting_until:
                 self._refusals += 1
-                self._gap *= SLOWER
+                self._gap *= by
                 self._waiting_until = now + REFUSED_WAIT_SECONDS
                 self._next = self._waiting_until
             return self._refusals

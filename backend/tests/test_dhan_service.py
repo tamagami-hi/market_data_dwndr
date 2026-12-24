@@ -36,22 +36,22 @@ class FakeRun:
 
 
 class FakeKeeper:
-    def __init__(self, clock, failure=None):
+    def __init__(self, clock):
         self.clock = clock
-        self.failure = failure
+        self.failures = []
         self.renewed: list[str] = []
 
     def renew(self):
         self.renewed.append(datetime.fromtimestamp(self.clock.now, IST).strftime("%a %H:%M:%S"))
-        if self.failure:
-            raise self.failure
+        if self.failures:
+            raise self.failures.pop(0)
 
 
 class Desk:
-    def __init__(self, root, now, *reports, failure=None):
+    def __init__(self, root, now, *reports):
         self.clock = Clock(now)
         self.run = FakeRun(self.clock, *reports)
-        self.keeper = FakeKeeper(self.clock, failure)
+        self.keeper = FakeKeeper(self.clock)
         self.said: list[str] = []
         self.root = root
         self.service = Service(
@@ -109,14 +109,37 @@ def test_a_run_is_told_to_end_for_the_mornings_token(tmp_path):
     assert desk.run.deadline == at(TUE, "08:31") + 37
 
 
-def test_a_token_that_does_not_come_in_the_morning_is_not_the_end(tmp_path):
-    failure = NoToken("the service has none yet", at(TUE, "08:36"))
-    desk = Desk(tmp_path, at(TUE, "08:30"), failure=failure)
+def test_a_token_that_is_not_there_yet_is_asked_for_when_the_service_said(tmp_path):
+    desk = Desk(tmp_path, at(TUE, "08:30"))
+    desk.keeper.failures = [
+        NoToken("the service has none yet", at(TUE, "08:41")),
+        NoToken("the service has none yet", at(TUE, "09:20")),  # in the market's hours
+    ]
 
     desk.until(TUE, "16:10")
 
+    assert desk.keeper.renewed == ["Tue 08:31:37", "Tue 08:41:00", "Tue 09:20:00"]
     assert desk.run.begun[-1] == "Tue 16:00"
+    assert not any("Tue 09" in moment for moment in desk.run.begun)
     assert any("none yet" in line for line in desk.said)
+
+
+@pytest.mark.parametrize("day", [SAT, date(2026, 12, 27), FRI])
+def test_the_token_is_fetched_on_weekends_and_holidays_too(tmp_path, day):
+    desk = Desk(tmp_path, at(day, "08:00"))
+
+    desk.until(day, "09:00")
+
+    assert [moment[4:] for moment in desk.keeper.renewed] == ["08:31:37"]
+
+
+def test_a_refused_code_is_not_sent_again_until_a_token_is_needed(tmp_path):
+    desk = Desk(tmp_path, at(TUE, "08:30"))
+    desk.keeper.failures = [NoToken("the service refused the code", None)]
+
+    desk.until(TUE, "23:00")
+
+    assert desk.keeper.renewed == ["Tue 08:31:37"]
 
 
 def test_a_halt_without_a_time_waits_for_the_next_natural_moment(tmp_path):
