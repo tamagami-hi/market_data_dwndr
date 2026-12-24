@@ -87,7 +87,7 @@ Two things stay in `_state/dhan/` for good, both small: Dhan's public list of ea
 
 **Pace: 2.7 requests a second, at most 80,000 a day.** Dhan allows 5 and 100,000, and names no limit for a minute or an hour. The limits are per user, all data endpoints together (Dhan's staff), so **a trading engine on the same account shares them**. A user measured refusals above about 10,000 an hour in April 2026; 2.7 a second is 9,720. The day's 80,000 take 8.2 hours. When the daily count starts again is not documented; the job counts by the calendar day in India.
 
-**Before a night starts** the job asks Dhan's profile call whether the data plan is active. "Deactive" stops it with those words. An answer it does not understand is noted and stops nothing.
+**Before a night starts** the job asks Dhan's profile call whether the data plan is active. "Deactive" stops it with those words. Any answer it does not understand is noted and stops nothing: a lost expiry costs more than an hour of refusals.
 
 **What a day needs** (Dhan's list of 25 December: 157,760 instruments, of which 134,259 options and 1,326 futures of NSE and BSE, 18,723 contracts of MCX, 3,286 cash stocks and 166 indices):
 
@@ -124,7 +124,7 @@ By the job's own dry run on that list, everything a day file waits for is asked 
 | did not answer | refused or failed; asked again in every run |
 | expired, asked for once more | its last day is not held; tried on three evenings |
 | expired and gone | Dhan no longer serves it. The week is then "finished, but not whole", never "complete" |
-| held only near the money | an expiry that had to come through `rollingoption` |
+| held only near the money | its last day had to come through `rollingoption` |
 | files that wait for an answer | day files not written yet |
 
 It also says how many of the contracts that expire within a week are not held to the last session. **That number should be 0 each evening:** then a missed night costs one day of a contract and not its whole life.
@@ -142,7 +142,7 @@ It also says how many of the contracts that expire within a week are not held to
 | Answer | What the job does |
 | --- | --- |
 | Too many requests (DH-904, 429) | waits a minute and asks more slowly for the rest of the day; the fifth time it waits for the next full hour |
-| Code 805, a warning that the account may be blocked | nothing more is sent for an hour, then at a quarter of the pace. A second warning the same day ends the day |
+| Code 805, a warning that the account may be blocked | nothing more is sent for an hour, then at a quarter of the pace. A second warning the same day ends the day. Kept on the disk (`_state/dhan/block-warning.json`), so a restart does not forget it |
 | Token refused | fetches a token once more; the same token refused twice stops the session |
 | Data plan not active (profile, DH-902, 806) | stops, says so, and looks again an hour later |
 | No such data | an answer like any other, but for a contract's last day (above) |
@@ -253,7 +253,7 @@ A second compose project was the alternative. It would be freer still, but it ne
 | `DHAN_TOKEN_BROKER_CF_CLIENT_SECRET` | and its secret |
 
 - All four or none. With none, the job waits and does nothing.
-- "No token yet" is no refusal: the job waits as long as the service says and asks again.
+- "No token yet" is no refusal: the job waits as long as the service says, whoever needs the token meanwhile, and asks again.
 - Only an answer whose `broker` is `dhan` and whose `client_id` is ours is accepted.
 - The token lives in memory only. It is fetched again when it runs out, when Dhan refuses it, or after a restart.
 - **A refused code is never tried again in the same quarter of an hour,** across restarts too. Five wrong codes in ten minutes lock the source, and the Kite token is fetched from the same source.

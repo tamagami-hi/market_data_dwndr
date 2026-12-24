@@ -87,12 +87,20 @@ class Service:
         return max(min([*moments, *again]), self._clock() + LEAST_WAIT_SECONDS)
 
     def _tell(self, report: Report, resume_at: float | None) -> None:
-        kept = as_json(replace(report, resume_at=resume_at), self._waiting(), self._week())
+        kept = as_json(replace(report, resume_at=resume_at), self._waiting(), self._counted())
         self._say(as_text(kept))
         try:
             write_json(self._report_path, kept)
         except OSError as exc:
             self._say(f"the report could not be written ({exc})")
+
+    def _counted(self) -> Week | None:
+        try:
+            return self._week()
+        except Exception as exc:  # noqa: BLE001 - a report without it is still a report
+            logger.exception("the week could not be counted")
+            self._say(f"the week could not be counted ({type(exc).__name__}: {exc})")
+            return None
 
     def _renew_token(self) -> None:
         """At 08:31:37 every morning, and again when the service said to: a token is not

@@ -79,6 +79,9 @@ CREATE TABLE IF NOT EXISTS unserved (
     segment TEXT, exchange TEXT, name TEXT, expiry TEXT, settled INTEGER,
     PRIMARY KEY (segment, exchange, name, expiry)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS near (
+    segment TEXT, security INTEGER, expiry TEXT, PRIMARY KEY (segment, security, expiry)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS request (day TEXT PRIMARY KEY, asked INTEGER) WITHOUT ROWID;
 """
 
@@ -323,12 +326,22 @@ class Store(Catalogue):
             )
 
     def expired(self, first: date, before: date, *, also: str = "") -> list[Instrument]:
-        """Contracts whose last day fell in the range, each in its last form."""
+        """Contracts whose last day fell in the range, each in its last form.
+
+        An id goes on under another expiry when the exchange moves the day, and then the old
+        day never was one. It does as well when Dhan gives it to a new contract, but only
+        after the old one was listed to its end."""
         rows = self._db.execute(
             f"""SELECT {FIELDS} FROM instrument AS i WHERE expiry >= ? AND expiry < ?
             AND last_listed = (
                 SELECT max(last_listed) FROM instrument AS other
-                WHERE other.segment = i.segment AND other.security = i.security)
+                WHERE other.segment = i.segment AND other.security = i.security
+                AND other.expiry = i.expiry)
+            AND (last_listed >= coalesce((SELECT max(day) FROM list WHERE day < i.expiry), '')
+                OR NOT EXISTS (
+                    SELECT 1 FROM instrument AS later
+                    WHERE later.segment = i.segment AND later.security = i.security
+                    AND later.last_listed > i.last_listed))
             {also} ORDER BY segment, security""",
             (first.isoformat(), before.isoformat()),
         )
@@ -361,9 +374,15 @@ class Store(Catalogue):
         )
         return [Unserved(*row[:3], date.fromisoformat(row[3])) for row in rows]
 
-    def settle_unserved(self, one: Unserved, *, rescued: bool) -> None:
-        """``rescued``: the fallback holds its last day. If not, that day is lost."""
+    def settle_unserved(
+        self, one: Unserved, *, rescued: bool, near: Iterable[Instrument] = ()
+    ) -> None:
+        """``rescued``: the fallback holds its last day, for the contracts ``near`` the
+        money. If not, that day is lost."""
         with self._db:
+            self._db.executemany(
+                "INSERT OR IGNORE INTO near VALUES (?, ?, ?)", [key_of(item) for item in near]
+            )
             self._db.execute(
                 "UPDATE unserved SET settled = ? WHERE segment = ? AND exchange = ? "
                 "AND name = ? AND expiry = ?",
@@ -379,12 +398,9 @@ class Store(Catalogue):
         )
         return row is not None and row[0] == _RESCUED
 
-    def rescued(self) -> set[tuple[str, str, str, date]]:
-        """The expiries whose last day came from the fallback."""
-        rows = self._db.execute(
-            "SELECT segment, exchange, name, expiry FROM unserved WHERE settled = ?", (_RESCUED,)
-        )
-        return {(*row[:3], date.fromisoformat(row[3])) for row in rows}
+    def near(self) -> set[Key]:
+        """The contracts whose last day came from the fallback."""
+        return set(self._db.execute("SELECT segment, security, expiry FROM near"))
 
     # --- failures and the day's count -------------------------------------------------
 

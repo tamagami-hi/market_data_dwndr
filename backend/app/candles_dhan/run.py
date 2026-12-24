@@ -18,6 +18,7 @@ import numpy as np
 
 from app.candles_dhan.answers import AnswerError
 from app.candles_dhan.asker import BLOCKED_SECONDS, WORKERS, Asker, Halt, Job, Outcome
+from app.candles_dhan.blockwatch import BlockWatch
 from app.candles_dhan.client import INTRADAY
 from app.candles_dhan.due import due_works, lost_contracts
 from app.candles_dhan.fallback import ask_unserved
@@ -86,6 +87,7 @@ class Run:
         fetch_list: Callable[[], bytes],
         files,
         pace: Pace,
+        watch: BlockWatch | None = None,
         only: Callable[[Work], Work | None] | None = None,
         clock: Callable[[], float] = time.time,
         sleep: Callable[[float], object] | None = None,
@@ -105,7 +107,14 @@ class Run:
         self._clock = clock
         self._say = say
         self._asker = Asker(
-            client, keeper, pace, sessions, clock=clock, sleep=sleep, workers=workers
+            client,
+            keeper,
+            pace,
+            sessions,
+            watch=watch,
+            clock=clock,
+            sleep=sleep,
+            workers=workers,
         )
         self._failed: list[Job] = []
         self._first_waits: Counter[date] = Counter()
@@ -216,8 +225,9 @@ class Run:
     def _check_account(self) -> None:
         """Before a night is spent: is the token accepted, and the data plan active?"""
         account = self._asker.account()
-        if account is None or account.data_plan is None:
-            self.note("Dhan's profile did not say whether the data plan is active; going on")
+        if account is None or not (account.is_active or account.is_refused):
+            word = f" ({account.data_plan})" if account and account.data_plan else ""
+            self.note(f"Dhan's profile does not say that the data plan is active{word}; going on")
         elif account.is_refused:
             until = f", valid until {account.data_until}" if account.data_until else ""
             raise Halt(

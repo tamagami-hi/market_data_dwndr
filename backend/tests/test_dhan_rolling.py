@@ -195,6 +195,8 @@ def test_a_dropped_expiry_still_gets_its_chain_from_the_fallback(dropped, tmp_pa
     assert source_of(_chain(tmp_path, TUE)) == "dhan"
     # The spot, and with it every other file, does not wait for the options.
     assert _chain(tmp_path, MON).is_file()
+    # The week tells the strikes that came this way from those that did not.
+    assert 0 < len(job.store.near()) < len(job.expiring)
 
 
 def test_the_fallback_is_asked_again_the_next_evening_if_it_knows_nothing_yet(dropped, tmp_path):

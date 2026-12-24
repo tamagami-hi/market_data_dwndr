@@ -117,14 +117,15 @@ def test_an_expiry_that_came_by_distance_from_the_money_is_told_apart(store):
     call = _item(store, 101)
     store.note_unserved(call)
     [one] = store.unserved()
-    store.settle_unserved(one, rescued=True)
+    store.settle_unserved(one, rescued=True, near=[call])
 
     week = week_of(store, SESSIONS, _now(FRI, "23:57"))
 
-    assert (week.held, week.near_the_money, week.missing) == (6, 2, {})
+    assert (week.held, week.near_the_money) == (6, 1)
+    # The strike further out is not in what came by distance.
+    assert week.missing == {"expired, asked for once more": {"NSE options": 1}}
     assert not week.is_complete
-    assert week.is_finished
-    assert "only near the money: 2" in text_of(as_json(week))
+    assert "only near the money: 1" in text_of(as_json(week))
 
 
 def test_files_that_wait_for_an_answer_keep_a_week_open(store):
@@ -158,6 +159,22 @@ def test_the_week_before_is_counted_afresh_too(store):
     assert before.is_complete
     assert (this.monday, this.through) == (monday, monday)
     assert not this.is_complete
+
+
+def test_what_expired_since_is_no_open_work_of_the_week_before(store):
+    _hold(store, 13, 2885, 50, 101, 102, 400, 300)
+    _hold(store, 200, to=WED)
+    tuesday, wednesday = date(2027, 1, 5), date(2027, 1, 6)
+    for day in (tuesday, wednesday):
+        alive = [r for r in ROWS[3:] if r["SM_EXPIRY_DATE"] >= str(day)]
+        store.save_list(day, listing([*ROWS[:3], *alive]).encode())
+
+    before, _ = last_weeks(store, SESSIONS, _now(wednesday, "17:00"))
+
+    assert before.missing == {"expired, asked for once more": {"NSE options": 1}}
+    text = text_of(as_json(before))
+    assert "there is time" not in text
+    assert "Not complete" in text
 
 
 def test_a_week_before_the_job_began_is_not_judged(store):

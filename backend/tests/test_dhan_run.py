@@ -19,6 +19,7 @@ from dhan_world import (
 )
 
 from app.candles_dhan.asker import Job
+from app.candles_dhan.blockwatch import BlockWatch
 from app.candles_dhan.client import (
     INTRADAY,
     Account,
@@ -81,21 +82,27 @@ class Bench:
         self.built: list[str] = []
         self.list_calls = 0
         self.list_rows = _list_rows()
-        self.run = Run(
+        self._pace = pace
+        self.run = self.new_run()
+
+    def new_run(self, watch=None):
+        run = Run(
             self.store,
             self.dhan,
             self.keeper,
             Sessions(),
             fetch_list=self._fetch,
             files=self,
-            pace=Pace(clock=self.clock, sleep=self.clock.sleep, **pace),
+            pace=Pace(clock=self.clock, sleep=self.clock.sleep, **self._pace),
+            watch=watch,
             clock=self.clock,
             sleep=self.clock.sleep,
             say=self.said.append,
             workers=1,
         )
 
-        self.run._free_bytes = lambda: 2**40
+        run._free_bytes = lambda: 2**40
+        return run
 
     def _fetch(self):
         self.list_calls += 1
@@ -526,7 +533,7 @@ def test_a_data_plan_that_is_not_active_stops_the_night_before_the_first_questio
 
 
 def test_an_account_dhan_says_nothing_clear_about_is_no_reason_to_lose_a_night(bench):
-    for silent in (Account(), ServerTrouble("HTTP 500"), RateLimited("HTTP 429")):
+    for silent in (Account(), Account("NA"), ServerTrouble("HTTP 500"), RateLimited("HTTP 429")):
         b = bench()
 
         def said(token, silent=silent):
@@ -579,6 +586,48 @@ def test_after_a_warning_of_a_block_nothing_is_sent_for_an_hour(bench):
     began = b.clock.now
     assert b.run.once().stopped is None
     assert (b.clock.now - began) / (len(b.dhan.asked) - 3) > 1.3  # four times slower
+
+
+def test_a_restart_does_not_forget_a_warning(bench, tmp_path):
+    kept = tmp_path / "block-warning.json"
+    b = bench()
+    b.run = b.new_run(BlockWatch(kept, b.clock))
+
+    def warn(ask, token):
+        raise BlockWarning("HTTP 200, 805")
+
+    b.dhan.before = warn
+    b.run.once()
+    b.clock.now += 1_800
+    b.dhan.before = lambda ask, token: None
+
+    again = b.new_run(BlockWatch(kept, b.clock)).once()
+    assert len(b.dhan.asked) == 1
+    assert "block the account" in again.stopped
+
+    b.clock.now = again.resume_at
+    began = b.clock.now
+    b.new_run(BlockWatch(kept, b.clock)).once()
+    assert (b.clock.now - began) / (len(b.dhan.asked) - 1) > 1.3  # and still slower
+
+
+def test_a_second_warning_after_a_restart_is_still_the_second(bench, tmp_path):
+    clock = Clock(at(TUE, "17:00"))
+    kept = tmp_path / "block-warning.json"
+
+    assert BlockWatch(kept, clock).note() == (at(TUE, "18:00"), False)
+    clock.now = at(TUE, "18:30")
+    assert BlockWatch(kept, clock).note() == (at(WED, "00:00"), True)
+    clock.now = at(WED, "16:00")
+    assert BlockWatch(kept, clock).until is None
+    assert BlockWatch(kept, clock).note() == (at(WED, "17:00"), False)
+
+
+def test_a_damaged_warning_file_does_not_stop_the_job(tmp_path):
+    kept = tmp_path / "block-warning.json"
+    kept.write_text('{"until": "soon"}')
+
+    assert BlockWatch(kept, Clock(at(TUE, "17:00"))).until is None
 
 
 def test_a_second_warning_the_same_day_ends_the_day(bench):

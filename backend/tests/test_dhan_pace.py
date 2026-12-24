@@ -112,3 +112,15 @@ def test_midnight_starts_a_new_share():
     clock.now = at(TUE, "00:00")
 
     pace.take()
+
+
+def test_a_warning_right_after_a_refusal_still_slows_as_much_as_a_warning():
+    clock = Clock(at(MON, "16:00"))
+    pace = _pace(clock)
+    pace.take()
+
+    assert (pace.slow_down(), pace.slow_down(by=4.0)) == (1, 1)
+    pace.slow_down()  # another worker's plain refusal of the same moment
+    times = _taken(pace, clock, 2)
+
+    assert times[1] - times[0] == pytest.approx(4 / 2.7)

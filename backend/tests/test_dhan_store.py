@@ -349,3 +349,24 @@ def test_a_pack_says_which_of_its_answers_must_not_be_lost(store):
     odd = {pack.name: pack.odd for pack in store.packs()}
 
     assert odd == {"2026-12-28/IDX_I.jsonl.zst": 1, "2026-12-28/NSE_FNO.jsonl.zst": 1}
+
+
+def test_an_id_that_a_new_contract_took_over_does_not_hide_the_one_that_expired(store):
+    old = option("NSE", 7, "NIFTY", "2026-12-28", strike=25400, side="CE")
+    new = option("NSE", 7, "NIFTY", "2027-01-26", strike=27000, side="PE")
+    store.save_list(MON, _list_of(old))
+    store.save_list(TUE, _list_of(new))
+
+    expired = [(i.security_id, str(i.expiry)) for i in store.expired_unheld(MON, TUE)]
+
+    assert (7, "2026-12-28") in expired
+
+
+def test_a_contract_that_was_moved_never_expired_on_its_old_day(store):
+    moved = {"strike": 25400, "side": "CE"}
+    wed, thu = date(2026, 12, 30), date(2026, 12, 31)
+    store.save_list(MON, _list_of(option("NSE", 7, "NIFTY", str(wed), **moved)))
+    store.save_list(TUE, _list_of(option("NSE", 7, "NIFTY", "2027-01-05", **moved)))
+    store.save_list(thu, _list_of(option("NSE", 7, "NIFTY", "2027-01-05", **moved)))
+
+    assert 7 not in [i.security_id for i in store.expired(MON, thu)]

@@ -14,6 +14,7 @@ from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from app.candles_dhan.blockwatch import BlockWatch
 from app.candles_dhan.client import (
     Account,
     Ask,
@@ -44,8 +45,6 @@ MOST_PACE_REFUSALS = 5
 MOST_TOKEN_WAITS = 6
 MOST_TOKENS_REFUSED = 2
 BLOCKED_SECONDS = 60 * 60.0
-# After Dhan warned of a block. A second warning the same day ends the day.
-WARNED_SECONDS = 60 * 60.0
 
 
 class Halt(Exception):
@@ -98,6 +97,7 @@ class Asker:
         pace: Pace,
         sessions: Sessions,
         *,
+        watch: BlockWatch | None = None,
         clock: Callable[[], float] = time.time,
         sleep: Callable[[float], object] | None = None,
         workers: int = WORKERS,
@@ -116,8 +116,9 @@ class Asker:
         self._refused_in_a_row = 0
         self._down_in_a_row = 0
         self._can_wait = False
-        self._warning: Halt | None = None
-        self._warned_on: date | None = None
+        self._watch = watch or BlockWatch(clock=clock)
+        if self._watch.warned_today:
+            pace.slow_down(MUCH_SLOWER)
         # When the run has to end for something else, in epoch seconds.
         self.deadline: float | None = None
 
@@ -243,8 +244,8 @@ class Asker:
         if self._sessions.is_quiet(now):
             until = self._sessions.may_ask_from(now)
             raise Halt("the market's hours begin", until.timestamp())
-        if self._warning is not None and self._clock() < self._warning.resume_at:
-            raise self._warning
+        if (until := self._watch.until) is not None:
+            raise Halt("Dhan warned that it may block the account", until)
         if self.deadline is not None and self._clock() >= self.deadline:
             raise Halt("the morning's token is due", self.deadline)
 
@@ -284,19 +285,12 @@ class Asker:
     def _warned(self, exc: BlockWarning) -> Halt:
         """Nothing more is sent for an hour, and after a second warning not this day."""
         with self._warning_lock:
-            now = self._clock()
-            if self._warning is not None and now < self._warning.resume_at:
-                return self._warning  # another worker's question of the same moment
-            today = ist_day(now)
-            is_second = self._warned_on == today
-            self._warned_on = today
-            self._pace.slow_down(MUCH_SLOWER)
-            self._warning = Halt(
-                f"Dhan warns that it may block the account ({exc})"
-                + (", for the second time today" if is_second else ""),
-                day_start(today + DAY) if is_second else now + WARNED_SECONDS,
-            )
-            return self._warning
+            until, is_second = self._watch.until, False
+            if until is None:  # if not, another worker's question of this moment met it too
+                until, is_second = self._watch.note()
+                self._pace.slow_down(MUCH_SLOWER)
+        again = ", for the second time today" if is_second else ""
+        return Halt(f"Dhan warns that it may block the account ({exc}){again}", until)
 
     def _note_down(self, trouble: str) -> None:
         self._down_in_a_row += 1

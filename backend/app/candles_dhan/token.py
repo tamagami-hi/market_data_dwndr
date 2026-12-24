@@ -60,6 +60,8 @@ class TokenKeeper:
         self._sleep = sleep
         self._grant: TokenGrant | None = None
         self._refused: str | None = None
+        # Why there was no token, and when the service said to ask again.
+        self._later: NoToken | None = None
 
     def token(self) -> str:
         grant = self._grant
@@ -74,18 +76,23 @@ class TokenKeeper:
             self._grant = None
 
     def renew(self) -> str:
-        """Fetch the account's token now."""
+        """Fetch the account's token now, unless the service said to wait."""
         self._check_hold()
+        later = self._later
+        if later is not None and later.retry_at is not None and self._clock() < later.retry_at:
+            raise NoToken(str(later), later.retry_at)
         try:
             grant = self._ask(self._request, clock=self._clock, sleep=self._sleep)
         except TokenServiceError as exc:
-            raise self._refusal(exc) from exc
+            self._later = self._refusal(exc)
+            raise self._later from exc
         if grant.access_token == self._refused:
-            raise NoToken(
+            self._later = NoToken(
                 "the token service still hands out the token Dhan refused",
                 self._clock() + SAME_TOKEN_SECONDS,
             )
-        self._grant = grant
+            raise self._later
+        self._grant, self._later = grant, None
         logger.info("fetched a Dhan token")
         return grant.access_token
 

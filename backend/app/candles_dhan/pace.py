@@ -47,11 +47,13 @@ class Pace:
         self._clock = clock
         self._sleep = sleep
         self._lock = threading.Lock()
-        self._day: date | None = None
-        self._asked = 0
+        self._day = ist_day(clock())
+        self._asked = self._asked_before.get(self._day, 0)
         self._next = 0.0
         self._refusals = 0
         self._waiting_until = 0.0
+        # How much the refusals of one moment have slowed it: the strongest counts.
+        self._slowed = 1.0
 
     def take(self, *, leave: int = 0) -> None:
         """Wait for this request's turn. ``leave``: how many of the day's it must not touch."""
@@ -79,7 +81,10 @@ class Pace:
             # The workers' refusals of one moment are one refusal.
             if now >= self._waiting_until:
                 self._refusals += 1
-                self._gap *= by
+                self._slowed = 1.0
                 self._waiting_until = now + REFUSED_WAIT_SECONDS
                 self._next = self._waiting_until
+            if by > self._slowed:
+                self._gap *= by / self._slowed
+                self._slowed = by
             return self._refusals

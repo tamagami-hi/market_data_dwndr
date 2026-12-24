@@ -35,7 +35,7 @@ class Week:
     mcx_through: date
     due: int
     held: int
-    # Options of an expiry Dhan had dropped: only the strikes around the money are held.
+    # Options whose last day came by distance from the money, once Dhan had dropped them.
     near_the_money: int = 0
     # Why, then what kind, then how many.
     missing: dict[str, dict[str, int]] = field(default_factory=dict)
@@ -44,6 +44,8 @@ class Week:
     soon: tuple[int, int] = (0, 0)
     # The job's first list, when it is younger than the week.
     since: date | None = None
+    # Whether its Sunday has passed.
+    is_over: bool = False
 
     @property
     def is_finished(self) -> bool:
@@ -86,11 +88,9 @@ def _count(
     waiting: Iterable[str],
 ) -> Week:
     monday, first = session - timedelta(days=session.weekday()), store.first_list()
-    late = {
-        key_of(i)
-        for i in late_contracts(store, sessions.last_closed(now), sessions.last_mcx_closed(now))
-    }
-    held, failed, rescued = store.held_all(), store.failed(), store.rescued()
+    over, mcx_over = sessions.last_closed(now), sessions.last_mcx_closed(now)
+    late = {key_of(item) for item in late_contracts(store, over, mcx_over)}
+    held, failed, rescued = store.held_all(), store.failed(), store.near()
     missing: dict[str, Counter[str]] = defaultdict(Counter)
     due = near = soon = behind = 0
     for item, last in _due(store, monday, session, mcx_day):
@@ -103,9 +103,9 @@ def _count(
             behind += not is_held
         if is_held:
             continue
-        if item.is_option and (item.segment, item.exchange, item.name, item.expiry) in rescued:
+        if key_of(item) in rescued:
             near += 1
-        elif item.expiry is not None and item.expiry < through:
+        elif item.expiry and item.expiry < (mcx_over if item.segment == MCX_SEGMENT else over):
             missing[ONCE_MORE if key_of(item) in late else GONE][_kind(item)] += 1
         else:
             missing[NO_ANSWER if key_of(item) in failed else NOT_ASKED][_kind(item)] += 1
@@ -120,6 +120,7 @@ def _count(
         tuple(waiting),
         (soon, behind),
         first if first is not None and first > monday else None,
+        now.date() >= monday + _WEEK,
     )
 
 
@@ -196,6 +197,8 @@ def _state(week: Week) -> str:
         return "COMPLETE."
     if week.is_finished:
         return "Finished, but not whole: Dhan no longer serves the rest."
+    if week.is_over:
+        return "Not complete, and its weekend is over."
     return f"Not complete yet; there is time until {_day(week.monday + timedelta(days=6))}."
 
 

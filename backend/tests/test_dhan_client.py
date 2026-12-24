@@ -192,6 +192,8 @@ def test_the_profile_tells_the_data_plan_and_is_no_candle_request():
         ({"dataPlan": "Deactive"}, True),
         ({"dataPlan": "active "}, False),
         ({"dataPlan": True}, False),  # not a form this job knows
+        ({"dataPlan": "NA"}, False),
+        ({"dataPlan": "Inactive"}, True),
         ({"status": "success"}, False),
         (["Active"], False),
     ],

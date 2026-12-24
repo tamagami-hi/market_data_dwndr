@@ -24,11 +24,22 @@ TRY_DAYS = 7
 def ask_unserved(run: Run) -> None:
     for one in run.store.unserved():
         if _ask(run, one):
-            run.store.settle_unserved(one, rescued=True)
+            run.store.settle_unserved(one, rescued=True, near=_near(run, one))
             run.note(f"{one.title}: its last day comes from Dhan's data by distance from the money")
         elif run.report.session >= one.expiry + timedelta(days=TRY_DAYS):
             run.store.settle_unserved(one, rescued=False)
             run.note(f"{one.title}: its last day is lost; Dhan never gave it")
+
+
+def _near(run: Run, one: Unserved) -> list[Instrument]:
+    """The contracts that have a candle in the answers by distance from the money."""
+    records = run.store.rolling(one.segment, one.name, one.expiry)
+    strikes = strikes_of([record.reply.text for record in records], one.expiry).rows
+    return [
+        item
+        for item in run.store.instruments(one.expiry, one.segment, one.name)
+        if item.expiry == one.expiry and (item.strike_paise, item.side) in strikes
+    ]
 
 
 def _ask(run: Run, one: Unserved) -> bool:

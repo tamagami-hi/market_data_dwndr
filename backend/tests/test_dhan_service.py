@@ -198,3 +198,15 @@ def test_a_time_that_has_passed_never_makes_a_busy_loop(tmp_path, resume):
     desk = Desk(tmp_path, at(MON, "16:00"), Report(stopped="x", resume_at=resume))
 
     assert desk.service.step() >= desk.clock.now + 1
+
+
+def test_a_week_that_cannot_be_counted_does_not_end_the_service(tmp_path):
+    def fail():
+        raise RuntimeError("database disk image is malformed")
+
+    desk = Desk(tmp_path, at(MON, "16:00"))
+    desk.service._week = fail
+
+    assert desk.service.step() > desk.clock.now
+    assert any("week could not be counted" in line for line in desk.said)
+    assert json.loads((tmp_path / "last-run.json").read_text())["week"] is None

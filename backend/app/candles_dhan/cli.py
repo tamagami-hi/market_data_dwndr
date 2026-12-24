@@ -26,6 +26,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from app.candles_dhan.blockwatch import BlockWatch
 from app.candles_dhan.build import DayBuilder
 from app.candles_dhan.client import DhanClient
 from app.candles_dhan.compare import compare
@@ -57,6 +58,7 @@ ACCOUNT_NAMES = (
 )
 TRIAL = Path("_trial") / "dhan"
 HOLD = STATE / "token-hold.json"
+WARNING = STATE / "block-warning.json"
 LAST_RUN = STATE / "last-run.json"
 # Two indices, a stock with an odd name, two that were split lately, two commodities.
 TRIAL_NAMES = (
@@ -313,6 +315,8 @@ def _run(
         fetch_list=lambda: tools.fetch_list(door),
         files=builder,
         pace=Pace({today: store.requests(today)}, clock=tools.clock, sleep=tools.wait),
+        # Like the token's hold it is for the account: the job and a trial share it.
+        watch=BlockWatch(settings.dhan_candles_path / WARNING, tools.clock),
         only=only,
         clock=tools.clock,
         sleep=tools.sleep,

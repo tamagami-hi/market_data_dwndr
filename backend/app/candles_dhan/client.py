@@ -35,6 +35,7 @@ _RATE_CODES = frozenset({"DH-904", "RL001", _WARNING_CODE})
 _CONTRACT_CODES = frozenset({"DH-905", "DH-907", "811", "812", "813", "814"})
 _RATE_WORDS = "too many"
 _ACTIVE = "active"
+_NOT_ACTIVE = frozenset({"deactive", "deactivated", "inactive", "not active", "expired"})
 _OK, _UNAUTHORIZED, _TOO_MANY = 200, 401, 429
 # 88 days of minutes are about 3 MB.
 MAX_ANSWER_BYTES = 64 * 1_024 * 1_024
@@ -121,8 +122,13 @@ class Account:
     data_until: str | None = None
 
     @property
+    def is_active(self) -> bool:
+        return (self.data_plan or "").strip().lower() == _ACTIVE
+
+    @property
     def is_refused(self) -> bool:
-        return self.data_plan is not None and self.data_plan.strip().lower() != _ACTIVE
+        """A plain no. A word this job does not know is none: a night costs too much."""
+        return (self.data_plan or "").strip().lower() in _NOT_ACTIVE
 
 
 class DhanClient:

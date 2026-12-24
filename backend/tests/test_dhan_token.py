@@ -148,6 +148,21 @@ def test_a_passing_refusal_says_when_to_ask_again(hold, answer, wait):
     assert later.value.retry_at == NOW + wait
 
 
+def test_no_token_yet_is_not_asked_again_before_the_service_said(hold):
+    clock = Clock()
+    service = Service(NoTokenYet("none yet", retry_after=600), TokenGrant("A", None))
+    keeper = _keeper(service, hold, clock)
+
+    for ask in (keeper.renew, keeper.token):  # the morning's fetch, then a run that needs it
+        with pytest.raises(NoToken) as later:
+            ask()
+        assert later.value.retry_at == NOW + 600
+    assert service.asked == 1
+
+    clock.now = NOW + 600
+    assert keeper.token() == "A"
+
+
 @pytest.mark.parametrize("error", ["locked", "rate_limited"])
 def test_a_locked_source_is_left_alone_even_after_a_restart(hold, error):
     clock = Clock()
