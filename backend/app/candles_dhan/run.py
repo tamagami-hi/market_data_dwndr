@@ -86,6 +86,7 @@ class Run:
         Its ``rows`` finds an instrument's candles wherever they are by then.
         ``only`` narrows the plan (the trial)."""
         self.store = store
+        self.keeper = keeper
         self.sessions = sessions
         self.report = Report()
         self._fetch_list = fetch_list
@@ -104,6 +105,14 @@ class Run:
 
     def stop(self) -> None:
         self._asker.stop()
+
+    @property
+    def deadline(self) -> float | None:
+        return self._asker.deadline
+
+    @deadline.setter
+    def deadline(self, moment: float | None) -> None:
+        self._asker.deadline = moment
 
     def once(self) -> Report:
         """Ask everything that is due now. Never raises for what Dhan or the network does."""

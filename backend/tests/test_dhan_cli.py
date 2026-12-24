@@ -1,0 +1,239 @@
+"""The commands the operator types."""
+
+from __future__ import annotations
+
+import base64
+import json
+from datetime import date, datetime
+
+import dhan_tree as market
+import pytest
+from dhan_world import IST, Clock, FakeDhan, FakeKeeper, at, listing
+
+from app.candles_dhan import cli
+from app.candles_dhan.cli import Tools, main
+from app.candles_dhan.store import Store
+
+MON = market.DAYS[0]
+SEED = base64.b32encode(b"0123456789abcdefghij").decode()
+
+
+@pytest.fixture(autouse=True)
+def _apart(monkeypatch, tmp_path):
+    """No .env, no real settings, no disk syncs."""
+    monkeypatch.setattr("app.candles_dhan.packs.os.fsync", lambda _: None)
+    monkeypatch.chdir(tmp_path)
+    for name in ("MARKET_HOLIDAYS", "DHAN_CANDLES_FROM", "KITE_TOKEN_BROKER_URL"):
+        monkeypatch.delenv(name, raising=False)
+    for name in cli.ACCOUNT_NAMES:
+        monkeypatch.delenv(name, raising=False)
+    (tmp_path / "ohlc" / "1MIN").mkdir(parents=True)
+    monkeypatch.setenv("DHAN_CANDLES_PATH", str(tmp_path / "ohlc"))
+
+
+@pytest.fixture
+def account(monkeypatch):
+    monkeypatch.setenv("KITE_TOKEN_BROKER_URL", "https://broker.beonedge.in/api/v1/token")
+    values = ("1100000001", SEED, "id.access", "cf-secret")
+    for name, value in zip(cli.ACCOUNT_NAMES, values, strict=True):
+        monkeypatch.setenv(name, value)
+
+
+class Bench:
+    def __init__(self, now):
+        self.clock = Clock(now)
+        self.dhan = FakeDhan(market.dhan_candles())
+        self.said: list[str] = []
+        self.fetched = 0
+        self.tools = Tools(
+            fetch_list=self._fetch,
+            client=lambda: self.dhan,
+            keeper=lambda request, hold: FakeKeeper(),
+            clock=self.clock,
+            sleep=self.clock.sleep,
+            say=self.said.append,
+        )
+
+    def _fetch(self):
+        self.fetched += 1
+        return listing(market.dhan_rows(MON)).encode()
+
+    def run(self, *argv) -> int:
+        return main(list(argv), self.tools)
+
+    @property
+    def text(self) -> str:
+        return "\n".join(self.said)
+
+
+def test_the_dry_run_needs_no_account_and_leaves_no_trace(tmp_path):
+    bench = Bench(at(MON, "11:00"))
+
+    assert bench.run("plan") == 0
+
+    assert "nearest expiries" in bench.text
+    assert bench.dhan.asked == []
+    assert [p.name for p in (tmp_path / "ohlc").iterdir()] == ["1MIN"]
+
+
+def test_the_dry_run_takes_a_list_from_disk_and_another_day(tmp_path):
+    (tmp_path / "list.csv").write_text(listing(market.dhan_rows(MON)))
+    bench = Bench(at(MON, "11:00"))
+
+    assert bench.run("plan", "--list", "list.csv", "--at", "2026-12-29T16:00") == 0
+
+    assert bench.fetched == 0
+    assert "Tuesday 29 December 2026" in bench.text
+
+
+def test_the_dry_run_knows_what_the_job_already_holds(tmp_path, account):
+    bench = Bench(at(MON, "16:05"))
+    with Store(tmp_path / "ohlc") as store:
+        store.save_list(MON, listing(market.dhan_rows(MON)).encode())
+        item = next(i for i in store.instruments(MON) if i.kind == "INDEX")
+        from app.candles_dhan.client import Ask, Reply
+
+        store.keep(
+            Ask.candles(item, MON, MON),
+            Reply('{"timestamp": []}'),
+            session=MON,
+            asked_at=1,
+            whole=True,
+        )
+        # The service may be running: the dry run reads beside it.
+        assert bench.run("plan") == 0
+
+    [spots] = [line for line in bench.text.splitlines() if line.startswith("index spots")]
+    assert spots.split()[-3] == "3"
+
+
+def test_the_trial_writes_apart_compares_and_touches_nothing_else(tmp_path, account):
+    bench = Bench(at(MON, "16:05"))
+    mine = tmp_path / "ohlc" / "1MIN" / "INDEX"
+    mine.mkdir()
+
+    assert bench.run("trial") == 0
+
+    into = tmp_path / "ohlc" / "_trial" / "dhan"
+    names = {p.parent.parent.name for p in (into / "1MIN" / "CHAIN").rglob("*.zst")}
+    assert names == {"NIFTY", "SENSEX", "M_M"}  # IDEA is not among the trial's names
+    assert list((into / "1MIN" / "EQUITY").rglob("*.zst"))
+    assert list((into / "_state" / "dhan" / "work").rglob("*.zst"))  # every answer is kept
+    assert not list(mine.iterdir())
+    assert not (tmp_path / "ohlc" / "candles.changed.json").exists()
+    assert "nothing to compare" in bench.text
+
+
+def test_the_whole_trial_asks_as_a_real_night_would(tmp_path, account):
+    bench = Bench(at(MON, "16:05"))
+
+    bench.run("trial", "--whole", "--into", str(tmp_path / "apart"))
+
+    names = {p.parent.parent.name for p in (tmp_path / "apart/1MIN/CHAIN").rglob("*.zst")}
+    assert "IDEA" in names
+
+
+def test_the_trial_waits_for_a_moment_that_is_near_and_gives_up_on_one_that_is_not(account):
+    bench = Bench(at(MON, "11:00"))
+
+    assert bench.run("trial") == 1
+
+    assert "market's hours" in bench.text
+    assert bench.dhan.asked == []
+
+
+def test_the_trial_never_writes_into_the_folder_strategyspace_reads(tmp_path, account):
+    bench = Bench(at(MON, "16:05"))
+
+    assert bench.run("trial", "--into", str(tmp_path / "ohlc")) == 2
+
+    assert bench.dhan.asked == []
+
+
+@pytest.mark.parametrize("command", ["trial", "serve"])
+def test_without_an_account_nothing_is_asked(command):
+    bench = Bench(at(MON, "16:05"))
+    bench.tools.stopping = lambda: True
+
+    code = bench.run(command)
+
+    assert code == (2 if command == "trial" else 0)
+    assert bench.dhan.asked == []
+    assert "DHAN_CLIENT_ID" in bench.text
+
+
+def test_a_bad_setting_is_named_without_its_value(monkeypatch, account):
+    monkeypatch.setenv("DHAN_TOKEN_BROKER_TOTP_SEED", "not base32 SECRET")
+    bench = Bench(at(MON, "16:05"))
+
+    assert bench.run("serve") == 2
+
+    assert "DHAN_TOKEN_BROKER_TOTP_SEED" in bench.text
+    assert "SECRET" not in bench.text
+
+
+def test_the_service_refuses_a_folder_that_is_not_the_candles(tmp_path, monkeypatch, account):
+    monkeypatch.setenv("DHAN_CANDLES_PATH", str(tmp_path / "empty"))
+    bench = Bench(at(MON, "16:05"))
+
+    assert bench.run("serve") == 2
+
+    assert "1MIN" in bench.text
+    assert not (tmp_path / "empty").exists()
+
+
+def test_the_service_runs_an_evening_and_status_tells_it(tmp_path, monkeypatch, account):
+    monkeypatch.setenv("DHAN_CANDLES_FROM", str(MON))
+    bench = Bench(at(MON, "16:05"))
+    rounds = iter([False, True])
+    bench.tools.stopping = lambda: next(rounds)
+
+    assert bench.run("serve") == 0
+    assert (tmp_path / f"ohlc/1MIN/CHAIN/NSE/IDEA/2026/{MON}.bin.zst").is_file()
+    assert (tmp_path / "ohlc/candles.changed.json").is_file()
+
+    bench.said.clear()
+    assert bench.run("status") == 0
+    assert "Dhan candles for 2026-12-28" in bench.text
+    assert f"files from {MON}" in bench.text
+
+
+def test_status_before_the_first_run_says_so_and_names_what_is_missing():
+    bench = Bench(at(MON, "16:05"))
+
+    assert bench.run("status") == 0
+
+    assert "has not run" in bench.text
+    assert "DHAN_CANDLES_FROM" in bench.text
+
+
+def test_the_trial_and_the_service_never_ask_at_the_same_time(tmp_path, account):
+    from app.candles_dhan.cli import asking
+
+    bench = Bench(at(MON, "16:05"))
+    with asking(tmp_path / "ohlc"):
+        assert bench.run("trial") == 2
+
+    assert bench.dhan.asked == []
+    assert "already asking" in bench.text
+
+
+def test_compare_reads_the_trial_and_the_real_folder(tmp_path):
+    bench = Bench(at(MON, "18:00"))
+
+    assert bench.run("compare", "--day", str(MON)) == 0
+
+    assert "nothing to compare" in bench.text
+
+
+def test_the_report_file_holds_no_secret(tmp_path, monkeypatch, account):
+    bench = Bench(at(MON, "16:05"))
+    rounds = iter([False, True])
+    bench.tools.stopping = lambda: next(rounds)
+    bench.run("serve")
+
+    text = (tmp_path / "ohlc/_state/dhan/last-run.json").read_text() + bench.text
+    for secret in (SEED, "cf-secret", "id.access", "1100000001", "T0"):
+        assert secret not in text
+    assert json.loads((tmp_path / "ohlc/_state/dhan/last-run.json").read_text())["asked"] > 0
+    assert datetime.fromtimestamp(bench.clock.now, IST).date() >= date(2026, 12, 28)

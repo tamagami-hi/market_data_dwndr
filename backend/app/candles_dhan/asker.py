@@ -112,6 +112,8 @@ class Asker:
         self._refused_in_a_row = 0
         self._down_in_a_row = 0
         self._can_wait = False
+        # When the run has to end for something else, in epoch seconds.
+        self.deadline: float | None = None
 
     def stop(self) -> None:
         self._stop.set()
@@ -210,6 +212,8 @@ class Asker:
             raise self._halt
         if self._sessions.is_quiet(ist_time(self._clock())):
             raise Halt("the market's hours begin")
+        if self.deadline is not None and self._clock() >= self.deadline:
+            raise Halt("the morning's token is due", self.deadline)
 
     def _token(self) -> str:
         with self._token_lock:

@@ -420,6 +420,17 @@ def test_the_quiet_hours_end_the_run_wherever_it_is(bench):
     assert 1 <= len(b.dhan.asked) <= 3
 
 
+def test_a_deadline_ends_the_run_and_it_goes_on_from_there(bench):
+    b = bench(now=at(WED, "08:31"))
+    b.run.deadline = at(WED, "08:31") + 2
+
+    report = b.run.once()
+
+    assert report.stopped == "the morning's token is due"
+    assert report.resume_at == b.run.deadline
+    assert 1 <= len(b.dhan.asked) <= 7
+
+
 def test_an_unreadable_answer_is_kept_and_counts_as_a_failure(bench):
     b = bench()
     odd = Reply('{"timestamp": [1], "open": []}')

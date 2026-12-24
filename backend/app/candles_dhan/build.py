@@ -86,14 +86,17 @@ class DayBuilder:
         since: date | None,
         source: str = SOURCE,
         keep_answers: bool = False,
+        only: Callable[[Instrument], bool] | None = None,
         clock: Callable[[], float] = time.time,
         say: Callable[[str], None] = logger.info,
     ) -> None:
         """``since``: the first day to write, or ``None`` to write and remove nothing.
-        ``keep_answers``: the trial's way, so that nothing is removed once it is filed."""
+        ``keep_answers``: the trial's way, so that nothing is removed once it is filed.
+        ``only``: the instruments a small trial asks for; its files hold no others."""
         self._store = store
         self._since = since
         self._keep_answers = keep_answers
+        self._only = only or (lambda item: True)
         self._clock = clock
         self._say = say
         self._shelf = Shelf(out, source)
@@ -161,7 +164,7 @@ class DayBuilder:
 
     def _build_mcx_day(self, day: date, changed: set[Key]) -> bool:
         listed = _Day(day, changed)
-        for item in self._store.instruments(day, MCX_SEGMENT):
+        for item in filter(self._only, self._store.instruments(day, MCX_SEGMENT)):
             if item.is_future:
                 listed.futures[(item.exchange, item.name)].append(item)
         for line, items in sorted(listed.futures.items()):
@@ -170,7 +173,7 @@ class DayBuilder:
 
     def _listed(self, day: date, changed: set[Key]) -> _Day:
         listed = _Day(day, changed)
-        for item in self._store.instruments(day):
+        for item in filter(self._only, self._store.instruments(day)):
             line = (item.exchange, item.name)
             if item.segment == INDEX_SEGMENT:
                 listed.spots[line] = item
