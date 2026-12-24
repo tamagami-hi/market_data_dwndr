@@ -1,0 +1,105 @@
+"""The second way to an option's last day, when Dhan no longer serves it by contract.
+
+``rollingoption`` knows an expired option by its distance from the money. The strike at a
+distance changes as the market moves, so each candle says which strike it was; here every
+strike gets back the candles that named it. A minute in which no distance did is unknown.
+"""
+
+from __future__ import annotations
+
+import json
+from collections import defaultdict
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from datetime import date
+
+import numpy as np
+
+from app.candles_dhan.answers import STAMP, AnswerError, candles_of
+from app.candles_dhan.dayfile import CANDLE, PRICES
+from app.candles_dhan.instruments import Instrument
+from app.candles_dhan.ist import DAY_SECONDS, day_start
+
+INDEX_REACH = 10
+STOCK_REACH = 3
+_PARTS = (("ce", "CE"), ("pe", "PE"))
+_LISTS = (STAMP, *PRICES, "volume", "oi")
+
+
+@dataclass(frozen=True)
+class Strikes:
+    """The candles of each ``(strike in paise, side)``."""
+
+    rows: dict[tuple[int, str], np.ndarray]
+    odd: dict[str, int] = field(default_factory=dict)
+
+
+def offsets_of(item: Instrument) -> list[int]:
+    """The distances Dhan holds, the money first."""
+    reach = INDEX_REACH if item.kind == "OPTIDX" else STOCK_REACH
+    return [0, *(sign * n for n in range(1, reach + 1) for sign in (1, -1))]
+
+
+def strikes_of(texts: Iterable[str], day: date) -> Strikes:
+    """What the answers of one expiry hold for ``day``, strike by strike."""
+    parts: dict[tuple[int, str], list[np.ndarray]] = defaultdict(list)
+    for text in texts:
+        for side, body in _bodies(text):
+            for strike, rows in _by_strike(body):
+                parts[(strike, side)].append(_on(rows, day))
+    disagreed = 0
+    found = {}
+    for place, some in parts.items():
+        rows, lost = _agreed(np.concatenate(some))
+        disagreed += lost
+        if len(rows):
+            found[place] = rows
+    return Strikes(found, {"disagreed": disagreed} if disagreed else {})
+
+
+def _bodies(text: str) -> list[tuple[str, dict]]:
+    try:
+        data = json.loads(text).get("data")
+    except (ValueError, AttributeError):
+        return []
+    if not isinstance(data, dict):
+        return []
+    return [(side, data[key]) for key, side in _PARTS if isinstance(data.get(key), dict)]
+
+
+def _by_strike(body: dict) -> list[tuple[int, np.ndarray]]:
+    strikes, stamps = body.get("strike"), body.get(STAMP)
+    if not isinstance(strikes, list) or not isinstance(stamps, list):
+        return []
+    places: dict[int, list[int]] = defaultdict(list)
+    if len(strikes) != len(stamps):
+        return []
+    for at, strike in enumerate(strikes):
+        if type(strike) in (int, float) and strike > 0:
+            places[round(strike * 100)].append(at)
+    found = []
+    for strike, held in places.items():
+        part = {
+            name: [body[name][at] for at in held]
+            for name in _LISTS
+            if isinstance(body.get(name), list) and len(body[name]) == len(strikes)
+        }
+        try:
+            found.append((strike, candles_of(part, part.get("oi")).rows))
+        except AnswerError:
+            continue
+    return found
+
+
+def _on(rows: np.ndarray, day: date) -> np.ndarray:
+    low = day_start(day)
+    return rows[(rows["stamp"] >= low) & (rows["stamp"] < low + DAY_SECONDS)]
+
+
+def _agreed(rows: np.ndarray) -> tuple[np.ndarray, int]:
+    """One candle a minute: two that are the same are one, two that differ are none."""
+    unique = np.unique(rows)
+    stamps, counts = np.unique(unique["stamp"], return_counts=True)
+    single = stamps[counts == 1]
+    kept = unique[np.isin(unique["stamp"], single)]
+    return kept[np.argsort(kept["stamp"])].astype(CANDLE), int(np.count_nonzero(counts > 1))

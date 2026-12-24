@@ -42,6 +42,7 @@ from app.candles_dhan.names import (
     spot_index,
 )
 from app.candles_dhan.order import EVERY_EXPIRY, is_nightly
+from app.candles_dhan.rolling import strikes_of
 from app.candles_dhan.store import NOTHING, Held, Key, Store, key_of
 
 logger = logging.getLogger(__name__)
@@ -272,20 +273,26 @@ class DayBuilder:
         )
         self._place(segment, path, listed, data)
 
-    def _axis(self, day: date, spot: Instrument, items: Iterable[Instrument]) -> Axis | None:
+    def _axis(self, day: date, spot: Instrument, items: Sequence[Instrument]) -> Axis | None:
         prices = self._rows(spot, day)
         if not len(prices):
             return None
-        legs = [
-            Leg(
-                item.strike_paise,
-                item.side,
-                self._held.get(key_of(item), NOTHING).first_stamp,
-                self._rows(item, day),
-            )
-            for item in items
-        ]
+        rescued = self._rescued(items[0], day)
+        legs = []
+        for item in items:
+            rows = self._rows(item, day)
+            if not len(rows):
+                rows = rescued.get((item.strike_paise, item.side), rows)
+            first = self._held.get(key_of(item), NOTHING).first_stamp
+            legs.append(Leg(item.strike_paise, item.side, first, rows))
         return axis_of(prices, legs)
+
+    def _rescued(self, item: Instrument, day: date) -> dict[tuple[int, str], np.ndarray]:
+        """The fallback's candles of an expiry's last day, if that is where they come from."""
+        if item.expiry != day or not self._store.is_rescued(item):
+            return {}
+        records = self._store.rolling(item.segment, item.name, day)
+        return strikes_of((record.reply.text for record in records), day).rows
 
     # --- small parts ----------------------------------------------------------------------------
 
@@ -311,7 +318,11 @@ class DayBuilder:
 
     def _is_answered(self, item: Instrument, day: date) -> bool:
         to = self._held.get(key_of(item), NOTHING).to
-        return (to is not None and to >= day) or self._store.failures(item) >= GIVEN_UP_AFTER
+        if to is not None and to >= day:
+            return True
+        if item.expiry == day and item.is_option and self._store.is_rescued(item):
+            return True
+        return self._store.failures(item) >= GIVEN_UP_AFTER
 
     def _rows(self, item: Instrument, day: date) -> np.ndarray:
         return self._store.rows(item, day, day)

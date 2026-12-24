@@ -33,6 +33,7 @@ _LIST_SUFFIX = ".csv.zst"
 _LIST_LEVEL = 12
 # A list this much shorter than the last one was cut on its way.
 _LEAST_OF_LAST_LIST = 0.5
+_RESCUED, _LOST = 1, 2
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS instrument (
@@ -97,6 +98,10 @@ class Unserved:
     exchange: str
     name: str
     expiry: date
+
+    @property
+    def title(self) -> str:
+        return f"{self.exchange} {self.name} {self.expiry}"
 
 
 NOTHING = Held()
@@ -298,7 +303,7 @@ class Store:
         with self._db:
             self._db.execute(
                 "INSERT OR IGNORE INTO unserved VALUES (?, ?, ?, ?, 0)",
-                (item.segment, item.exchange, item.name, item.expiry.isoformat()),
+                _place(item),
             )
 
     def unserved(self) -> list[Unserved]:
@@ -308,13 +313,23 @@ class Store:
         )
         return [Unserved(*row[:3], date.fromisoformat(row[3])) for row in rows]
 
-    def settle_unserved(self, one: Unserved) -> None:
+    def settle_unserved(self, one: Unserved, *, rescued: bool) -> None:
+        """``rescued``: the fallback holds its last day. If not, that day is lost."""
         with self._db:
             self._db.execute(
-                "UPDATE unserved SET settled = 1 WHERE segment = ? AND exchange = ? "
+                "UPDATE unserved SET settled = ? WHERE segment = ? AND exchange = ? "
                 "AND name = ? AND expiry = ?",
-                (one.segment, one.exchange, one.name, one.expiry.isoformat()),
+                (_RESCUED if rescued else _LOST, *_place(one)),
             )
+
+    def is_rescued(self, item: Instrument) -> bool:
+        """Whether its expiry's last day comes from the fallback."""
+        row = self._one(
+            "SELECT settled FROM unserved WHERE segment = ? AND exchange = ? AND name = ? "
+            "AND expiry = ?",
+            _place(item),
+        )
+        return row is not None and row[0] == _RESCUED
 
     # --- failures and the day's count -------------------------------------------------
 
@@ -451,6 +466,10 @@ def _candles_in(record: Record) -> Candles:
     found = read_candles(record.reply.text, has_oi=ask.instrument.kind in CONTRACTS)
     # Dhan's word for the end of a range is not trusted: only the days asked count.
     return Candles(_between(found.rows, ask.first, ask.last), found.odd)
+
+
+def _place(one: Unserved | Instrument) -> tuple[str, str, str, str]:
+    return one.segment, one.exchange, one.name, one.expiry.isoformat()
 
 
 def _parsed(data: bytes) -> Listing:

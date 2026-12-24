@@ -18,6 +18,7 @@ import numpy as np
 from app.candles_dhan.answers import AnswerError
 from app.candles_dhan.asker import WORKERS, Asker, Halt, Job, Outcome
 from app.candles_dhan.due import due_works
+from app.candles_dhan.fallback import ask_unserved
 from app.candles_dhan.instruments import (
     CASH_SEGMENT,
     INDEX_SEGMENT,
@@ -41,6 +42,7 @@ MOST_FIRST_WAITS = 6
 _FIRST = ("NSE", "NIFTY")
 _FIRST_MINUTE, _SECOND_MINUTE = (9, 15), (9, 16)
 # The day files are written after these, and once more at the end.
+_BEFORE_THE_FALLBACK = frozenset({Phase.SPOTS, Phase.EXPIRING, Phase.MCX_EARLY, Phase.LATE})
 _BUILD_AFTER = frozenset({Phase.CASH, Phase.LATER})
 
 
@@ -73,20 +75,18 @@ class Run:
         fetch_list: Callable[[], bytes],
         build: Callable[[date, date], object],
         pace: Pace,
-        fall_back: Callable[[Run], None] | None = None,
         only: Callable[[Work], Work | None] | None = None,
         clock: Callable[[], float] = time.time,
         sleep: Callable[[float], object] | None = None,
         say: Callable[[str], None] = logger.info,
         workers: int = WORKERS,
     ) -> None:
-        """``only`` narrows the plan (the trial). ``fall_back`` asks for unserved expiries."""
+        """``only`` narrows the plan (the trial)."""
         self.store = store
         self.sessions = sessions
         self.report = Report()
         self._fetch_list = fetch_list
         self._build = build
-        self._fall_back = fall_back
         self._only = only or (lambda work: work)
         self._clock = clock
         self._say = say
@@ -114,11 +114,17 @@ class Run:
         try:
             self._learn_list(now)
             whole = self._ask_first(session)
+            fallen_back = False
             for work in self._works(now):
                 self._end_if_a_day_closed(session, mcx_day)
+                if not fallen_back and work.phase not in _BEFORE_THE_FALLBACK:
+                    ask_unserved(self)
+                    fallen_back = True
                 self._do(work if whole or work.through != session else _partly(work))
                 if work.phase in _BUILD_AFTER:
                     self._write_days(session, mcx_day)
+            if not fallen_back:
+                ask_unserved(self)
             self._try_failed_again()
         except Halt as halt:
             self.report.stopped, self.report.resume_at = halt.reason, halt.resume_at

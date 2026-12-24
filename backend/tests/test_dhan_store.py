@@ -132,7 +132,7 @@ def test_an_expiry_dhan_stopped_serving_is_remembered_until_it_is_settled(tmp_pa
     with Store(tmp_path) as store:
         [(found, expiry)] = [((u.segment, u.exchange, u.name), u.expiry) for u in store.unserved()]
         assert (found, expiry) == (("NSE_FNO", "NSE", "NIFTY"), TUE)
-        store.settle_unserved(store.unserved()[0])
+        store.settle_unserved(store.unserved()[0], rescued=False)
         assert store.unserved() == []
 
 

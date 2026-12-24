@@ -20,6 +20,7 @@ from dhan_world import (
 
 from app.candles_dhan.asker import Job
 from app.candles_dhan.client import (
+    INTRADAY,
     Blocked,
     RateLimited,
     Reply,
@@ -172,7 +173,8 @@ def test_an_expiry_dhan_no_longer_serves_is_given_up_after_six_and_remembered(be
 
     report = b.run.once()
 
-    asked = [i for i in b.dhan.ids() if i in CALLS.values()]
+    by_contract = [a for a in b.dhan.asked if a.path == INTRADAY]
+    asked = [a for a in by_contract if a.instrument.security_id in calls]
     assert len(asked) == 6
     assert [u.name for u in b.store.unserved()] == ["NIFTY"]
     assert report.unserved == ["NSE NIFTY 2026-12-29"]
