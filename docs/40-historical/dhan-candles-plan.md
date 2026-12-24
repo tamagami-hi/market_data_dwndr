@@ -35,7 +35,7 @@ The reasoning was tested, not assumed:
 - **The rules give FYERS' own names.** Built from underlying, expiry, strike and side, all 117,559 option symbols and all 895 future symbols in FYERS' lists come out letter for letter, on NSE, BSE and MCX. So do the headers of 226 futures files and 224 stock and index chains.
 - **The names agree.** All 224 NSE underlyings with F&O, all 17 on BSE and all 3,275 NSE cash symbols FYERS downloads are in Dhan's list under the same name.
 - **One trap found.** Dhan types a stock as `Other` for some days after a corporate action (BOSCHLTD on 25 December). Read by type alone, it would lose its cash candles and its chain; its ISIN and series still say what it is.
-- **The bytes agree.** This repository's zstd library (1.5.7, level 17, checksum on) compresses all 823 sample files to exactly the bytes on the server.
+- **The bytes agree.** This repository's zstd library (1.5.7, level 17, checksum on) compresses all 823 sample files to exactly the bytes on the server. The wide files (`FNO`) and MCX's are at level 9, as StrategySpace's `fno` command writes them; its files of an invented market and ours are the same bytes.
 - **An index needs a table** because its FYERS symbol follows no rule (`NIFTY` is `NSE:NIFTY50-INDEX`, `BANKNIFTY` is `NSE:NIFTYBANK-INDEX`). The table names 166 indices (`app/candles_dhan/data/indices.csv`). An index that is not in it is not asked for: it is named in the report, never guessed. There are 25 today, none with F&O.
 
 ### Rules by name
@@ -65,6 +65,8 @@ A value Dhan did not give has its flag off and is written as 0, as in every file
 - **A file gains later contracts only by a merge that loses nothing.** A minute already in the file stays; a later answer may correct its values, never take it away.
 - **What could not be read or was odd is not removed.** Its answer stays and the report says so. If Dhan changed its format on an expiry evening, the raw text would be the only copy there is.
 - **Nor is what has no place to go:** candles for which FYERS' file, or a damaged one, sits under the name, and days before `DHAN_CANDLES_FROM` for which FYERS has written no file of that underlying yet.
+- **Nor is a future that FYERS' files leave out.** Of a live future FYERS' `FNO` files lack the days up to the last expiry (section 6). Dhan's candles of those days may be the only ones there are, so the answer that first brought them stays, and the report names them.
+- **An option or stock that FYERS' file of an earlier day does not hold** gets no file from this job, since a day of FYERS is never written again. All of them are named, with their days, in `_state/dhan/not-in-fyers-files.json`.
 - **After a fortnight** such answers are moved to `_state/dhan/aside/` and told in the report. Nothing in there is ever removed by the job.
 
 The trial keeps every answer, until the comparison with FYERS is settled. Until `DHAN_CANDLES_FROM` is set (§6) no file is written, so nothing is removed either.
@@ -208,7 +210,7 @@ The README there was written on 11 December for FYERS alone. These lines are for
 > - Dhan's files hold no IV and no Greeks: those flags are off.
 > - `FNO` files of recent days still grow, because a contract that no other file waits for is asked about once a week. A new version replaces the old one only after it was read back and found to hold everything the old one held.
 > - There is no `_raw` for Dhan. The `.bin.zst` files are the only copy.
-> - `_state/dhan/lists/` holds Dhan's public instrument list of each day, `store.sqlite` how far each contract is held, `work/` the answers of a night until they are filed, `aside/` answers that could not be filed after a fortnight. Do not edit or remove any of it.
+> - `_state/dhan/lists/` holds Dhan's public instrument list of each day, `store.sqlite` how far each contract is held, `work/` the answers of a night until they are filed, `aside/` answers that are in no file after a fortnight, `not-in-fyers-files.json` what Dhan has and FYERS' files of earlier days lack. Do not edit or remove any of it.
 > - `_trial/dhan/` is a trial's own tree with its raw answers. It can be removed once the comparison with FYERS is settled and the operator says so.
 >
 > **In "Rules for this folder", in place of "Only `tools/fyers` writes here":**
@@ -265,7 +267,23 @@ A second compose project was the alternative. It would be freer still, but it ne
 3. **The operator sets `DHAN_CANDLES_FROM`** to the day after FYERS' last day. Until then the job writes no day file. This matters: `tools/fyers` replaces files, so a Dhan file on a day FYERS has yet to write would be lost, and a day must have one source.
 4. From that day on it writes what is missing. **A day that has a file is never replaced:** the file is put in place by a call that fails if the name exists. Only a file whose own header says `dhan` may be written again.
 5. **After the handover, `tools.fyers frames` and `fno` must not be run for days from that date on.** They replace the day files of their range, and `frames` removes futures files it did not write itself.
-6. **One thing to know when comparing futures:** FYERS' history of a live future is a series by rank, so until the last expiry before the download it holds the candles of another contract (StrategySpace found this on 25 December). The trial compares days after that expiry, where the two should agree.
+
+### Whose candles a live future holds
+
+FYERS keeps a live future's history by its place in the row, not by contract (found by StrategySpace on 25 December). `NIFTY26DECFUT`, the nearest future in December, holds November's candles from 28 October to 23 November and October's before that. FYERS' `FNO` files leave those days out; its `FUTURES` files hold the wrong ones.
+
+**The trial tests whether Dhan does the same.** It compares Dhan's December, January and February futures on days before 24 November with the contracts that have expired since, minute by minute, by trades and prices, allowing for a split. It ends with one of these:
+
+| It says | What follows |
+| --- | --- |
+| "its own candles, which FYERS cannot" | Dhan can fill what FYERS lacks: **January's futures from 28 October to 23 November** (BSE from 30 October to 26 November). December's too, from 30 September; FYERS can give those itself once they have expired, if they are asked before its plan ends. The answers are kept until the operator decides (Q-4) |
+| "BY PLACE IN THE ROW" or "BEFORE A CONTRACT WAS LISTED" | **`DHAN_CANDLES_FROM` stays empty.** After each expiry the job would take another contract's candles for the day before; it has to leave them out first |
+| "tells nothing yet" | too few minutes, or no expired contract in FYERS' files; the command `futures` can be run again later |
+
+- **The rule was measured, not guessed.** On FYERS' real files of October and November (NIFTY, SENSEX, RELIANCE, M&M, TECHM) a copy is the same in 73 to 100% of its minutes, and a different contract in 0 to 7%. The limit is half. TECHM's December future holds October's candles with the split of 30 November worked in, and is recognised as well.
+- **First a proof that the comparison works:** on days after the last expiry both must have the same contract's candles. The trial says on how many of those days they agree; below nine in ten it says that nothing is proven.
+- **Only the nearest month proves it.** January's place in November was December's, which still lives, so no file can show that copy.
+- **MCX** can be compared once `fno --exchange MCX` has written its futures.
 
 **The dates.** The first expiry FYERS can no longer give is NIFTY's on **Tuesday 5 January**, so the job has to be on by Monday the 4th. The aim is earlier: the trial between 25 and 27 December, while the market is closed, and the job from Monday the 28th, so that the monthly expiries of the 29th (NSE) and the 31st (BSE) are held from both sides and can be compared.
 
@@ -297,6 +315,7 @@ The trial settles these; each has a check that names it.
 | Is a stamp the candle's start? | the job sees NIFTY open at 09:16, writes no day file and says so |
 | Are prices whole paise? | the candles are counted and left out, and their answers are not removed |
 | Does Dhan adjust for splits (TECHM 30 November, BOSCHLTD 23 December)? | `compare` shows the ratio of the two sources |
+| Does a live future hold its own candles before the last expiry? | the trial says so, and `DHAN_CANDLES_FROM` waits (section 6) |
 | Does Dhan give a minute without a trade? | FYERS does, with a volume of 0; `compare` counts the minutes on one side only |
 
 ## 9. Not in this version
@@ -319,5 +338,6 @@ The trial settles these; each has a check that names it.
 - **A real day at full size.** Every candle of 23 December from the server's files, told as Dhan's answers with Dhan's real list: 624 of 625 day files byte for byte FYERS' own. The one is BOSCHLTD, whose strikes from before its split are no longer in the list of the 25th. The 16 files Dhan has no source for are those named in §3.
 - **A whole invented night,** with Dhan's real list of 157,000 instruments: 97,764 requests between 16:00 and 02:03, everything a day file waits for by 21:00, MCX from 23:56, a stop at the evening's share. The job's own work took 5 to 9 minutes and at most 510 MB.
 - **The same night in its container,** with its limits, on the laptop and on `beonedge`: 74,587 requests of a shortened list, none between 09:00 and 16:00, at most 490 MB, the working area empty in the morning. The full report is [[dhan-candles-tests-2026-12-25]].
-- **Merging** later contracts into one whole day of `FNO` files takes 36 seconds of one core.
+- **Merging** later contracts into one whole day of `FNO` files took 36 seconds of one core at level 17. Level 9, which they are written at now, is 18 to 20 times as fast on real files of NIFTY and SENSEX.
+- **The first evening's clean-up,** when every contract brings weeks of days, grew with the square of the contracts and would have taken hours. Each file is now opened once: 120 stocks and 120 options over 20 days take 4 seconds in place of 22, and twice as many take 7.
 - **Three reviews** (lost data, isolation and secrets, correctness) found 29 points, and a second look at the fixes 8 more. All are fixed; those that could have lost data each have a test (`test_dhan_losses.py`).
