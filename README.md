@@ -19,6 +19,7 @@ TickVault records one-second snapshots of Indian options and futures markets for
 | [Dashboard service](backend/app/ws/) | FastAPI, WebSockets | Send option chains, stock data and capture health to the browser |
 | [Dashboard](frontend/app/) | TypeScript, Next.js, React, Tailwind CSS | Inspect the live market and spot gaps in capture |
 | [Market data bus](market_data_bus/) | Python, ZeroMQ | Distribute updates to independent consumers without blocking capture |
+| [Candle job](backend/app/candles_dhan/) | Python, SQLite, Dhan data API | Write 1-minute day files for backtests each evening, in a container of its own |
 | [Deployment](compose.yaml) | Docker Compose, shell scripts | Package and run the services |
 
 ## Why the strike list travels with each snapshot

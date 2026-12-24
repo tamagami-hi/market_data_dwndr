@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS instrument (
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS instrument_line ON instrument (segment, name);
 CREATE INDEX IF NOT EXISTS instrument_expiry ON instrument (expiry);
+CREATE INDEX IF NOT EXISTS instrument_name ON instrument (name, exchange);
 CREATE TABLE IF NOT EXISTS list (
     day TEXT PRIMARY KEY, instruments INTEGER, fetched_at REAL
 ) WITHOUT ROWID;
