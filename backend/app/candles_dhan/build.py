@@ -104,6 +104,8 @@ class DayBuilder:
         self._book = Book(store, self._shelf)
         self._held: dict[Key, Held] = {}
         self._complete: set[tuple[str, date]] = set()
+        # A file still missing for this day or an earlier one is told as lost.
+        self._overdue = date.min
         self.placed: list[Placed] = []
         # Files that wait for an answer or cannot be made, in the operator's words.
         self.waiting: list[str] = []
@@ -122,7 +124,8 @@ class DayBuilder:
         oldest = self._store.oldest_unfiled()
         for write, last in ((self._build_day, session), (self._build_mcx_day, mcx_day)):
             # Back to the first answer that waits, however late the first day was set.
-            first = min(last - timedelta(days=back), oldest or last)
+            self._overdue = last - timedelta(days=back)
+            first = min(self._overdue, oldest or last)
             for day in days_between(max(self.since, first), last):
                 if (write.__name__, day) in self._complete and day not in changed:
                     continue
@@ -325,7 +328,10 @@ class DayBuilder:
             return False
         awaited = [item for item in items if not self._is_answered(item, listed.day)]
         if awaited:
-            self.waiting.append(f"{self._shelf.title(path)}: {len(awaited)} not answered")
+            title, why = self._shelf.title(path), f"{len(awaited)} not answered"
+            self.waiting.append(f"{title}: {why}")
+            if listed.day <= self._overdue:
+                self._store.note_lost(title, listed.day, f"not written, {why}")
         return not awaited
 
     def _is_answered(self, item: Instrument, day: date) -> bool:
@@ -349,6 +355,8 @@ class DayBuilder:
         if not self._shelf.put(path, data):
             return
         self.placed.append(Placed(folder, exchange, listed.day))
+        if listed.day <= self._overdue:
+            self._store.note_found(self._shelf.title(path))
         given_up = [item for item in items if not self._is_known(item, listed.day)]
         if given_up:
             titles = ((i, f"{folder} without {self._book.entry(i).symbol}") for i in given_up)

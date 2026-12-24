@@ -538,6 +538,31 @@ def test_an_instrument_that_answers_after_a_file_was_written_without_it_is_put_i
     assert report.lacking == []
 
 
+def test_a_file_that_waits_past_the_look_back_is_not_forgotten(evenings):
+    job = evenings()
+    trouble = {"on": True}
+
+    def fails(ask):
+        if trouble["on"] and ask.instrument.security_id == 14366:
+            raise ServerTrouble("HTTP 502")
+
+    job.interfere = fails
+    job.on(MON)  # IDEA fails once, and the next run is only a fortnight later
+    trouble["on"] = False
+    path = job.root / f"1MIN/EQUITY/NSE/2026/{MON}.bin.zst"
+    later = MON + timedelta(days=14)
+    for key in (("IDX_I", 13), ("IDX_I", 21)):
+        job.dhan.candles[key] += [(at(later, "09:15"), *[25_000.0] * 4, 1, 0)]
+    assert not path.exists()
+    job.builder.build(later, later)
+    assert any("EQUITY NSE 2026 2026-12-28" in line for line in job.store.lost(MON))
+
+    report = job.on(later)
+
+    assert path.is_file()
+    assert not any("EQUITY" in line for line in report.lost)
+
+
 def _wide_names(path) -> list[str]:
     return [i.symbol for i in read_candles_file(path.read_bytes())[0].instruments]
 

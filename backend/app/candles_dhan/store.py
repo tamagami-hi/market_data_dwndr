@@ -404,6 +404,11 @@ class Store(Catalogue):
                 "INSERT OR REPLACE INTO lost VALUES (?, ?, ?)", (what, day.isoformat(), words)
             )
 
+    def note_found(self, what: str) -> None:
+        """It was not lost after all."""
+        with self._db:
+            self._db.execute("DELETE FROM lost WHERE what = ?", (what,))
+
     def lost(self, since: date) -> list[str]:
         rows = self._db.execute(
             "SELECT what, words FROM lost WHERE day >= ? ORDER BY day, what", (since.isoformat(),)
