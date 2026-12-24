@@ -19,7 +19,7 @@ from app.token_service.client import USER_AGENT
 BASE_URL = "https://api.dhan.co/v2"
 INTRADAY = "/charts/intraday"
 ROLLING = "/charts/rollingoption"
-ROLLING_DATA = ("open", "high", "low", "close", "iv", "volume", "oi", "spot", "strike")
+ROLLING_DATA = ("open", "high", "low", "close", "volume", "oi", "strike")
 _SIDES = {"CE": "CALL", "PE": "PUT"}
 _WEEKLY_FLAG = "W"
 

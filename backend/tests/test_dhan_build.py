@@ -43,7 +43,9 @@ def _no_disk_syncs(monkeypatch):
 class Evenings:
     """The job on one evening after another, against the invented market."""
 
-    def __init__(self, root: Path, *, since: date | None = MON, source: str = "fyers"):
+    def __init__(
+        self, root: Path, *, since: date | None = MON, source: str = "fyers", keep: bool = False
+    ):
         self.root = root
         self.clock = Clock(at(MON, "16:05"))
         self.dhan = FakeDhan(market.dhan_candles())
@@ -52,15 +54,22 @@ class Evenings:
         self.store = Store(root)
         self.said: list[str] = []
         self.builder = DayBuilder(
-            self.store, root, since=since, source=source, clock=self.clock, say=self.said.append
+            self.store,
+            root,
+            since=since,
+            source=source,
+            keep_answers=keep,
+            clock=self.clock,
+            say=self.said.append,
         )
         self.run = Run(
             self.store,
             self.dhan,
             FakeKeeper(),
-            Sessions(),
+            # After Wednesday comes a break, so that evening finishes the week.
+            Sessions(frozenset({date(2026, 12, 31), date(2027, 1, 1)})),
             fetch_list=lambda: listing(market.dhan_rows(self.today)).encode(),
-            build=self.builder.build,
+            files=self.builder,
             pace=Pace(clock=self.clock, sleep=self.clock.sleep),
             clock=self.clock,
             sleep=self.clock.sleep,
@@ -118,7 +127,7 @@ def test_only_the_source_differs_in_the_files_the_job_really_writes(evenings, tm
 
     paths = [p for p in (tmp_path / "1MIN").rglob("*.zst")]
 
-    assert len(paths) == 16
+    assert len(paths) == 20
     assert {source_of(path) for path in paths} == {"dhan"}
 
 
@@ -161,7 +170,7 @@ def test_the_mark_that_makes_strategyspace_scan_names_the_days(evenings, tmp_pat
 
     assert (mark["by"], mark["step"]) == ("dhan", "1MIN")
     assert (mark["from"], mark["to"]) == (str(MON), str(MON))
-    assert mark["files"] == 12  # EXPIRY's four do not count: nothing scans them
+    assert mark["files"] == 12  # EXPIRY's four and FNO's four are not scanned
     assert mark["written_at"].endswith("+00:00")
 
 
@@ -231,12 +240,13 @@ def test_a_candle_that_came_late_has_the_day_written_again(evenings, tmp_path):
 
 
 def test_a_late_candle_never_touches_a_file_of_another_source(evenings, tmp_path):
-    job = evenings(source="fyers")  # as if FYERS had written them
+    job = evenings(source="dhan")
     whole = job.dhan.candles[("IDX_I", 13)]
     job.dhan.candles[("IDX_I", 13)] = [r for r in whole if r[0] != at(MON, "15:39")]
     job.on(MON)
-    path = tmp_path / f"1MIN/INDEX/NSE/NIFTY/2026/{MON}.bin.zst"
-    before = path.read_bytes()
+    name = f"1MIN/INDEX/NSE/NIFTY/2026/{MON}.bin.zst"
+    path, before = tmp_path / name, _fyers_tree()[name]
+    path.write_bytes(before)
 
     job.dhan.candles[("IDX_I", 13)] = whole
     job.on(TUE)
@@ -244,7 +254,7 @@ def test_a_late_candle_never_touches_a_file_of_another_source(evenings, tmp_path
     assert path.read_bytes() == before
 
 
-def test_an_index_without_a_spelling_is_named_and_not_written(evenings, tmp_path):
+def test_an_index_without_a_spelling_is_named_and_not_asked_for(evenings, tmp_path):
     job = evenings()
     job.dhan.candles[("IDX_I", 999)] = job.dhan.candles[("IDX_I", 13)]
     rows = market.dhan_rows
@@ -257,13 +267,13 @@ def test_an_index_without_a_spelling_is_named_and_not_written(evenings, tmp_path
     job.run._fetch_list = lambda: listing(with_new_index(job.today)).encode()
     job.on(MON)
 
-    assert ("IDX_I", 999, "") in job.store.held_all()
+    assert 999 not in job.dhan.ids()
     assert not list((tmp_path / "1MIN/INDEX").rglob("*BRAND*"))
     assert any("NIFTY BRAND NEW" in line for line in job.said)
 
 
-def test_the_files_can_be_built_again_elsewhere_from_the_store_alone(evenings, tmp_path):
-    job = evenings()
+def test_the_files_can_be_built_again_elsewhere_while_the_answers_are_kept(evenings, tmp_path):
+    job = evenings(keep=True)
     for day in market.DAYS:
         job.on(day)
     asked = len(job.dhan.asked)
@@ -271,6 +281,7 @@ def test_the_files_can_be_built_again_elsewhere_from_the_store_alone(evenings, t
 
     again = DayBuilder(job.store, into, since=MON, source="fyers", say=lambda _: None)
     again.build(WED, WED, back=10)
+    again.settle(WED, WED)
 
     assert _tree(into) == _fyers_tree()
     assert len(job.dhan.asked) == asked

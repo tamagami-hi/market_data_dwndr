@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import io
 import json
-import shutil
 from datetime import date
 
 import pytest
 import zstandard
 from dhan_world import answer, at, index, listing, option, stock
 
+from app.candles_dhan.answers import AnswerError
 from app.candles_dhan.client import Ask, Reply
 from app.candles_dhan.instruments import Instrument, ListError, read_list
 from app.candles_dhan.store import Store, StoreBusy, StoreError
@@ -54,7 +54,7 @@ def test_an_answer_is_kept_word_for_word_with_what_was_asked(store, tmp_path):
     text += f' "timestamp": [{at(MON, "09:15")}], "note": "é"}}'
     store.keep(Ask.candles(CALL, MON, MON), Reply(text), session=MON, asked_at=5, whole=True)
 
-    pack = tmp_path / "_raw/dhan/1MIN/2026-12-28/NSE_FNO.jsonl.zst"
+    pack = tmp_path / "_state/dhan/work/2026-12-28/NSE_FNO.jsonl.zst"
     reader = zstandard.ZstdDecompressor().stream_reader(pack.open("rb"), read_across_frames=True)
     [line] = [json.loads(line) for line in reader.read().decode().splitlines()]
 
@@ -205,7 +205,7 @@ def test_the_list_is_kept_as_it_came(store, tmp_path):
 
     store.save_list(MON, data)
 
-    kept = (tmp_path / "_raw/dhan/lists/2026-12-28.csv.zst").read_bytes()
+    kept = (tmp_path / "_state/dhan/lists/2026-12-28.csv.zst").read_bytes()
     assert zstandard.ZstdDecompressor().decompressobj().decompress(kept) == data
     assert store.newest_list() == MON
     assert read_list(io.StringIO(data.decode())).refused == ()
@@ -242,7 +242,8 @@ def test_the_index_can_be_built_again_from_the_raw_files_alone(tmp_path):
         _keep(store, CALL, MON, TUE, [_row(TUE, "09:15")], whole=False)
         _keep(store, SPOT, MON, TUE, [], refusal="DH-907")
         before = [store.held(CALL), store.held(SPOT), store.instruments(MON)]
-    shutil.rmtree(tmp_path / "_state")
+    for path in (tmp_path / "_state/dhan").glob("store.sqlite*"):
+        path.unlink()
 
     with Store(tmp_path) as store:
         assert [store.held(CALL), store.held(SPOT), store.instruments(MON)] == before
@@ -252,7 +253,7 @@ def test_the_index_can_be_built_again_from_the_raw_files_alone(tmp_path):
 def test_an_answer_written_but_not_indexed_is_found_and_a_torn_one_is_cut(tmp_path):
     with Store(tmp_path) as store:
         _keep(store, CALL, MON, MON, [_row(MON, "09:15")], session=MON)
-    pack = tmp_path / "_raw/dhan/1MIN/2026-12-28/NSE_FNO.jsonl.zst"
+    pack = tmp_path / "_state/dhan/work/2026-12-28/NSE_FNO.jsonl.zst"
     first = pack.read_bytes()
     state = (tmp_path / "_state/dhan/store.sqlite").read_bytes()
     with Store(tmp_path) as store:
@@ -287,6 +288,39 @@ def test_it_writes_nowhere_but_under_its_own_names(tmp_path):
         _keep(store, CALL, MON, MON, [_row(MON, "09:15")])
 
     assert {p.relative_to(tmp_path).parts[:2] for p in tmp_path.rglob("*") if p.is_file()} == {
-        ("_raw", "dhan"),
-        ("_state", "dhan"),
+        ("_state", "dhan")
     }
+
+
+def test_a_pack_can_be_forgotten_and_what_is_held_stays_known(tmp_path):
+    with Store(tmp_path) as store:
+        store.save_list(MON, _list_of(option("NSE", 40123, "NIFTY", "2026-12-29", 25400, "CE")))
+        _keep(store, CALL, MON, MON, [_row(MON, "09:15")])
+        [pack] = store.packs()
+        assert [(line.segment, line.name) for line in store.lines()] == [("NSE_FNO", "NIFTY")]
+
+        store.forget(pack.name)
+
+        assert (store.packs(), store.lines()) == ([], [])
+        assert len(store.rows(CALL, MON, MON)) == 0
+        assert store.held(CALL).last_day == MON
+    assert not list((tmp_path / "_state/dhan/work").rglob("*.zst"))
+    with Store(tmp_path) as store:
+        assert store.held(CALL).to == MON
+
+
+def test_a_pack_says_which_of_its_answers_must_not_be_lost(store):
+    _keep(store, CALL, MON, MON, [_row(MON, "09:15"), _row(MON, "09:16", 100.001)])
+    _keep(store, SPOT, MON, MON, [_row(MON, "09:15")])
+    with pytest.raises(AnswerError):
+        store.keep(
+            Ask.candles(SPOT, MON, MON),
+            Reply('{"timestamp": 5}'),
+            session=MON,
+            asked_at=1,
+            whole=True,
+        )
+
+    odd = {pack.name: pack.odd for pack in store.packs()}
+
+    assert odd == {"2026-12-28/IDX_I.jsonl.zst": 1, "2026-12-28/NSE_FNO.jsonl.zst": 1}

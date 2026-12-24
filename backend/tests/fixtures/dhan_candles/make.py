@@ -33,11 +33,11 @@ from tools.fyers.candles import (  # noqa: E402
 )
 from tools.fyers.chain import candle, side  # noqa: E402
 from tools.fyers.chainfile import ChainFrame, ChainHeader, encode_chain  # noqa: E402
-from tools.fyers.dayfile import frames_of  # noqa: E402
+from tools.fyers.dayfile import frames_of, write_day  # noqa: E402
 from tools.fyers.expiries import write_expiries  # noqa: E402
 from tools.fyers.frames import write_frames  # noqa: E402
 from tools.fyers.groups import CHAIN, groups  # noqa: E402
-from tools.fyers.ist import day_end, day_start  # noqa: E402
+from tools.fyers.ist import day_end, day_start, ist_day  # noqa: E402
 from tools.fyers.kept import KeptPlaces  # noqa: E402
 from tools.fyers.ladder import STEPS  # noqa: E402
 from tools.fyers.masters import (  # noqa: E402
@@ -50,6 +50,7 @@ from tools.fyers.masters import (  # noqa: E402
     Listing,
     Master,
 )
+from tools.fyers.names import folder_name  # noqa: E402
 from tools.fyers.rawstore import Raw, Zstd  # noqa: E402
 
 MINUTE = STEPS[0]
@@ -125,10 +126,42 @@ def tree() -> dict[str, str]:
             if group.segment == CHAIN:
                 index = [item for _, item in group.selected(places)]
                 write_expiries(raw, out, group, index, MINUTE, (first, last), codec, say)
+        write_wide(out, codec)
         return {
             path.relative_to(out).as_posix(): base64.b64encode(path.read_bytes()).decode()
             for path in sorted((out / "1MIN").rglob("*.zst"))
         }
+
+
+def write_wide(out: Path, codec: ZstdChecked) -> None:
+    """The FNO files (E32): every contract that traded, sorted by symbol."""
+    lines: dict[tuple, dict[str, tuple]] = {}
+    for item in market.contracts():
+        for row in market.candles(item):
+            day = ist_day(row[0])
+            if day in market.DAYS:
+                line = lines.setdefault((item.exchange, item.name, day), {})
+                line.setdefault(item.fyers, (item, []))[1].append(row)
+    for (exchange, name, day), held in lines.items():
+        listed = tuple(
+            Instrument(
+                symbol,
+                item.kind,
+                item.expiry.isoformat(),
+                round(item.strike * 100),
+                item.side,
+            )
+            for symbol, (item, _) in sorted(held.items())
+        )
+        header = CandleHeader("1MIN", f"{day}", "FNO", exchange, name, "fyers", listed)
+        table = {
+            symbol: {
+                row[0]: [7, *(round(p * 100) for p in row[1:5]), *row[5:], *GREEKS] for row in rows
+            }
+            for symbol, (_, rows) in held.items()
+        }
+        path = out / "1MIN" / "FNO" / exchange / folder_name(name) / f"{day:%Y}"
+        write_day(path / f"{day}.bin.zst", header, table, codec)
 
 
 def cells(rows: list[list]) -> dict[int, list]:

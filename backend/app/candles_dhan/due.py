@@ -5,7 +5,8 @@ from __future__ import annotations
 from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 
-from app.candles_dhan.instruments import MCX_SEGMENT, Instrument
+from app.candles_dhan.instruments import INDEX, MCX_SEGMENT, Instrument
+from app.candles_dhan.names import index_names
 from app.candles_dhan.order import Work, plan
 from app.candles_dhan.sessions import MCX_OVER, OPENS, SATURDAY, Sessions
 from app.candles_dhan.store import Store
@@ -24,7 +25,7 @@ def due_works(
     is_mcx_evening = today.weekday() < SATURDAY and OPENS <= now.time() < MCX_OVER
     return plan(
         [
-            *(i for i in store.instruments(session) if i.segment != MCX_SEGMENT),
+            *(i for i in store.instruments(session) if i.segment != MCX_SEGMENT and _is_named(i)),
             *(i for i in store.instruments(mcx_day) if i.segment == MCX_SEGMENT),
         ],
         store.held_all(),
@@ -34,6 +35,11 @@ def due_works(
         finish=sessions.is_before_a_break(session),
         late=_late(store, session, mcx_day),
     )
+
+
+def _is_named(item: Instrument) -> bool:
+    """An index without a spelling has no file to go to, so it is not asked for."""
+    return item.kind != INDEX or (item.exchange, item.name) in index_names()
 
 
 def _late(store: Store, session: date, mcx_day: date) -> Iterable[Instrument]:

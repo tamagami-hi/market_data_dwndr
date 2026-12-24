@@ -21,12 +21,13 @@ from app.candles_dhan.due import due_works
 from app.candles_dhan.fallback import ask_unserved
 from app.candles_dhan.instruments import (
     CASH_SEGMENT,
+    INDEX,
     INDEX_SEGMENT,
     Instrument,
     ListError,
 )
 from app.candles_dhan.ist import at, ist_day, ist_time
-from app.candles_dhan.names import spot_index
+from app.candles_dhan.names import index_names, spot_index
 from app.candles_dhan.order import Phase, Work, is_nightly
 from app.candles_dhan.pace import Pace
 from app.candles_dhan.sessions import OPENS, Sessions
@@ -73,7 +74,7 @@ class Run:
         sessions: Sessions,
         *,
         fetch_list: Callable[[], bytes],
-        build: Callable[[date, date], object],
+        files,
         pace: Pace,
         only: Callable[[Work], Work | None] | None = None,
         clock: Callable[[], float] = time.time,
@@ -81,12 +82,14 @@ class Run:
         say: Callable[[str], None] = logger.info,
         workers: int = WORKERS,
     ) -> None:
-        """``only`` narrows the plan (the trial)."""
+        """``files`` writes the day files: ``build`` during a run, ``settle`` at its end.
+        Its ``rows`` finds an instrument's candles wherever they are by then.
+        ``only`` narrows the plan (the trial)."""
         self.store = store
         self.sessions = sessions
         self.report = Report()
         self._fetch_list = fetch_list
-        self._build = build
+        self._files = files
         self._only = only or (lambda work: work)
         self._clock = clock
         self._say = say
@@ -129,8 +132,9 @@ class Run:
         except Halt as halt:
             self.report.stopped, self.report.resume_at = halt.reason, halt.resume_at
         self._name_failed(session)
-        if not self._asker.stopping:
-            self._write_days(session, mcx_day)
+        if not self._asker.stopping and self._write_days(session, mcx_day):
+            for text in self._files.settle(session, mcx_day) or ():
+                self.note(text)
         self.report.ended = self._clock()
         return self.report
 
@@ -174,6 +178,13 @@ class Run:
                 ) from exc
             self.note(f"today's instrument list could not be read ({exc}); using {newest}'s")
             return
+        unnamed = [
+            f"{i.exchange} {i.name}"
+            for i in listing.instruments
+            if i.kind == INDEX and (i.exchange, i.name) not in index_names()
+        ]
+        if unnamed:
+            self._say(f"indices without a spelling, not asked for: {', '.join(unnamed)}")
         if listing.refused:
             example = listing.refused[0]
             self.note(f"{len(listing.refused)} rows of the list were refused, such as {example}")
@@ -185,7 +196,7 @@ class Run:
             raise Halt("NIFTY is not in Dhan's instrument list", self._clock() + LIST_WAIT_SECONDS)
         if self.store.held(nifty).last_day != session:
             self.ask(Phase.SPOTS, [self._job(nifty, session, whole=True)])
-        rows = self.store.rows(nifty, session, session)
+        rows = self._files.rows(nifty, session)
         if not len(rows):
             if self._first_waits[session] < MOST_FIRST_WAITS:
                 self._first_waits[session] += 1
@@ -252,7 +263,7 @@ class Run:
         name = spot_index(item.exchange, item.name)
         # A stock's options on BSE have the same stock's price on NSE for their middle.
         spot = spots.get((item.exchange, name)) or spots.get((CASH_SEGMENT, item.name))
-        rows = self.store.rows(spot, day, day) if spot is not None else ()
+        rows = self._files.rows(spot, day) if spot is not None else ()
         return int(rows["close"][-1]) if len(rows) else None
 
     def _spots_of(self, day: date) -> dict[tuple[str, str], Instrument]:
@@ -312,9 +323,11 @@ class Run:
             self.store.note_failure(item, session)
             self.report.failed.append(f"{item.segment} {item.security_id} {item.name}")
 
-    def _write_days(self, session: date, mcx_day: date) -> None:
-        if not self._stamps_shifted and self.store.newest_list() is not None:
-            self._build(session, mcx_day)
+    def _write_days(self, session: date, mcx_day: date) -> bool:
+        if self._stamps_shifted or self.store.newest_list() is None:
+            return False
+        self._files.build(session, mcx_day)
+        return True
 
     def _now(self) -> datetime:
         return ist_time(self._clock())

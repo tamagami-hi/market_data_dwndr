@@ -132,6 +132,15 @@ class Packs:
             yield Place(name, start + at, size), data[at : at + size]
             at += size
 
+    def remove(self, name: str) -> None:
+        handle = self._open.pop(name, None)
+        if handle is not None:
+            handle.close()
+        path = self.root / name
+        path.unlink(missing_ok=True)
+        if not any(path.parent.iterdir()):
+            path.parent.rmdir()
+
     def close(self) -> None:
         for handle in self._open.values():
             handle.close()

@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import zstandard
 
 from app.candles_dhan.dayfile import (
     CANDLE,
@@ -19,6 +20,8 @@ from app.candles_dhan.dayfile import (
     chain_file,
     place_new,
     place_own,
+    read_candles_file,
+    read_chain_file,
     source_of,
 )
 
@@ -96,6 +99,50 @@ def test_more_than_101_strikes_are_never_written():
 def test_a_file_without_a_candle_is_never_written():
     with pytest.raises(DayFileError, match="no candle"):
         candles_file(_candles_header(), [_rows([]), _rows([])])
+
+
+def test_a_candles_file_reads_back_as_it_was_written():
+    header, rows = read_candles_file(base64.b64decode(CANDLES["file"]))
+
+    assert header == _candles_header()
+    assert [found.tolist() for found in rows] == [
+        [tuple(row) for row in given] for given in CANDLES["rows"]
+    ]
+
+
+def test_a_chain_file_reads_back_as_it_was_written():
+    found = read_chain_file(base64.b64decode(CHAIN["file"]))
+
+    assert found.header == ChainHeader(**CHAIN["header"])
+    assert found.strikes == tuple(CHAIN["strikes"])
+    assert found.spot.tolist() == [tuple(row) for row in CHAIN["spot"]]
+    for name in ("calls", "puts"):
+        given = [[tuple(row) for row in rows] for rows in CHAIN[name]]
+        assert [rows.tolist() for rows in getattr(found, name)] == given
+
+
+def test_a_file_with_iv_and_greeks_is_read_and_says_so():
+    header = _candles_header(source="fyers")
+    data = bytearray(zstandard.ZstdDecompressor().decompress(_candles_file(source="fyers")))
+    data[-8:] = b"\x00\x00\x00\x00\x00\x00\xf0\x3f"  # the last vega of the last frame
+
+    found, rows = read_candles_file(zstandard.ZstdCompressor().compress(bytes(data)))
+
+    assert found == header
+    assert len(rows) == 2
+
+
+@pytest.mark.parametrize("cut", [0, 3, 40, -1, -9])
+def test_a_damaged_file_is_refused_and_not_half_read(cut):
+    body = zstandard.ZstdDecompressor().decompress(_candles_file())
+    torn = zstandard.ZstdCompressor().compress(body[:cut])
+
+    with pytest.raises(DayFileError):
+        read_candles_file(torn)
+    with pytest.raises(DayFileError):
+        read_candles_file(b"not zstd")
+    with pytest.raises(DayFileError):
+        read_candles_file(_chain_file())
 
 
 def test_the_source_is_read_from_either_schema(tmp_path):

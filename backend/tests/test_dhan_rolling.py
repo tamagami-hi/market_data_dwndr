@@ -113,8 +113,8 @@ def test_an_index_is_asked_ten_strikes_each_way_and_a_stock_three():
 class Dropped(Evenings):
     """Dhan refuses NIFTY's expiring options by contract, and may know them by distance."""
 
-    def __init__(self, root, *, knows_from=TUE):
-        super().__init__(root, source="dhan")
+    def __init__(self, root, *, knows_from=TUE, keep=False):
+        super().__init__(root, source="dhan", keep=keep)
         self.knows_from = knows_from
         expiring = [i for i in market.contracts() if i.kind == "option" and i.name == "NIFTY"]
         self.expiring = {i.security: i for i in expiring if i.expiry == TUE}
@@ -201,14 +201,14 @@ def test_an_expiry_nothing_can_bring_back_is_given_up_after_a_week_and_named(dro
     job.dhan.candles[("IDX_I", 13)] += [(at(later, "09:15"), price, price, price, price, 1, 0)]
     report = job.on(later)
 
-    assert job.store.unserved() == []
+    assert all(one.expiry > TUE for one in job.store.unserved())
     assert any("lost" in note and "NIFTY 2026-12-29" in note for note in report.notes)
 
 
 def test_what_the_fallback_does_not_hold_is_unknown_and_not_a_zero(dropped, tmp_path):
     import zstandard
 
-    job = dropped()
+    job = dropped(keep=True)
     job.on(MON)
     job.on(TUE)
 

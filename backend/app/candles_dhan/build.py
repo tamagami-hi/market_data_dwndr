@@ -1,8 +1,9 @@
-"""The day files, built from the store.
+"""The day files, built from the answers of the session and from what is filed already.
 
-A file is written once everything it holds has been answered for its day, and only if its
-name is free. Only a file this job wrote itself is ever written again: when a later answer
-gave a day's candles differently.
+``INDEX``, ``CHAIN``, ``FUTURES``, ``EQUITY`` and ``EXPIRY`` are each written once everything
+they hold has been answered for their day, and only if their name is free. A file of this
+job's own is written again when a later answer gave its day differently. ``FNO`` takes every
+contract as it comes (see ``filing``).
 """
 
 from __future__ import annotations
@@ -17,32 +18,23 @@ from pathlib import Path
 
 import numpy as np
 
+from app.candles_dhan.book import Book
 from app.candles_dhan.chain import Axis, Leg, axis_of
 from app.candles_dhan.dayfile import (
     SOURCE,
-    SUFFIX,
     TIMEFRAME,
     CandleHeader,
     ChainHeader,
-    HeaderInstrument,
     candles_file,
     chain_file,
-    place_new,
-    place_own,
 )
 from app.candles_dhan.files import write_json
+from app.candles_dhan.filing import Filing
 from app.candles_dhan.instruments import CASH_SEGMENT, INDEX_SEGMENT, MCX_SEGMENT, Instrument
 from app.candles_dhan.ist import days_between
-from app.candles_dhan.names import (
-    VIX,
-    cash_symbol,
-    folder_name,
-    future_symbol,
-    index_names,
-    spot_index,
-)
+from app.candles_dhan.names import VIX, cash_symbol, index_names, spot_index
 from app.candles_dhan.order import EVERY_EXPIRY, is_nightly
-from app.candles_dhan.rolling import strikes_of
+from app.candles_dhan.shelf import CHAIN, EQUITY, EXPIRY, FUTURES, INDEX_FOLDER, Shelf
 from app.candles_dhan.store import NOTHING, Held, Key, Store, key_of
 
 logger = logging.getLogger(__name__)
@@ -54,30 +46,35 @@ LOOK_BACK_DAYS = 10
 GIVEN_UP_AFTER = 3
 _NIFTY = ("NSE", "NIFTY")
 _VIX = ("NSE", "INDIA VIX")
-_EXPIRY = "EXPIRY"
 _CASH_EXCHANGE = "NSE"
+_MCX = "MCX"
+_SCANNED = frozenset({INDEX_FOLDER, CHAIN, FUTURES, EQUITY})
+
+Line = tuple[str, str]
 
 
 @dataclass
 class _Day:
-    """One market day: what was listed, and what of it is held."""
+    """What was listed on one market day."""
 
     day: date
-    spots: dict[tuple[str, str], Instrument]
-    cash: list[Instrument]
-    futures: dict[tuple[str, str], list[Instrument]]
-    options: dict[tuple[str, str], dict[date, list[Instrument]]]
+    # Instruments whose candles of the day were given differently since.
     changed: set[Key]
+    spots: dict[Line, Instrument] = field(default_factory=dict)
+    cash: list[Instrument] = field(default_factory=list)
+    futures: dict[Line, list[Instrument]] = field(default_factory=lambda: defaultdict(list))
+    options: dict[Line, dict[date, list[Instrument]]] = field(
+        default_factory=lambda: defaultdict(lambda: defaultdict(list))
+    )
 
 
-@dataclass
-class Written:
-    files: list[tuple[str, date]] = field(default_factory=list)
+@dataclass(frozen=True)
+class Placed:
+    """One file written: its folder, exchange and day."""
 
-    @property
-    def scanned(self) -> list[tuple[str, date]]:
-        """Those StrategySpace's scan looks at: every folder but EXPIRY."""
-        return [one for one in self.files if one[0] != _EXPIRY]
+    folder: str
+    exchange: str
+    day: date
 
 
 class DayBuilder:
@@ -88,169 +85,163 @@ class DayBuilder:
         *,
         since: date | None,
         source: str = SOURCE,
+        keep_answers: bool = False,
         clock: Callable[[], float] = time.time,
         say: Callable[[str], None] = logger.info,
     ) -> None:
-        """``since``: the first day to write, or ``None`` to write nothing at all."""
+        """``since``: the first day to write, or ``None`` to write and remove nothing.
+        ``keep_answers``: the trial's way, so that nothing is removed once it is filed."""
         self._store = store
-        self._out = out
         self._since = since
-        self._source = source
+        self._keep_answers = keep_answers
         self._clock = clock
         self._say = say
+        self._shelf = Shelf(out, source)
+        self._book = Book(store, self._shelf)
         self._held: dict[Key, Held] = {}
-        self._settled: set[date] = set()
-        self._written = Written()
-        self._unnamed: set[str] = set()
+        self._complete: set[tuple[str, date]] = set()
+        self.placed: list[Placed] = []
         # Files that wait for an answer, in the operator's words.
         self.waiting: list[str] = []
 
-    def build(self, session: date, mcx_day: date, *, back: int = LOOK_BACK_DAYS) -> Written:
-        """Write every file that is due up to ``session``."""
-        self._written, self.waiting = Written(), []
+    def build(self, session: date, mcx_day: date, *, back: int = LOOK_BACK_DAYS) -> None:
+        """Write every file that is due up to ``session``, and MCX's up to ``mcx_day``."""
+        self.placed, self.waiting = [], []
         if self._since is None:
-            return self._written
-        changed: dict[date, set[Key]] = defaultdict(set)
+            return
         revised = self._store.changed()
+        changed: dict[date, set[Key]] = defaultdict(set)
         for item, day in revised:
             changed[day].add(key_of(item))
         self._held = self._store.held_all()
-        first = max(self._since, session - timedelta(days=back))
-        for day in days_between(first, session):
-            if day not in self._settled or day in changed:
-                self._build_day(day, changed.get(day, set()))
-        self._store.settle_changed([one for one in revised if one[1] <= session])
+        self._book.begin()
+        for write, last in ((self._build_day, session), (self._build_mcx_day, mcx_day)):
+            for day in days_between(max(self._since, last - timedelta(days=back)), last):
+                if (write.__name__, day) in self._complete and day not in changed:
+                    continue
+                waiting = len(self.waiting)
+                has_market = write(day, changed.get(day, set()))
+                if has_market and len(self.waiting) == waiting:
+                    self._complete.add((write.__name__, day))
+        self._store.settle_changed(revised)
         self._mark()
-        return self._written
+
+    def settle(self, session: date, mcx_day: date) -> list[str]:
+        """File every contract, then remove the answers that are filed. What stays is said."""
+        if self._since is None:
+            return []
+        self._book.begin()
+        filing = Filing(self._store, self._shelf, self._book, self._since, candles_file)
+        written = filing.widen()
+        self._say(f"{written} FNO files written")
+        return [] if self._keep_answers else filing.clear()
+
+    def rows(self, item: Instrument, day: date) -> np.ndarray:
+        """An instrument's candles of a day, still an answer or filed."""
+        return self._book.rows(item, day)
 
     # --- a day ------------------------------------------------------------------------------
 
-    def _build_day(self, day: date, changed: set[Key]) -> None:
-        before = len(self.waiting)
+    def _build_day(self, day: date, changed: set[Key]) -> bool:
         listed = self._listed(day, changed)
         nifty = listed.spots.get(_NIFTY)
-        if nifty is None or not len(self._store.rows(nifty, day, day)):
-            return  # no market that day, or Dhan does not have it yet
+        if nifty is None or not len(self._book.rows(nifty, day)):
+            return False  # no market that day, or Dhan does not have it yet
         for spot in listed.spots.values():
-            if spot.segment == INDEX_SEGMENT:
-                self._write_index(listed, spot)
-        self._write_equity(listed)
+            if spot.segment == INDEX_SEGMENT and (spot.exchange, spot.name) in index_names():
+                name = index_names()[(spot.exchange, spot.name)].name
+                self._write_candles(listed, INDEX_FOLDER, (spot.exchange, name), [spot])
+        cash = sorted(listed.cash, key=cash_symbol)
+        self._write_candles(listed, EQUITY, (_CASH_EXCHANGE, ""), cash)
         for line, items in sorted(listed.futures.items()):
             self._write_futures(listed, line, items)
         for line, expiries in sorted(listed.options.items()):
             self._write_chains(listed, line, expiries)
-        if len(self.waiting) == before:
-            self._settled.add(day)
+        return True
+
+    def _build_mcx_day(self, day: date, changed: set[Key]) -> bool:
+        listed = _Day(day, changed)
+        for item in self._store.instruments(day, MCX_SEGMENT):
+            if item.is_future:
+                listed.futures[(item.exchange, item.name)].append(item)
+        for line, items in sorted(listed.futures.items()):
+            self._write_candles(listed, FUTURES, line, _by_expiry(items))
+        return bool(listed.futures)
 
     def _listed(self, day: date, changed: set[Key]) -> _Day:
-        spots, cash = {}, []
-        futures: dict[tuple[str, str], list[Instrument]] = defaultdict(list)
-        options: dict[tuple[str, str], dict[date, list[Instrument]]] = defaultdict(
-            lambda: defaultdict(list)
-        )
+        listed = _Day(day, changed)
         for item in self._store.instruments(day):
             line = (item.exchange, item.name)
             if item.segment == INDEX_SEGMENT:
-                spots[line] = item
+                listed.spots[line] = item
             elif item.segment == CASH_SEGMENT:
-                cash.append(item)
-                spots.setdefault((CASH_SEGMENT, item.name), item)
+                listed.cash.append(item)
+                listed.spots.setdefault((CASH_SEGMENT, item.name), item)
             elif item.segment == MCX_SEGMENT:
                 continue
             elif item.is_future:
-                futures[line].append(item)
+                listed.futures[line].append(item)
             elif is_nightly(item):
-                options[line][item.expiry].append(item)
-        return _Day(day, spots, cash, futures, options, changed)
+                listed.options[line][item.expiry].append(item)
+        return listed
 
     # --- the files ----------------------------------------------------------------------------
 
-    def _write_index(self, listed: _Day, item: Instrument) -> None:
-        named = index_names().get((item.exchange, item.name))
-        if named is None:
-            if item.name not in self._unnamed:
-                self._unnamed.add(item.name)
-                self._say(f"index {item.exchange} {item.name} has no spelling; kept raw alone")
-            return
-        path = self._path("INDEX", item.exchange, named.name, listed.day)
-        if not self._is_due(path, listed, [item]):
-            return
-        header = self._header(
-            listed.day,
-            "INDEX",
-            item.exchange,
-            named.name,
-            [HeaderInstrument(named.symbol, "index")],
-        )
-        self._write_candles(path, listed, header, [item])
-
-    def _write_equity(self, listed: _Day) -> None:
-        path = self._path("EQUITY", _CASH_EXCHANGE, "", listed.day)
-        if not self._is_due(path, listed, listed.cash):
-            return
-        items = sorted(listed.cash, key=cash_symbol)
-        rows = [self._rows(item, listed.day) for item in items]
-        traded = [(item, found) for item, found in zip(items, rows, strict=True) if len(found)]
-        if traded:
-            header = self._header(
-                listed.day,
-                "EQUITY",
-                _CASH_EXCHANGE,
-                "",
-                [HeaderInstrument(cash_symbol(item), "equity") for item, _ in traded],
-            )
-            self._place("EQUITY", path, listed, candles_file(header, [f for _, f in traded]))
-
-    def _write_futures(self, listed: _Day, line: tuple[str, str], items: list[Instrument]) -> None:
+    def _write_candles(
+        self, listed: _Day, folder: str, line: Line, items: Sequence[Instrument]
+    ) -> None:
+        """One file of ``items`` in their order: those that traded that day."""
         exchange, name = line
-        path = self._path("FUTURES", exchange, name, listed.day)
+        path = self._shelf.path(folder, exchange, name, listed.day)
         if not self._is_due(path, listed, items):
             return
-        monthly = _listing_days(self._store.expiries(exchange, name, _kinds(items)))
-        own = [i for i in items if i.expiry in monthly and listed.day > monthly[i.expiry]]
-        found = [(item, self._rows(item, listed.day)) for item in _by_expiry(own, line)]
-        traded = [(item, rows) for item, rows in found if len(rows)]
+        found = [(self._book.entry(item), self._book.rows(item, listed.day)) for item in items]
+        traded = [(entry, rows) for entry, rows in found if len(rows)]
         if traded:
-            instruments = [
-                HeaderInstrument(
-                    future_symbol(exchange, name, item.expiry), "future", item.expiry.isoformat()
-                )
-                for item, _ in traded
-            ]
-            header = self._header(listed.day, "FUTURES", exchange, name, instruments)
-            self._place("FUTURES", path, listed, candles_file(header, [r for _, r in traded]))
+            header = CandleHeader(
+                listed.day.isoformat(),
+                folder,
+                exchange,
+                name,
+                self._shelf.source,
+                tuple(entry for entry, _ in traded),
+            )
+            data = candles_file(header, [rows for _, rows in traded])
+            self._put(folder, exchange, path, listed.day, data)
+
+    def _write_futures(self, listed: _Day, line: Line, items: list[Instrument]) -> None:
+        since = _listing_days(self._store.expiries(*line, {item.kind for item in items}))
+        own = [i for i in items if i.expiry in since and listed.day > since[i.expiry]]
+        self._write_candles(listed, FUTURES, line, _by_expiry(own))
 
     def _write_chains(
-        self, listed: _Day, line: tuple[str, str], expiries: dict[date, list[Instrument]]
+        self, listed: _Day, line: Line, expiries: dict[date, list[Instrument]]
     ) -> None:
         exchange, name = line
-        found = self._spot_of(listed, line)
-        if found is None:
+        spot = self._spot_of(listed, line)
+        if spot is None:
             return
-        spot, symbol = found
         nearest, *later = sorted(expiries)
-        path = self._path("CHAIN", exchange, name, listed.day)
-        self._write_chain("CHAIN", path, listed, spot, symbol, expiries[nearest])
-        if line in EVERY_EXPIRY:
-            for expiry in later:
-                folder = self._path(_EXPIRY, exchange, name, listed.day)
-                path = folder.with_name(str(listed.day)) / f"{expiry}{SUFFIX}"
-                self._write_chain(_EXPIRY, path, listed, spot, symbol, expiries[expiry])
+        path = self._shelf.path(CHAIN, exchange, name, listed.day)
+        self._write_chain(listed, CHAIN, path, spot, expiries[nearest])
+        for expiry in later if line in EVERY_EXPIRY else ():
+            path = self._shelf.expiry_path(exchange, name, listed.day, expiry)
+            self._write_chain(listed, EXPIRY, path, spot, expiries[expiry])
 
     def _write_chain(
         self,
-        segment: str,
-        path: Path,
         listed: _Day,
+        folder: str,
+        path: Path,
         spot: Instrument,
-        symbol: str,
         items: Sequence[Instrument],
     ) -> None:
         vix = listed.spots.get(_VIX)
         if vix is None or not self._is_due(path, listed, [spot, vix, *items]):
             return
-        axis = self._axis(listed.day, spot, items)
-        if axis is None or (segment == _EXPIRY and not axis.has_candles):
+        prices = self._book.rows(spot, listed.day)
+        axis = self._axis(listed.day, prices, items)
+        if axis is None or (folder == EXPIRY and not axis.has_candles):
             return
         first = items[0]
         header = ChainHeader(
@@ -258,53 +249,37 @@ class DayBuilder:
             first.exchange,
             first.name,
             first.expiry.isoformat(),
-            self._source,
-            symbol,
+            self._shelf.source,
+            self._book.entry(spot).symbol,
             VIX,
             axis.atm,
         )
-        data = chain_file(
-            header,
-            self._rows(spot, listed.day),
-            self._rows(vix, listed.day),
-            axis.calls,
-            axis.strikes,
-            axis.puts,
-        )
-        self._place(segment, path, listed, data)
+        money = (prices, self._book.rows(vix, listed.day))
+        data = chain_file(header, *money, axis.calls, axis.strikes, axis.puts)
+        self._put(folder, first.exchange, path, listed.day, data)
 
-    def _axis(self, day: date, spot: Instrument, items: Sequence[Instrument]) -> Axis | None:
-        prices = self._rows(spot, day)
+    def _axis(self, day: date, prices: np.ndarray, items: Iterable[Instrument]) -> Axis | None:
         if not len(prices):
             return None
-        rescued = self._rescued(items[0], day)
-        legs = []
-        for item in items:
-            rows = self._rows(item, day)
-            if not len(rows):
-                rows = rescued.get((item.strike_paise, item.side), rows)
-            first = self._held.get(key_of(item), NOTHING).first_stamp
-            legs.append(Leg(item.strike_paise, item.side, first, rows))
+        legs = [
+            Leg(
+                item.strike_paise,
+                item.side,
+                self._held.get(key_of(item), NOTHING).first_stamp,
+                self._book.rows(item, day),
+            )
+            for item in items
+        ]
         return axis_of(prices, legs)
-
-    def _rescued(self, item: Instrument, day: date) -> dict[tuple[int, str], np.ndarray]:
-        """The fallback's candles of an expiry's last day, if that is where they come from."""
-        if item.expiry != day or not self._store.is_rescued(item):
-            return {}
-        records = self._store.rolling(item.segment, item.name, day)
-        return strikes_of((record.reply.text for record in records), day).rows
 
     # --- small parts ----------------------------------------------------------------------------
 
-    def _spot_of(self, listed: _Day, line: tuple[str, str]) -> tuple[Instrument, str] | None:
+    def _spot_of(self, listed: _Day, line: Line) -> Instrument | None:
         exchange, name = line
-        spot_name = spot_index(exchange, name)
-        spot = listed.spots.get((exchange, spot_name))
-        if spot is not None:
-            named = index_names().get((exchange, spot_name))
-            return (spot, named.symbol) if named else None
-        stock = listed.spots.get((CASH_SEGMENT, name))
-        return (stock, cash_symbol(stock)) if stock else None
+        index = (exchange, spot_index(exchange, name))
+        if index in listed.spots:
+            return listed.spots[index] if index in index_names() else None
+        return listed.spots.get((CASH_SEGMENT, name))
 
     def _is_due(self, path: Path, listed: _Day, items: Sequence[Instrument]) -> bool:
         """Whether to write ``path`` now: it is missing or revised, and nothing is awaited."""
@@ -312,8 +287,7 @@ class DayBuilder:
             return False
         awaited = [item for item in items if not self._is_answered(item, listed.day)]
         if awaited:
-            place = path.relative_to(self._out / TIMEFRAME).as_posix().removesuffix(SUFFIX)
-            self.waiting.append(f"{place.replace('/', ' ')}: {len(awaited)} not answered")
+            self.waiting.append(f"{self._shelf.title(path)}: {len(awaited)} not answered")
         return not awaited
 
     def _is_answered(self, item: Instrument, day: date) -> bool:
@@ -324,57 +298,31 @@ class DayBuilder:
             return True
         return self._store.failures(item) >= GIVEN_UP_AFTER
 
-    def _rows(self, item: Instrument, day: date) -> np.ndarray:
-        return self._store.rows(item, day, day)
-
-    def _header(
-        self, day: date, segment: str, exchange: str, name: str, items: list[HeaderInstrument]
-    ) -> CandleHeader:
-        return CandleHeader(day.isoformat(), segment, exchange, name, self._source, tuple(items))
-
-    def _write_candles(
-        self, path: Path, listed: _Day, header: CandleHeader, items: Sequence[Instrument]
-    ) -> None:
-        rows = [self._rows(item, listed.day) for item in items]
-        if any(len(found) for found in rows):
-            self._place(header.segment, path, listed, candles_file(header, rows))
-
-    def _path(self, segment: str, exchange: str, name: str, day: date) -> Path:
-        folder = self._out / TIMEFRAME / segment / exchange
-        if name:
-            folder /= folder_name(name)
-        return folder / f"{day:%Y}" / f"{day}{SUFFIX}"
-
-    def _place(self, segment: str, path: Path, listed: _Day, data: bytes) -> None:
-        if place_new(path, data) or place_own(path, data):
-            self._written.files.append((segment, listed.day))
+    def _put(self, folder: str, exchange: str, path: Path, day: date, data: bytes) -> None:
+        if self._shelf.put(path, data):
+            self.placed.append(Placed(folder, exchange, day))
 
     def _mark(self) -> None:
         """Rewrite the mark that makes StrategySpace scan, if it has something to find."""
-        found = self._written.scanned
+        found = [p for p in self.placed if p.folder in _SCANNED and p.exchange != _MCX]
         if not found:
             return
-        days = [day for _, day in found]
         write_json(
-            self._out / CHANGED_FILE,
+            self._shelf.out / CHANGED_FILE,
             {
                 "by": SOURCE,
                 "written_at": datetime.fromtimestamp(self._clock(), UTC).isoformat(),
                 "step": TIMEFRAME,
-                "segments": sorted({segment for segment, _ in found}),
-                "from": min(days).isoformat(),
-                "to": max(days).isoformat(),
+                "segments": sorted({one.folder for one in found}),
+                "from": min(one.day for one in found).isoformat(),
+                "to": max(one.day for one in found).isoformat(),
                 "files": len(found),
             },
         )
 
 
-def _by_expiry(items: Iterable[Instrument], line: tuple[str, str]) -> list[Instrument]:
-    return sorted(items, key=lambda i: (i.expiry, future_symbol(*line, i.expiry)))
-
-
-def _kinds(items: Iterable[Instrument]) -> set[str]:
-    return {item.kind for item in items}
+def _by_expiry(items: Iterable[Instrument]) -> list[Instrument]:
+    return sorted(items, key=lambda i: i.expiry)
 
 
 def _listing_days(expiries: Iterable[date]) -> dict[date, date]:

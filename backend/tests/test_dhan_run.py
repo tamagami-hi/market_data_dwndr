@@ -83,7 +83,7 @@ class Bench:
             self.keeper,
             Sessions(),
             fetch_list=self._fetch,
-            build=self._build,
+            files=self,
             pace=Pace(clock=self.clock, sleep=self.clock.sleep, **pace),
             clock=self.clock,
             sleep=self.clock.sleep,
@@ -95,8 +95,14 @@ class Bench:
         self.list_calls += 1
         return listing(self.list_rows).encode()
 
-    def _build(self, session, mcx_day):
+    def build(self, session, mcx_day):
         self.built.append(f"{session} {mcx_day}")
+
+    def rows(self, item, day):
+        return self.store.rows(item, day, day)
+
+    def settle(self, session, mcx_day):
+        self.built.append("settled")
 
     def held(self, segment, security):
         items = [i for d in (MON, TUE) for i in self.store.instruments(d)]
@@ -130,7 +136,7 @@ def test_a_night_asks_everything_once_in_order_and_holds_it(bench):
     assert report.stopped is None
     assert report.asked == len(ids)
     assert b.store.requests(TUE) == len(ids)
-    assert b.built[-1] == f"{TUE} {MON}"
+    assert b.built[-2:] == [f"{TUE} {MON}", "settled"]
 
 
 def test_a_second_run_the_same_evening_asks_nothing(bench):

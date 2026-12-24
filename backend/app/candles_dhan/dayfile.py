@@ -90,10 +90,20 @@ class ChainHeader:
     atm_strike_paise: int
 
 
+@dataclass(frozen=True)
+class ChainFile:
+    header: ChainHeader
+    spot: np.ndarray
+    vix: np.ndarray
+    calls: tuple[np.ndarray, ...]
+    strikes: tuple[int, ...]
+    puts: tuple[np.ndarray, ...]
+
+
 def candles_file(header: CandleHeader, rows: Sequence[np.ndarray]) -> bytes:
     """``rows[i]`` are the candles of ``header.instruments[i]``, ascending and unique."""
     stamps = _minutes(rows)
-    frame = np.dtype([*_FRAME_HEAD, *_columns("", len(rows))])
+    frame = _candles_frame(len(rows))
     body, frames = _body(_candles_header(header), frame, stamps)
     _fill(frames, "", rows, stamps)
     return _compress(body)
@@ -112,18 +122,7 @@ def chain_file(
     sides = [[NO_CANDLES if r is None else r for r in side] for side in (calls, puts)]
     stamps = _minutes([spot, vix, *sides[0], *sides[1]])
     width = len(strikes)
-    frame = np.dtype(
-        [
-            *_FRAME_HEAD,
-            *_spot_columns("spot_"),
-            *_spot_columns("vix_"),
-            *_columns("calls_", width),
-            ("strikes_n", "<u8"),
-            ("strikes", "<i8", (width,)),
-            *_columns("puts_", width),
-        ]
-    )
-    body, frames = _body(_chain_header(header), frame, stamps)
+    body, frames = _body(_chain_header(header), _chain_frame(width), stamps)
     _fill_spot(frames, "spot_", spot, stamps)
     _fill_spot(frames, "vix_", vix, stamps)
     _fill(frames, "calls_", sides[0], stamps)
@@ -131,6 +130,45 @@ def chain_file(
     frames["strikes"] = np.asarray(strikes, dtype="<i8")
     _fill(frames, "puts_", sides[1], stamps)
     return _compress(body)
+
+
+def read_candles_file(data: bytes) -> tuple[CandleHeader, list[np.ndarray]]:
+    """The header and each instrument's candles. IV and the Greeks are not read."""
+    body, head = _opened(data, CANDLES_SCHEMA, CANDLES_VERSION)
+    texts = [head.text() for _ in range(6)]
+    listed = tuple(
+        HeaderInstrument(head.text(), head.text(), head.text(), head.integer(_I64), head.text())
+        for _ in range(head.integer(_U64))
+    )
+    header = CandleHeader(*texts[1:], instruments=listed)
+    frames = _frames(body, head.end, _candles_frame(len(listed)))
+    return header, _instrument_rows(frames, "", len(listed))
+
+
+def read_chain_file(data: bytes) -> ChainFile:
+    body, head = _opened(data, CHAIN_SCHEMA, CHAIN_VERSION)
+    texts = [head.text() for _ in range(8)]
+    header = ChainHeader(*texts[1:], head.integer(_I64))
+    try:
+        # A frame's size gives the number of strikes.
+        (size,) = _U32.unpack_from(body, head.end)
+    except struct.error as exc:
+        raise DayFileError("the file holds no frame") from exc
+    empty, one = (_chain_frame(width).itemsize for width in (0, 1))
+    width = (size + _U32.size - empty) // (one - empty)
+    if not 0 < width <= MAX_STRIKES:
+        raise DayFileError("the frames hold no strike axis")
+    frames = _frames(body, head.end, _chain_frame(width))
+    if (frames["strikes"] != frames["strikes"][0]).any():
+        raise DayFileError("the strike axis changes inside the day")
+    return ChainFile(
+        header,
+        _spot_rows(frames, "spot_"),
+        _spot_rows(frames, "vix_"),
+        tuple(_instrument_rows(frames, "calls_", width)),
+        tuple(frames["strikes"][0].tolist()),
+        tuple(_instrument_rows(frames, "puts_", width)),
+    )
 
 
 def source_of(path: Path) -> str | None:
@@ -165,9 +203,9 @@ def place_new(path: Path, data: bytes) -> bool:
     return True
 
 
-def place_own(path: Path, data: bytes) -> bool:
-    """Replace ``path`` only if its own header says Dhan wrote it."""
-    if source_of(path) != SOURCE:
+def place_own(path: Path, data: bytes, source: str = SOURCE) -> bool:
+    """Replace ``path`` only if its own header says ``source`` wrote it."""
+    if source_of(path) != source:
         return False
     os.replace(_written_beside(path, data), path)
     return True
@@ -183,7 +221,101 @@ def _written_beside(path: Path, data: bytes) -> Path:
     return partial
 
 
+class _Head:
+    """Reads the header record of a file field by field."""
+
+    def __init__(self, body: bytes) -> None:
+        self._body = body
+        self._at = 0
+        self.end = len(body)
+        self.end = _U32.size + self.integer(_U32)
+
+    def integer(self, layout: struct.Struct) -> int:
+        if self._at + layout.size > min(self.end, len(self._body)):
+            raise DayFileError("the header is cut short")
+        (value,) = layout.unpack_from(self._body, self._at)
+        self._at += layout.size
+        return value
+
+    def text(self) -> str:
+        size = self.integer(_U64)
+        raw = self._body[self._at : self._at + size]
+        self._at += size
+        if self._at > min(self.end, len(self._body)):
+            raise DayFileError("the header is cut short")
+        try:
+            return raw.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise DayFileError("the header holds something that is no text") from exc
+
+
+def _opened(data: bytes, schema: str, version: int) -> tuple[bytes, _Head]:
+    try:
+        with zstandard.ZstdDecompressor().stream_reader(data) as reader:
+            body = reader.read()
+    except zstandard.ZstdError as exc:
+        raise DayFileError(f"unreadable: {exc}") from exc
+    head = _Head(body)
+    found = (head.integer(_U32), head.integer(_U32), head.text())
+    if found != (TAG_HEADER, version, schema):
+        raise DayFileError(f"not a {schema} file of version {version}")
+    return body, head
+
+
+def _frames(body: bytes, start: int, frame: np.dtype) -> np.ndarray:
+    size = len(body) - start
+    if size <= 0 or size % frame.itemsize:
+        raise DayFileError("the frames are torn or not of one size")
+    frames = np.frombuffer(body, dtype=frame, offset=start)
+    if (frames["size"] != frame.itemsize - _U32.size).any() or (frames["tag"] != TAG_DATA).any():
+        raise DayFileError("a frame is not what its header promises")
+    return frames
+
+
+def _instrument_rows(frames: np.ndarray, prefix: str, width: int) -> list[np.ndarray]:
+    stamps = (frames["stamp"] // 1_000).astype("<i8")
+    flags = frames[f"{prefix}flags"] & (SPOT_FLAGS | FLAG_OI)
+    columns = {name: frames[f"{prefix}{name}"] for name, _ in _COLUMNS if name != "flags"}
+    found = []
+    for place in range(width):
+        at = np.flatnonzero(flags[:, place])
+        rows = np.empty(len(at), CANDLE)
+        rows["stamp"], rows["flags"] = stamps[at], flags[at, place]
+        for name, values in columns.items():
+            rows[name] = values[at, place]
+        found.append(rows)
+    return found
+
+
+def _spot_rows(frames: np.ndarray, prefix: str) -> np.ndarray:
+    held = frames[frames[f"{prefix}flags"] != 0]
+    rows = np.zeros(len(held), CANDLE)
+    rows["stamp"] = held["stamp"] // 1_000
+    for name, _ in _COLUMNS:
+        if name != "oi":
+            rows[name] = held[f"{prefix}{name}"]
+    return rows
+
+
 _FRAME_HEAD = (("size", "<u4"), ("tag", "<u4"), ("stamp", "<u8"), ("sequence", "<u8"))
+
+
+def _candles_frame(width: int) -> np.dtype:
+    return np.dtype([*_FRAME_HEAD, *_columns("", width)])
+
+
+def _chain_frame(width: int) -> np.dtype:
+    return np.dtype(
+        [
+            *_FRAME_HEAD,
+            *_spot_columns("spot_"),
+            *_spot_columns("vix_"),
+            *_columns("calls_", width),
+            ("strikes_n", "<u8"),
+            ("strikes", "<i8", (width,)),
+            *_columns("puts_", width),
+        ]
+    )
 
 
 def _columns(prefix: str, width: int) -> list[tuple]:

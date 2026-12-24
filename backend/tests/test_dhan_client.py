@@ -145,7 +145,7 @@ def test_an_expired_option_is_asked_by_its_distance_from_the_money():
         "expiryCode": "1",
         "strike": "ATM-3",
         "drvOptionType": "CALL",
-        "requiredData": ["open", "high", "low", "close", "iv", "volume", "oi", "spot", "strike"],
+        "requiredData": ["open", "high", "low", "close", "volume", "oi", "strike"],
         "fromDate": "2026-12-29",
         "toDate": "2026-12-30",
     }

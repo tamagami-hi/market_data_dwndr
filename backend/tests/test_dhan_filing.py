@@ -1,0 +1,235 @@
+"""The files are the only copy: every contract is in one, and nothing goes unread."""
+
+from __future__ import annotations
+
+import json
+from datetime import date
+
+import dhan_tree as market
+import pytest
+from dhan_world import at
+from test_dhan_build import MON, TUE, WED, Evenings, _fails, _fyers_tree, _tree
+
+from app.candles_dhan import build
+from app.candles_dhan.client import Reply
+from app.candles_dhan.dayfile import read_candles_file
+
+
+@pytest.fixture(autouse=True)
+def _no_disk_syncs(monkeypatch):
+    monkeypatch.setattr("app.candles_dhan.packs.os.fsync", lambda _: None)
+
+
+@pytest.fixture
+def evenings(tmp_path):
+    made = []
+
+    def make(**changes):
+        made.append(Evenings(tmp_path, **changes))
+        return made[-1]
+
+    yield make
+    for one in made:
+        one.close()
+
+
+def _wide(root, line, day) -> dict[str, list]:
+    path = root / f"1MIN/FNO/{line}/{day:%Y}/{day}.bin.zst"
+    header, rows = read_candles_file(path.read_bytes())
+    return {i.symbol: found.tolist() for i, found in zip(header.instruments, rows, strict=True)}
+
+
+def _work(root) -> list[str]:
+    return [p.name for p in (root / "_state/dhan/work").rglob("*") if p.is_file()]
+
+
+def test_every_contract_is_in_its_underlyings_file_once_the_week_is_finished(evenings, tmp_path):
+    job = evenings(source="dhan")
+    for day in market.DAYS:
+        job.on(day)
+
+    for item in market.contracts():
+        line = f"{item.exchange}/{item.name.replace('&', '_')}"
+        for day in market.DAYS:
+            truth = [
+                r[0] for r in market.candles(item) if at(day, "00:00") <= r[0] < at(day, "23:59")
+            ]
+            held = _wide(tmp_path, line, day).get(item.fyers, []) if truth else []
+            assert [row[0] for row in held] == truth, (item.fyers, day)
+
+
+def test_later_contracts_join_a_file_and_nothing_in_it_is_lost(evenings, tmp_path):
+    job = evenings(source="dhan")
+    job.on(MON)
+    job.on(TUE)
+    before = _wide(tmp_path, "NSE/IDEA", TUE)
+    assert not any("27JAN" in symbol for symbol in before)
+
+    job.on(WED)
+
+    after = _wide(tmp_path, "NSE/IDEA", TUE)
+    assert any("27JAN" in symbol for symbol in after)
+    assert {symbol: after[symbol] for symbol in before} == before
+
+
+def test_a_wide_file_of_fyers_is_left_as_it_is(evenings, tmp_path):
+    name = f"1MIN/FNO/NSE/IDEA/2026/{MON}.bin.zst"
+    theirs = _fyers_tree()[name]
+    (tmp_path / name).parent.mkdir(parents=True)
+    (tmp_path / name).write_bytes(theirs)
+
+    evenings(source="dhan").on(MON)
+
+    assert (tmp_path / name).read_bytes() == theirs
+    assert _work(tmp_path) == []
+
+
+def test_after_a_run_no_answer_is_left_and_the_next_evening_still_goes_on(evenings, tmp_path):
+    job = evenings()
+
+    for day in market.DAYS:
+        job.on(day)
+        assert _work(tmp_path) == [], day
+
+    assert _tree(tmp_path) == _fyers_tree()
+
+
+def test_without_a_first_day_nothing_is_removed(evenings, tmp_path):
+    evenings(since=None).on(MON)
+
+    assert sorted(_work(tmp_path)) == [
+        "BSE_FNO.jsonl.zst",
+        "IDX_I.jsonl.zst",
+        "NSE_EQ.jsonl.zst",
+        "NSE_FNO.jsonl.zst",
+    ]
+
+
+def test_the_trial_keeps_every_answer(evenings, tmp_path):
+    evenings(keep=True).on(MON)
+
+    assert len(_work(tmp_path)) == 4
+    assert (tmp_path / f"1MIN/FNO/NSE/IDEA/2026/{MON}.bin.zst").is_file()
+
+
+def test_answers_a_file_still_waits_for_are_kept_until_it_is_written(evenings, tmp_path):
+    job = evenings()
+    _fails(job, 2031)  # M&M's cash holds up the whole EQUITY file
+    job.on(MON)
+    assert _work(tmp_path) == ["NSE_EQ.jsonl.zst"]
+
+    job.interfere = lambda ask: None
+    job.on(TUE)
+
+    assert _work(tmp_path) == []
+    name = f"1MIN/EQUITY/NSE/2026/{MON}.bin.zst"
+    assert _tree(tmp_path)[name] == _fyers_tree()[name]
+
+
+@pytest.mark.parametrize("price", [31.001, None])
+def test_an_answer_with_an_odd_candle_is_kept_and_said(evenings, tmp_path, price):
+    job = evenings()
+    row = job.dhan.candles[("NSE_FNO", 40_001)][-1]
+    job.dhan.candles[("NSE_FNO", 40_001)][-1] = [row[0], price, *row[2:]]
+
+    report = job.on(MON) if row[0] < at(TUE, "00:00") else job.on(market.DAYS[1])
+
+    assert "NSE_FNO.jsonl.zst" in _work(tmp_path)
+    assert any("odd" in note for note in report.notes)
+
+
+def test_an_answer_that_cannot_be_read_is_kept(evenings, tmp_path):
+    job = evenings()
+    text = json.dumps({"timestamp": "new format"})
+    job.interfere = lambda ask: Reply(text) if ask.instrument.security_id == 14366 else None
+
+    job.on(MON)
+
+    assert "NSE_EQ.jsonl.zst" in _work(tmp_path)
+
+
+def test_an_answer_whose_file_does_not_read_back_equal_is_kept(evenings, tmp_path, monkeypatch):
+    real = build.candles_file
+
+    def loses_a_candle(header, rows):
+        if header.segment == "FNO" and header.name == "IDEA":
+            rows = [rows[0][:-1], *rows[1:]]
+        return real(header, rows)
+
+    monkeypatch.setattr(build, "candles_file", loses_a_candle)
+    job = evenings(source="dhan")
+
+    report = job.on(MON)
+
+    assert _work(tmp_path) == ["NSE_FNO.jsonl.zst"]
+    assert any("IDEA" in note for note in report.notes)
+
+
+def test_a_second_run_the_same_evening_finds_nifty_in_its_file(evenings):
+    job = evenings()
+    job.on(MON)
+    asked = len(job.dhan.asked)
+
+    report = job.on(MON, "18:00")
+
+    assert report.stopped is None
+    assert len(job.dhan.asked) == asked
+
+
+def test_mcx_has_its_wide_file_and_its_futures_and_a_day_of_its_own(evenings, tmp_path):
+    from dhan_world import future, option
+
+    job = evenings(source="dhan")
+    rows = market.dhan_rows
+    gold = [
+        future("MCX", 900, "GOLD", "2027-02-05", kind="FUTCOM", segment="M"),
+        option("MCX", 901, "GOLD", "2027-01-29", 98_500, "CE", kind="OPTFUT", segment="M"),
+    ]
+    from dhan_world import listing
+
+    job.run._fetch_list = lambda: listing([*rows(job.today), *gold]).encode()
+    night = [(at(MON, clock), *[98_000.0] * 4, 5, 70) for clock in ("09:00", "17:30", "23:54")]
+    job.dhan.candles |= {("MCX_COMM", 900): night, ("MCX_COMM", 901): night[1:]}
+
+    job.on(MON)
+    assert not (tmp_path / "1MIN/FNO/MCX").exists()
+    job.on(MON, "23:57")
+
+    wide = _wide(tmp_path, "MCX/GOLD", MON)
+    assert {symbol: len(rows) for symbol, rows in wide.items()} == {
+        "MCX:GOLD27FEBFUT": 3,
+        "MCX:GOLD27JAN98500CE": 2,
+    }
+    path = tmp_path / f"1MIN/FUTURES/MCX/GOLD/2026/{MON}.bin.zst"
+    header, _ = read_candles_file(path.read_bytes())
+    assert [i.symbol for i in header.instruments] == ["MCX:GOLD27FEBFUT"]
+    assert _work(tmp_path) == []
+
+
+def test_the_fallbacks_candles_are_filed_before_its_answers_go(tmp_path):
+    from test_dhan_rolling import Dropped
+
+    job = Dropped(tmp_path)
+    try:
+        job.on(MON)
+        job.on(TUE)
+        wide = _wide(tmp_path, "NSE/NIFTY", TUE)
+        expiring = [symbol for symbol in wide if "26DEC" in symbol and "FUT" not in symbol]
+        assert 30 <= len(expiring) < 60  # of 242 contracts: those near the money
+        assert _work(tmp_path) == []
+    finally:
+        job.close()
+
+
+def test_a_week_away_from_the_market_costs_only_what_expired(evenings, tmp_path):
+    """No run on Tuesday: NIFTY's expiry of that day is lost, everything else is whole."""
+    job = evenings()
+    job.on(MON)
+    job.on(WED)
+
+    ours, theirs = _tree(tmp_path), _fyers_tree()
+    different = {path for path in theirs if ours.get(path) != theirs[path]}
+    assert all(str(TUE) in path for path in different)
+    assert f"1MIN/EQUITY/NSE/2026/{TUE}.bin.zst" not in different
+    assert f"1MIN/CHAIN/BSE/SENSEX/2026/{TUE}.bin.zst" not in different
+    assert date(2026, 12, 29) == TUE
