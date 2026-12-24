@@ -20,6 +20,8 @@ EVENING_SHARE = 60_000
 REFUSED_WAIT_SECONDS = 60.0
 SLOWER = 1.5
 MUCH_SLOWER = 4.0
+# After a warning of a block, midnight alone does not bring the full pace back.
+SLOW_FOR_SECONDS = 12 * 3_600.0
 
 
 class DayIsFull(Exception):
@@ -54,6 +56,7 @@ class Pace:
         self._waiting_until = 0.0
         # How much the refusals of one moment have slowed it: the strongest counts.
         self._slowed = 1.0
+        self._slow_until = 0.0
 
     def take(self, *, leave: int = 0) -> None:
         """Wait for this request's turn. ``leave``: how many of the day's it must not touch."""
@@ -63,7 +66,9 @@ class Pace:
             if today != self._day:
                 self._day, self._asked = today, self._asked_before.get(today, 0)
                 # Yesterday's refusals say nothing about today.
-                self._gap, self._refusals = self._first_gap, 0
+                self._refusals = 0
+                if now >= self._slow_until:
+                    self._gap = self._first_gap
             if self._asked >= self._per_day:
                 raise DayIsFull(f"{self._per_day:,} requests were asked on {today}")
             if leave and self._asked >= self._per_day - leave:
@@ -84,6 +89,8 @@ class Pace:
                 self._slowed = 1.0
                 self._waiting_until = now + REFUSED_WAIT_SECONDS
                 self._next = self._waiting_until
+            if by >= MUCH_SLOWER:
+                self._slow_until = now + SLOW_FOR_SECONDS
             if by > self._slowed:
                 self._gap *= by / self._slowed
                 self._slowed = by

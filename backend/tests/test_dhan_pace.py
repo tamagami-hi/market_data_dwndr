@@ -124,3 +124,18 @@ def test_a_warning_right_after_a_refusal_still_slows_as_much_as_a_warning():
     times = _taken(pace, clock, 2)
 
     assert times[1] - times[0] == pytest.approx(4 / 2.7)
+
+
+def test_the_pace_after_a_warning_does_not_recover_at_midnight():
+    clock = Clock(at(MON, "23:30"))
+    pace = _pace(clock)
+    pace.take()
+    pace.slow_down(by=4.0)
+
+    clock.now = at(TUE, "00:30")
+    times = _taken(pace, clock, 2)
+    assert times[1] - times[0] == pytest.approx(4 / 2.7)
+
+    clock.now = at(date(2026, 12, 30), "16:00")
+    times = _taken(pace, clock, 2)
+    assert times[1] - times[0] == pytest.approx(1 / 2.7)

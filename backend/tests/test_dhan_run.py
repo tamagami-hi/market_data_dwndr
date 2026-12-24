@@ -618,7 +618,10 @@ def test_a_second_warning_after_a_restart_is_still_the_second(bench, tmp_path):
     assert BlockWatch(kept, clock).note() == (at(TUE, "18:00"), False)
     clock.now = at(TUE, "18:30")
     assert BlockWatch(kept, clock).note() == (at(WED, "00:00"), True)
+    clock.now = at(WED, "03:00")
+    assert BlockWatch(kept, clock).is_recent  # the first hours after it stay slow
     clock.now = at(WED, "16:00")
+    assert not BlockWatch(kept, clock).is_recent
     assert BlockWatch(kept, clock).until is None
     assert BlockWatch(kept, clock).note() == (at(WED, "17:00"), False)
 

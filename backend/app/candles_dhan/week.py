@@ -15,8 +15,8 @@ from datetime import date, datetime, timedelta
 from app.candles_dhan.catalogue import key_of
 from app.candles_dhan.due import is_named, late_contracts
 from app.candles_dhan.instruments import INDEX, MCX_SEGMENT, Instrument
-from app.candles_dhan.ist import DAY
-from app.candles_dhan.sessions import Sessions
+from app.candles_dhan.ist import DAY, IST
+from app.candles_dhan.sessions import QUIET_FROM, Sessions
 from app.candles_dhan.store import NOTHING, Store
 
 NOT_ASKED = "not asked yet"
@@ -44,7 +44,7 @@ class Week:
     soon: tuple[int, int] = (0, 0)
     # The job's first list, when it is younger than the week.
     since: date | None = None
-    # Whether its Sunday has passed.
+    # Whether its weekend has passed, which ends on Monday when the job goes quiet.
     is_over: bool = False
 
     @property
@@ -120,7 +120,7 @@ def _count(
         tuple(waiting),
         (soon, behind),
         first if first is not None and first > monday else None,
-        now.date() >= monday + _WEEK,
+        now >= datetime.combine(monday + _WEEK, QUIET_FROM, IST),
     )
 
 

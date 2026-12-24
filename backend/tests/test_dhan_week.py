@@ -174,6 +174,9 @@ def test_what_expired_since_is_no_open_work_of_the_week_before(store):
     assert before.missing == {"expired, asked for once more": {"NSE options": 1}}
     text = text_of(as_json(before))
     assert "there is time" not in text
+    # Its weekend goes on until Monday's 08:55.
+    early = week_of(store, SESSIONS, _now(date(2027, 1, 4), "08:00"))
+    assert "there is time" in text_of(as_json(early))
     assert "Not complete" in text
 
 

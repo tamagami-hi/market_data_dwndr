@@ -117,7 +117,7 @@ class Asker:
         self._down_in_a_row = 0
         self._can_wait = False
         self._watch = watch or BlockWatch(clock=clock)
-        if self._watch.warned_today:
+        if self._watch.is_recent:
             pace.slow_down(MUCH_SLOWER)
         # When the run has to end for something else, in epoch seconds.
         self.deadline: float | None = None
