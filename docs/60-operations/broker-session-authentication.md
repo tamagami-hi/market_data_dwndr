@@ -231,3 +231,16 @@ new services:
 
 Until implementation catches up, operational documentation must identify these as legacy
 behavior rather than presenting them as the desired fallback.
+
+## Dhan's token
+
+The nightly candle job ([[dhan-candles-plan]]) asks the same token API for a Dhan account's
+token. Both brokers use one client, `app/token_service/`; what follows a refusal is each
+one's own:
+
+- **Kite** (`app/kite/external_token.py`): the scheduler polls inside its morning window.
+- **Dhan** (`app/candles_dhan/token.py`): fetched at 08:31:37 each morning and held in memory.
+  It is fetched again when it ends, when Dhan refuses it, or after a restart. An answer is
+  accepted only when its `broker` is `dhan` and its `client_id` is ours. After a refused code
+  no other is sent for 15 minutes, across restarts too, because five wrong codes in ten
+  minutes lock the source for both brokers.

@@ -31,6 +31,10 @@ Configuration is via **pydantic-settings** reading a `.env` file (typed, validat
 | `KITE_TOKEN_BROKER_CF_CLIENT_ID` | with the URL | `••••.access` | Cloudflare Access service token Client ID the token API's Access policy allows |
 | `KITE_TOKEN_BROKER_CF_CLIENT_SECRET` | with the URL | `••••` | That service token's Client Secret |
 | `KITE_TOKEN_BROKER_TOTP_SEED` | with the URL | `••••` | The account's token API seed (base32), shown once by the broker login dashboard; each request sends its current code. Not the Zerodha login seed |
+| `DHAN_CLIENT_ID` | – | `1100000001` | The Dhan account the nightly candle job uses. Set with the three below, or none of them; the same `KITE_TOKEN_BROKER_URL` hands out its token |
+| `DHAN_TOKEN_BROKER_TOTP_SEED` | with the client ID | `••••` | That account's token API seed (base32), shown once by the broker login dashboard. Not Dhan's login seed |
+| `DHAN_TOKEN_BROKER_CF_CLIENT_ID` | with the client ID | `••••.access` | Cloudflare Access service token Client ID for this account's requests |
+| `DHAN_TOKEN_BROKER_CF_CLIENT_SECRET` | with the client ID | `••••` | That service token's Client Secret |
 | `KITE_TOKEN_BROKER_PASSCODE` | with `KITE_RATE_BROKER_URL` | `••••` | `x-token-passcode` for the Calspread risk-free-rate endpoint; it is not a Kite credential |
 | `RELEASE_MAINTENANCE_TOKEN` | release | `••••` | At least 32 characters; authenticates the internal capture drain API |
 | `RELEASE_MAINTENANCE_TTL_SECONDS` | – | `900` | Persistent drain lease lifetime; release tooling requires 600–900 seconds |
@@ -60,6 +64,11 @@ Configuration is via **pydantic-settings** reading a `.env` file (typed, validat
 > imply rotation; only administrator relogin through Calspread changes the token. The target
 > downloader stores no Kite API secret, password, TOTP, or request-token exchange capability.
 > Current settings and login commands that require them are legacy implementation drift.
+
+> The four `DHAN_` values belong to the nightly candle job ([[dhan-candles-plan]]). The
+> backend does not read them, so a wrong one cannot stop live capture: the job checks them
+> itself, holds the token in memory only, and never sends a refused code again within a
+> quarter of an hour (five wrong codes lock the source, which Kite's token uses too).
 
 ## Private VPS access
 

@@ -23,11 +23,12 @@ from typing import Annotated
 from pydantic import AliasChoices, AnyHttpUrl, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
-from app.kite.totp import TotpSeedError, decode_seed
-
-# The broker login service's token API; the subdomain lives only in the .env.
-TOKEN_BROKER_HOST_SUFFIX = ".beonedge.in"
-TOKEN_PATH = "/api/v1/token"
+from app.token_service.client import (
+    TOKEN_BROKER_HOST_SUFFIX,
+    TOKEN_PATH,
+    is_token_api_url,
+)
+from app.token_service.totp import TotpSeedError, decode_seed
 
 # Locked index universe (docs/90-decisions/decisions-and-open-questions.md #9).
 DEFAULT_INDICES = [
@@ -656,18 +657,7 @@ class Settings(BaseSettings):
             raise ValueError(f"KITE_TOKEN_BROKER_TOTP_SEED: {exc}") from exc
         if not self.kite_user_id or not self.kite_user_id.strip():
             raise ValueError("KITE_USER_ID is required when the shared token broker is enabled")
-        url = self.kite_token_broker_url
-        if (
-            url.scheme != "https"
-            or not url.host
-            or not url.host.endswith(TOKEN_BROKER_HOST_SUFFIX)
-            or url.port not in (None, 443)
-            or url.path != TOKEN_PATH
-            or url.query is not None
-            or url.fragment is not None
-            or url.username is not None
-            or url.password is not None
-        ):
+        if not is_token_api_url(self.kite_token_broker_url):
             raise ValueError(
                 "KITE_TOKEN_BROKER_URL must be the broker login service's HTTPS token API, "
                 f"https://<subdomain>{TOKEN_BROKER_HOST_SUFFIX}{TOKEN_PATH}"
