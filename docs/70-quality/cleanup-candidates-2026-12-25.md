@@ -10,11 +10,11 @@ related: ["[[decisions-and-open-questions]]", "[[change-log]]"]
 
 # What could be removed
 
-**Nothing here has been removed.** Each line waits for the operator's word. "Unused" means: no import, call, route, script or document reaches it, by a search of the whole repository on 25 December 2026. A name reached only by a dynamic lookup could be missed.
+**Removed so far:** the four items under "Safe to remove", on the operator's word of 25 December 2026. Everything else stays, by the same word. "Unused" means: no import, call, route, script or document reaches it, by a search of the whole repository on 25 December 2026. A name reached only by a dynamic lookup could be missed.
 
 **Not on the list, because it stays:** the Kite historical library (`backend/app/historical/`), the branches `claude/market-data-plans` and `ai-dev/made` on GitHub, `market_data_bus/` (optional, off by default), and the public readers the README describes.
 
-## Safe to remove
+## Safe to remove (removed on 25 December 2026)
 
 | What | Why it is dead | Risk |
 | --- | --- | --- |

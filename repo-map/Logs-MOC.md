@@ -17,7 +17,6 @@ related: ["[[Decisions-MOC]]", "[[Build-Status]]", "[[build-guide]]"]
 |------|---------|:------:|
 | [[progress-log]] | session-by-session progress (newest first) | living |
 | [[change-log]] | decisions & notable changes | living |
-| [[next-session-handoff]] | copy-paste prompt to resume in a fresh session | living |
 | [[logs/README\|README (logs)]] | logging convention for this folder | living |
 
 Related: [[Decisions-MOC]] · [[Build-Status]] · [[build-guide]]

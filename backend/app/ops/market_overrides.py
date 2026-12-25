@@ -33,7 +33,7 @@ import tempfile
 import threading
 import time as _time
 from dataclasses import asdict, dataclass, replace
-from datetime import date, datetime, time, timedelta
+from datetime import date, time
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
@@ -469,11 +469,6 @@ def install_from_settings(settings) -> MarketOverrideStore:
     )
     install(store)
     return store
-
-
-def minutes_before(moment: time, minutes: int) -> time:
-    shifted = datetime.combine(date(2000, 1, 1), moment) - timedelta(minutes=minutes)
-    return shifted.time()
 
 
 __all__ = [

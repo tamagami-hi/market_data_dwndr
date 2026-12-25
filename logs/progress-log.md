@@ -489,7 +489,7 @@ credentials); they are covered by mocks/fixtures + a synthetic tick stream.
 - **Phase 0:** backend skeleton on `ai-dev/made` — `backend/pyproject.toml`,
   `app/main.py` (FastAPI + `/health`), `app/config.py` (pydantic-settings with derived
   `MARKET_DATA` paths), `.env.example`. `/health` verified via TestClient. Frontend
-  skeleton deferred to Phase 4 (per [[next-session-handoff]]).
+  skeleton deferred to Phase 4 (per the hand-over note of the time).
 - **Phase 1 (BIN codec):** implemented exactly per [[bin-structure-spec]] with
   `struct` + NumPy + `zstandard`:
   - `bin_codec/layout.py` — primitives, enum tags, LE dtypes, fixed column order,

@@ -249,7 +249,7 @@ frontend/         Next.js app (32 vitest suites, 5 Puppeteer e2e suites incl. vi
 docs/             Obsidian-style knowledge base, numbered 00-overview .. 99-reference
 repo-map/         MOC index notes for the docs vault (Home, Code-Map, Build-Status, ...)
 plans/            forward-looking design plans (this note lives here)
-logs/             progress-log.md, change-log.md, next-session-handoff.md
+logs/             progress-log.md, change-log.md
 release_manager/  build/ship/rollback/status scripts + the shippable bundle
 deploy/           nginx vhost
 layout-audit/     per-version UI screenshots and layout JSON
@@ -300,7 +300,7 @@ Worth knowing before trusting any single document in this repo.
    registry, with per-session schedules, pre-open handling, and scheduled-second
    accounting) is the in-tree path forward; every artifact currently still shares the one
    equity-derivatives session.
-7. **`app/security/__init__.py` is a docstring-only placeholder** — the security boundary it
+7. **`app/security/__init__.py` is a docstring-only placeholder** (removed on 25 December 2026) — the security boundary it
    names is currently enforced inline in the WS routes and the maintenance API.
 
 ---

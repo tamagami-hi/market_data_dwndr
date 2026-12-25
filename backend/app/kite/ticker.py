@@ -431,23 +431,6 @@ class TickerBridge:
             return
         self._schedule_recovery("stale feed")
 
-    def set_token_provider(self, token_provider: TokenProvider | None) -> None:
-        """Wire (or replace) the callable used to fetch a fresh token.
-
-        Retained for the reconnect drill and tests. The live capture path no longer uses
-        it: recovery is restart-first (see ``CaptureEngine.observe_feed_health``), because
-        the in-process token-refresh ladder this once fed never obtained a token on any
-        recorded trading day while destroying the day's persisted session each attempt.
-        """
-        self._token_provider = token_provider
-
-    def _apply_new_token(self, token: str) -> None:
-        """Adopt a freshly fetched token, dropping the reference to the old one."""
-        self.access_token = token  # rebinds away from the previous (dead) token
-        self._token_set_ms = self._clock()
-        self.token_refreshes += 1
-        self.last_token_refresh_ms = self._token_set_ms
-
     def token_age_ms(self, now: int | None = None) -> int:
         """Milliseconds since the in-memory access token was last (re)set."""
         reference = now if now is not None else self._clock()
