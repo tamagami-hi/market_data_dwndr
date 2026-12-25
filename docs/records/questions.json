@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "nextRow": 5,
+  "open": [
+    {
+      "row": 1,
+      "group": "40-historical",
+      "question": "Should the candle job also follow the holidays and special sessions you enter on the dashboard? They are in a file in the live capture's data folder, which the job is kept away from on purpose. Following them means giving it that one file, read-only.",
+      "meanwhile": "It reads MARKET_HOLIDAYS from the .env, and a new optional MARKET_SPECIAL_SESSIONS for weekends on which the exchange trades. A holiday missing there costs only time: the job keeps quiet that day. A special weekend missing there means it would download during that session.",
+      "asked": "2026-12-24T21:05:23.377Z",
+      "by": "claude-opus-5-6 (Dhan candles)",
+      "track": "dhan-candles"
+    },
+    {
+      "row": 2,
+      "group": "40-historical",
+      "question": "Which day is the last that FYERS writes? DHAN_CANDLES_FROM is the day after it, and from then on FYERS' frames and fno commands must not be run for those days.",
+      "meanwhile": "DHAN_CANDLES_FROM stays empty: the job asks and keeps every answer, writes no day file and removes nothing.",
+      "asked": "2026-12-24T21:05:23.738Z",
+      "by": "claude-opus-5-6 (Dhan candles)",
+      "track": "dhan-candles"
+    },
+    {
+      "row": 3,
+      "group": "90-decisions",
+      "question": "Which of the unused things may be removed? The list, with the reason and the risk of each, is docs/70-quality/cleanup-candidates-2026-12-25.md. On this laptop alone there is also 1.3 GB of the old release tool (release_manager/rollback, recent_builds and DATA_DOWNLOADER, July to August); some of those folders hold copies of a .env.",
+      "meanwhile": "Nothing is removed.",
+      "asked": "2026-12-24T21:24:26.355Z",
+      "by": "claude-opus-5-6 (Dhan candles)",
+      "track": "dhan-candles"
+    },
+    {
+      "row": 4,
+      "group": "40-historical",
+      "question": "If the trial shows that Dhan gives each live future its own candles, shall they fill the days FYERS lacks? These are January's futures from 28 October to 23 November (on BSE from 30 October to 26 November), and December's from 30 September unless FYERS is asked for them once they have expired. It would mean writing into day files that are FYERS' today, which the job never does.",
+      "meanwhile": "Dhan's answers for those days are kept and named in the report, and no file of FYERS is touched.",
+      "asked": "2026-12-24T21:57:35.076Z",
+      "by": "claude-opus-5-6 (Dhan candles)",
+      "track": "dhan-candles"
+    }
+  ],
+  "answered": []
+}

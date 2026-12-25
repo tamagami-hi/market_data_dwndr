@@ -1,0 +1,387 @@
+{
+  "schema": 1,
+  "milestone": "C1",
+  "records": [
+    {
+      "id": "cfd1ded3-a820-46da-91b3-995c1069de2e",
+      "task": "8 the operator's hours",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "kind": "green",
+      "command": [
+        "timeout",
+        "115",
+        "/home/nethunter07/PROJECTS/market_data_dwndr/backend/.venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_dhan_answers.py",
+        "tests/test_dhan_client.py",
+        "tests/test_dhan_cli.py",
+        "tests/test_dhan_compare.py",
+        "tests/test_dhan_dayfile.py",
+        "tests/test_dhan_dry.py",
+        "tests/test_dhan_hours.py",
+        "tests/test_dhan_instruments.py",
+        "tests/test_dhan_names.py",
+        "tests/test_dhan_order.py",
+        "tests/test_dhan_pace.py",
+        "tests/test_dhan_run.py",
+        "tests/test_dhan_service.py",
+        "tests/test_dhan_sessions.py",
+        "tests/test_dhan_settings.py",
+        "tests/test_dhan_store.py",
+        "tests/test_dhan_token.py",
+        "tests/test_dhan_week.py",
+        "tests/test_token_service.py"
+      ],
+      "cwd": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/worktrees/dhan-candles/backend",
+      "started": "2026-12-24T21:02:50Z",
+      "seconds": 7,
+      "exit": 0,
+      "log": {
+        "path": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/tally/logs/dhan-candles/20261224T210250Z-1050983-green.log",
+        "sha256": "fc77fefb7e2f9e45196db6941458b8144a1a59af84a078018556775e0d848608",
+        "bytes": 500
+      },
+      "summary": {
+        "passed": 412,
+        "failed": 0,
+        "ignored": 0
+      },
+      "head": "86d419bccb6cd182447356cd1e44e96dd8124e4a",
+      "dirty": true,
+      "scope": "the other Dhan tests"
+    },
+    {
+      "id": "ea2b2b2f-666c-44e4-8b27-a28d9ac71b0b",
+      "task": "8 the operator's hours",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "kind": "green",
+      "command": [
+        "timeout",
+        "115",
+        "/home/nethunter07/PROJECTS/market_data_dwndr/backend/.venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_dhan_filing.py"
+      ],
+      "cwd": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/worktrees/dhan-candles/backend",
+      "started": "2026-12-24T21:02:50Z",
+      "seconds": 25,
+      "exit": 0,
+      "log": {
+        "path": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/tally/logs/dhan-candles/20261224T210250Z-1050974-green.log",
+        "sha256": "dc9a98f8eb566f5be1f660522ddf1aa2a4dd5afd0dd33d7814a903f3da8fc259",
+        "bytes": 100
+      },
+      "summary": {
+        "passed": 16,
+        "failed": 0,
+        "ignored": 0
+      },
+      "head": "86d419bccb6cd182447356cd1e44e96dd8124e4a",
+      "dirty": true,
+      "scope": "filing"
+    },
+    {
+      "id": "e031bbea-d20b-4083-869c-4947a306ea7d",
+      "task": "8 the operator's hours",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "kind": "green",
+      "command": [
+        "timeout",
+        "115",
+        "/home/nethunter07/PROJECTS/market_data_dwndr/backend/.venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_dhan_build.py",
+        "tests/test_dhan_rolling.py"
+      ],
+      "cwd": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/worktrees/dhan-candles/backend",
+      "started": "2026-12-24T21:02:50Z",
+      "seconds": 29,
+      "exit": 0,
+      "log": {
+        "path": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/tally/logs/dhan-candles/20261224T210250Z-1050976-green.log",
+        "sha256": "78a1f45f876020674f383d8579f88c5bcba6f2bbf0cf06833bfdd46427291b8f",
+        "bytes": 100
+      },
+      "summary": {
+        "passed": 38,
+        "failed": 0,
+        "ignored": 0
+      },
+      "head": "86d419bccb6cd182447356cd1e44e96dd8124e4a",
+      "dirty": true,
+      "scope": "build, rolling"
+    },
+    {
+      "id": "b3f744ed-4dd1-44e9-b327-0d43fbe1f05e",
+      "task": "8 the operator's hours",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "kind": "green",
+      "command": [
+        "timeout",
+        "115",
+        "/home/nethunter07/PROJECTS/market_data_dwndr/backend/.venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_dhan_losses.py"
+      ],
+      "cwd": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/worktrees/dhan-candles/backend",
+      "started": "2026-12-24T21:02:50Z",
+      "seconds": 51,
+      "exit": 0,
+      "log": {
+        "path": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/tally/logs/dhan-candles/20261224T210250Z-1050980-green.log",
+        "sha256": "3335d469176d1ed0d2dd09f70b6f08ce0c5068ac7faffa94194bf97725d96d66",
+        "bytes": 100
+      },
+      "summary": {
+        "passed": 57,
+        "failed": 0,
+        "ignored": 0
+      },
+      "head": "86d419bccb6cd182447356cd1e44e96dd8124e4a",
+      "dirty": true,
+      "scope": "losses"
+    },
+    {
+      "id": "b484f3b9-d306-457c-addc-d52ea81dfe40",
+      "task": "8 the operator's hours",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "kind": "green",
+      "command": [
+        "timeout",
+        "115",
+        "/home/nethunter07/PROJECTS/market_data_dwndr/backend/.venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_dhan_answers.py",
+        "tests/test_dhan_client.py",
+        "tests/test_dhan_cli.py",
+        "tests/test_dhan_compare.py",
+        "tests/test_dhan_dayfile.py",
+        "tests/test_dhan_dry.py",
+        "tests/test_dhan_hours.py",
+        "tests/test_dhan_instruments.py",
+        "tests/test_dhan_names.py",
+        "tests/test_dhan_order.py",
+        "tests/test_dhan_pace.py",
+        "tests/test_dhan_rolling.py",
+        "tests/test_dhan_run.py",
+        "tests/test_dhan_service.py",
+        "tests/test_dhan_sessions.py",
+        "tests/test_dhan_settings.py",
+        "tests/test_dhan_store.py",
+        "tests/test_dhan_token.py",
+        "tests/test_dhan_week.py",
+        "tests/test_token_service.py"
+      ],
+      "cwd": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/worktrees/dhan-candles/backend",
+      "started": "2026-12-24T21:12:02Z",
+      "seconds": 23,
+      "exit": 0,
+      "log": {
+        "path": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/tally/logs/dhan-candles/20261224T211202Z-1695110-green.log",
+        "sha256": "5b623e17d72660a2955c447f6fe5b9e62ce65e760156fd828cdccc4a88301b1c",
+        "bytes": 581
+      },
+      "summary": {
+        "passed": 448,
+        "failed": 0,
+        "ignored": 0
+      },
+      "head": "e4f144e824f4c4834e1d9c0beee250623a69a7f6",
+      "dirty": true,
+      "scope": "Dhan, without losses, filing, build"
+    },
+    {
+      "id": "c0ef7c90-2e56-4649-83b5-4d5fdc57b86c",
+      "task": "8 the operator's hours",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "kind": "green",
+      "command": [
+        "bash",
+        ".temp/dhan-candles/suite.sh"
+      ],
+      "cwd": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/worktrees/dhan-candles",
+      "started": "2026-12-24T21:22:00Z",
+      "seconds": 20,
+      "exit": 0,
+      "summary": {
+        "backend passed": 988,
+        "release passed": 91,
+        "frontend passed": 237,
+        "failed": 0
+      },
+      "scope": "at 21876e3: every backend test that is not Dhan's, ruff, the release tests, the frontend's type check, lint and tests; run in seven parts side by side"
+    },
+    {
+      "id": "84f19915-f6df-462b-b2bb-d51ae1999800",
+      "task": "8 the operator's hours",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "kind": "green",
+      "command": [
+        "bash",
+        ".temp/dhan-candles/dhan_suite.sh"
+      ],
+      "cwd": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/worktrees/dhan-candles",
+      "started": "2026-12-24T21:29:00Z",
+      "seconds": 55,
+      "exit": 0,
+      "log": {
+        "path": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/tally/logs/dhan-candles/20261224T212900Z-1665966-green.log",
+        "sha256": "abb4d56f15e460f5152ed1f055f8cd8ac56ef7780e77913682dcb58ef7ee81ff",
+        "bytes": 207
+      },
+      "head": "d43424ffe222b198de2222ed932257499dbc01b5",
+      "dirty": true,
+      "scope": "all of Dhan's tests, in seven parts"
+    },
+    {
+      "id": "e978cdf4-cb82-4a20-bdf0-955acf457ceb",
+      "task": "9 container tests",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "kind": "evidence",
+      "command": [
+        "./run_check_3.sh",
+        "dhan-check:cf4534b",
+        "/srv/data/DATA_DOWNLOADER/OHLC",
+        "/srv/dev_stack/DHAN_CHECK/own"
+      ],
+      "cwd": "/srv/dev_stack/DHAN_CHECK/check",
+      "started": "2026-12-24T21:31:00Z",
+      "seconds": 780,
+      "exit": 0,
+      "log": {
+        "path": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/worktrees/dhan-candles/.temp/dhan-candles/evidence/server-night.log",
+        "sha256": "595a15c6fd51316a912bbab272612ba3bc9a052cb4a73680fe3cea7dc94ebe26",
+        "bytes": 6341
+      },
+      "summary": {
+        "requests": 74587,
+        "requests 09:00 to 16:00": 0,
+        "files equal": 637,
+        "files different (a split)": 1,
+        "files Dhan has no source for": 16,
+        "peak MB": 470
+      },
+      "label": "integration",
+      "scope": "a whole night in throwaway containers on beonedge against a stand-in for Dhan; the real OHLC folder read-only"
+    },
+    {
+      "id": "415358f2-1ee2-4523-9d0d-607f005ccd0e",
+      "task": "9 container tests",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "kind": "evidence",
+      "command": [
+        "./small_check.sh",
+        "dhan-check:9f76965",
+        "/srv/data/DATA_DOWNLOADER/OHLC"
+      ],
+      "cwd": "/srv/dev_stack/DHAN_CHECK/check",
+      "started": "2026-12-24T21:15:20Z",
+      "seconds": 40,
+      "exit": 0,
+      "log": {
+        "path": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/worktrees/dhan-candles/.temp/dhan-candles/evidence/server-small.log",
+        "sha256": "92769e579941f6c85f55d37190b3b395177f0b26c67999f7395f54193505de36",
+        "bytes": 2798
+      },
+      "label": "integration",
+      "scope": "user, limits, read-only root, waiting without values, status, the dry run on the real folder, wrong folder, bad seed"
+    },
+    {
+      "id": "034b0bcd-77b3-4578-b6cb-a3ab0c7e8c9b",
+      "task": "4 day files",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "kind": "green",
+      "command": [
+        "bash",
+        ".temp/dhan-candles/dhan_suite.sh"
+      ],
+      "cwd": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/worktrees/dhan-candles",
+      "started": "2026-12-24T21:57:53Z",
+      "seconds": 33,
+      "exit": 0,
+      "log": {
+        "path": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/tally/logs/dhan-candles/20261224T215753Z-2825055-green.log",
+        "sha256": "6338b3ed724341d70bdd9c965186e4c6cc13f306464b2b0c44cd093d8bda0d0a",
+        "bytes": 207
+      },
+      "head": "5fc6590c634f5b9e2ba95f9f826d3d0dab9d4037",
+      "dirty": true,
+      "scope": "all of Dhan's tests, in seven parts"
+    },
+    {
+      "id": "d23a9859-a545-40f5-884c-258cd2042867",
+      "task": "4 day files",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "kind": "green",
+      "command": [
+        "bash",
+        ".temp/dhan-candles/dhan_suite.sh"
+      ],
+      "cwd": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/worktrees/dhan-candles",
+      "started": "2026-12-24T22:06:04Z",
+      "seconds": 38,
+      "exit": 0,
+      "log": {
+        "path": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/tally/logs/dhan-candles/20261224T220604Z-3743475-green.log",
+        "sha256": "d7540451e863ecc72840fc366045e6c93adf2843a2acfb55bfae372ba1bb525b",
+        "bytes": 207
+      },
+      "head": "c881496efd0c340efc0188955bbb3da94d35b05e",
+      "dirty": true,
+      "scope": "all of Dhan's tests, in seven parts"
+    },
+    {
+      "id": "f2381e11-9803-4f9c-9f8f-cf50d166e9c7",
+      "task": "9 container tests",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "kind": "evidence",
+      "command": [
+        "./run_check_4.sh",
+        "dhan-check:c881496",
+        "real",
+        "own4"
+      ],
+      "cwd": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/worktrees/dhan-candles",
+      "started": "2026-12-24T22:05:57Z",
+      "seconds": 618,
+      "exit": 0,
+      "log": {
+        "path": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/worktrees/dhan-candles/.temp/dhan-candles/evidence/laptop-4.log",
+        "sha256": "aea3cde2586f32ffbf6748a538c75bba0da126d1c95a619c92c8e3e5bd524729",
+        "bytes": 7210
+      },
+      "summary": {
+        "requests": 74587,
+        "requests 09:00 to 16:00": 0,
+        "files equal": 637,
+        "files different (a split)": 1,
+        "files Dhan has no source for": 16,
+        "peak MB with file cache": 843
+      },
+      "label": "integration",
+      "scope": "a whole night in throwaway containers on the laptop, with four earlier real days"
+    }
+  ]
+}

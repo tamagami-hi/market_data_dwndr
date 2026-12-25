@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "purpose": "Records Indian market data on one server, with no trading: a per-second live capture of index option chains, futures and stocks from Kite, and a nightly job for 1-minute candles from Dhan.",
+  "stack": [
+    "Python 3.13 (FastAPI, httpx, numpy, zstandard)",
+    "TypeScript, Next.js, React",
+    "Docker Compose on one server, released by release_manager"
+  ],
+  "layout": [
+    {
+      "path": "backend/app",
+      "what": "the capture, its API and storage; app/candles_dhan is the nightly candle job, app/token_service the client of the login service both brokers use"
+    },
+    {
+      "path": "frontend",
+      "what": "the dashboard"
+    },
+    {
+      "path": "release_manager",
+      "what": "builds, ships and rolls back releases"
+    },
+    {
+      "path": "docs",
+      "what": "the documents, by topic"
+    },
+    {
+      "path": "repo-map",
+      "what": "short maps of the code for a reader who is new"
+    },
+    {
+      "path": "logs",
+      "what": "the change log"
+    }
+  ],
+  "glossary": [],
+  "updated": {
+    "at": "2026-12-24T20:54:48.043Z",
+    "by": {
+      "track": "main",
+      "agent": "claude-opus-5-6 (Dhan candles)"
+    }
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "nextId": 4,
+  "reviews": [
+    {
+      "id": "review-1",
+      "milestone": "C1",
+      "task": "8 the operator's hours",
+      "track": "dhan-candles",
+      "commit": "a66e64f",
+      "reviewer": "claude sub-agent (python-reviewer), not the builder",
+      "verdict": "fix",
+      "blocking": 4,
+      "findings": {
+        "high": 4,
+        "medium": 3,
+        "low": 1
+      },
+      "summary": "No way around the closed hours was found. Four findings block: a restart forgot a block warning (805); 805 right after a plain rate refusal did not slow the pace; an unknown word for the data plan stopped the night; a security id Dhan gives to a new contract hid the one that expired under it. Smaller: strikes counted as near the money that are not held, last week's report on contracts expired since, \"no token yet\" asked again at once, an error in the week's count ending the service. All eight are fixed in 9f76965, each with a test that fails when the fix is undone.",
+      "by": {
+        "track": "dhan-candles",
+        "agent": "claude-opus-5-6 (Dhan candles)"
+      },
+      "at": "2026-12-24T21:13:46.268Z"
+    },
+    {
+      "id": "review-2",
+      "milestone": "C1",
+      "task": "8 the operator's hours",
+      "track": "dhan-candles",
+      "commit": "9f76965",
+      "reviewer": "claude sub-agent (python-reviewer), not the builder",
+      "verdict": "land",
+      "blocking": 0,
+      "findings": {
+        "low": 4
+      },
+      "summary": "All eight findings are closed, checked again with probes. Four small new ones: the slower pace after a late-evening warning ended at midnight, and last week was called over on Monday from 00:00; both fixed in cf4534b. Left as they are: a contract whose expiry the exchange moved while the job was off for days may be named as lost when it is not, and one that Dhan drops early and whose id it gives away soon after would not be named.",
+      "follows": "review-1",
+      "by": {
+        "track": "dhan-candles",
+        "agent": "claude-opus-5-6 (Dhan candles)"
+      },
+      "at": "2026-12-24T21:31:50.981Z"
+    },
+    {
+      "id": "review-3",
+      "milestone": "C1",
+      "task": "4 day files",
+      "track": "dhan-candles",
+      "commit": "5fc6590",
+      "reviewer": "claude sub-agent (python-reviewer), not the builder",
+      "verdict": "land",
+      "blocking": 0,
+      "findings": {
+        "medium": 3,
+        "low": 1
+      },
+      "summary": "Read 6d0475c and 5fc6590: the wide files at level 9, the answers kept for days before the first, and the check on whose candles a live future holds. Nothing blocks. Four points, all fixed in c881496 with a test each: a file of our own from before a later first day was not checked minute by minute; contracts FYERS lacks were named eight at a time; \"its own candles\" could be said although no copy would have been recognised; what is kept on purpose was later called lost.",
+      "by": {
+        "track": "dhan-candles",
+        "agent": "claude-opus-5-6 (Dhan candles)"
+      },
+      "at": "2026-12-24T22:05:56.804Z"
+    }
+  ]
+}

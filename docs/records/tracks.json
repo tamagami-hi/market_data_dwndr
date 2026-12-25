@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "tracks": [
+    {
+      "name": "dhan-candles",
+      "branch": "track/dhan-candles",
+      "worktree": ".temp/worktrees/dhan-candles",
+      "purpose": "the nightly job for 1-minute candles from Dhan, and the documents brought in line with the code",
+      "openedBy": {
+        "track": "main",
+        "agent": "claude-opus-5-6 (Dhan candles)"
+      },
+      "openedAt": "2026-12-24T20:55:24.052Z"
+    }
+  ]
+}

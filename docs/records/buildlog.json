@@ -1,0 +1,132 @@
+{
+  "schema": 1,
+  "preambles": [],
+  "entries": [
+    {
+      "group": "40-historical",
+      "milestone": "C1",
+      "title": "Nightly 1-minute candles from Dhan",
+      "date": "2026-12-25",
+      "markdown": "",
+      "commits": [
+        "74cccd7",
+        "c2de574",
+        "d488086",
+        "70e94ff",
+        "5f7f99a",
+        "e8bbd11",
+        "f64585b",
+        "0fe9ba4",
+        "b1f5738",
+        "ff0bf01",
+        "09b5859",
+        "0eab1a5",
+        "50abc08",
+        "c0b4827",
+        "15bfccb",
+        "9d63867",
+        "3b18e94",
+        "59bc747",
+        "86d419b",
+        "a66e64f",
+        "e4f144e",
+        "9f76965",
+        "cf4534b",
+        "6d0475c",
+        "5fc6590",
+        "c881496"
+      ],
+      "built": "A job in a container of its own asks Dhan each evening for the day's 1-minute candles, what expires today first, and writes the day files StrategySpace reads, with the same names and the same bytes as FYERS' tools. It comes with a dry run, a trial compared with FYERS, and a status that counts whether the week is complete. It is off until COMPOSE_PROFILES=candles is set.",
+      "verified": [
+        {
+          "what": "Dhan's tests",
+          "check": "pytest tests/test_dhan_*.py",
+          "totals": {
+            "passed": 507,
+            "failed": 0
+          }
+        },
+        {
+          "what": "all other backend tests",
+          "check": "pytest",
+          "totals": {
+            "passed": 988,
+            "failed": 0
+          }
+        },
+        {
+          "what": "the release pipeline",
+          "check": "release_manager/tests/release_test.sh",
+          "totals": {
+            "passed": 91,
+            "failed": 0
+          }
+        },
+        {
+          "what": "a whole night in its container against a stand-in for Dhan",
+          "check": "637 of FYERS' 654 files of 23 December equal byte for byte; 1 differs for a split; 16 have no source at Dhan",
+          "totals": {
+            "requests": 74589,
+            "between 09:00 and 16:00": 0
+          }
+        },
+        {
+          "what": "live capture is not touched",
+          "check": "compose resolves the same without the switch; backend and frontend the same with it"
+        }
+      ],
+      "decided": [
+        "DEC-1 to DEC-5, on the operator's word; they wait for the operator's confirmation on the board"
+      ],
+      "corrected": [
+        "Three reviews before this one found 37 points, and the review of the operator's hours 12 more; all that could lose data or endanger the account are fixed.",
+        "The container night sent 74,587 requests, not 74,589. It had no MCX candles and no expiry: those are covered by the test suite on an invented market only.",
+        "The wide files and MCX's are at zstd level 9, matched to StrategySpace's fno command (4e98ea0b), which now makes the fixtures: 24 of 24 files the same bytes.",
+        "Dhan's candles of a live future on days FYERS' files leave out were dropped; they are kept and named.",
+        "The clean-up of the first evening opened each file once for every instrument and would have taken hours; now once.",
+        "Dhan's tests are 526, not 507; the night was repeated on c881496 with four earlier real days, with the same 637 files equal."
+      ],
+      "open": [
+        "Nothing has been asked of Dhan or of the token service yet: the trial settles whether a contract is served on its last evening, what a stamp names, whole paise, splits, and the pace.",
+        "Q-1: holidays entered on the dashboard. Q-2: FYERS' last day.",
+        "Whether Dhan gives a live future its own candles before the last expiry: the trial's last lines say it. Q-4: if so, shall they fill the days FYERS lacks?"
+      ]
+    },
+    {
+      "group": "90-decisions",
+      "milestone": "H1",
+      "title": "Documents in line with the code",
+      "date": "2026-12-25",
+      "markdown": "",
+      "commits": [
+        "61c7185",
+        "21876e3",
+        "d43424f"
+      ],
+      "built": "53 documents, maps, READMEs and env templates were read against the code and corrected; old plans and records got one status line. A list says what could be removed, with the reason; nothing was removed.",
+      "verified": [
+        {
+          "what": "every relative link and wikilink in the changed files",
+          "check": "resolved by a script"
+        },
+        {
+          "what": "the release pipeline with the changed template",
+          "check": "release_manager/tests/release_test.sh",
+          "totals": {
+            "passed": 91,
+            "failed": 0
+          }
+        }
+      ],
+      "corrected": [
+        "Who holds the Kite token: the broker login service, not Calspread, in every document and in decision 16",
+        "Session times 09:10 to 15:40, sizes for a day of 23,100 frames, the strike axis in every frame, the recovery of a stalled feed, the index futures file",
+        "Two paths and the index list in the server's env template"
+      ],
+      "open": [
+        "Q-3: what may be removed",
+        "Four texts in the frontend and three docstrings still say the old things; they are code and were left"
+      ]
+    }
+  ]
+}

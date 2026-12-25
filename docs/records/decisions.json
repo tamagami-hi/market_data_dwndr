@@ -1,0 +1,149 @@
+{
+  "schema": 1,
+  "decisions": [
+    {
+      "id": "DEC-1",
+      "group": "40-historical",
+      "text": "Dhan's access token comes from the same login service, at the same configured address, as Zerodha's. Dhan has four values of its own in the environment (account id, TOTP seed, Cloudflare service token id and secret), each named with DHAN_ in front. The operator fills them in; .env.example lists them.",
+      "since": "2026-12-24",
+      "status": "built on track/dhan-candles; the operator's four values and the trial are open",
+      "state": "partly built",
+      "by": "operator",
+      "on": "2026-12-24T21:31:51.368Z",
+      "said": "about getting dhan's access token i would like the use of how the existing kite zerodha access token is taken from the configured url and the 4 keys (account id, totp token, cloudflare service token and service secret token) … hitting the same url and just the 4 different values from the env (these will be added; add them to .env.example), specifically will carry DHAN as initials just that they are identifiable in the .env file … i will be adding them to the .env file.",
+      "via": {
+        "session": "d3424a3c-1c68-4e3c-aad9-2b79e1a3493b",
+        "track": "main",
+        "agent": "claude-opus-5-6 (Dhan candles)"
+      },
+      "paths": [
+        "backend/app/token_service/**",
+        "backend/app/candles_dhan/settings.py",
+        "backend/app/candles_dhan/token.py"
+      ],
+      "statusVia": {
+        "session": "d3424a3c-1c68-4e3c-aad9-2b79e1a3493b",
+        "track": "main",
+        "agent": "claude-opus-5-6 (Dhan candles)",
+        "at": "2026-12-24T21:31:51.368Z"
+      }
+    },
+    {
+      "id": "DEC-2",
+      "group": "40-historical",
+      "text": "The candle job's times: Dhan's token is fetched at 08:31:37 IST every day. Nothing is downloaded between 09:00 and 16:00, Monday to Friday, unless the day is an exchange holiday. What Monday to Friday left undone is finished on Saturday and Sunday. Dhan's official limits set the pace.",
+      "since": "2026-12-24",
+      "status": "built on track/dhan-candles; waits for its trial",
+      "state": "partly built",
+      "by": "operator",
+      "on": "2026-12-24T21:31:51.755Z",
+      "said": "check dhan official websites for the download rate limits and all such that if mon - fri no data download is complete they should any how complete the download for that week in sat-sun. also the dhan access token fetch happens at 8:31:37 in the morning everyday but there shall be no downloads that should happen between 9:00-16:00 monday-friday unless its a holiday.",
+      "via": {
+        "session": "d3424a3c-1c68-4e3c-aad9-2b79e1a3493b",
+        "track": "main",
+        "agent": "claude-opus-5-6 (Dhan candles)"
+      },
+      "accept": [
+        "no request leaves between 09:00 and 16:00 on a working day, whatever asks for it",
+        "the week is shown as complete or not, with what is missing and why"
+      ],
+      "paths": [
+        "backend/app/candles_dhan/**"
+      ],
+      "statusVia": {
+        "session": "d3424a3c-1c68-4e3c-aad9-2b79e1a3493b",
+        "track": "main",
+        "agent": "claude-opus-5-6 (Dhan candles)",
+        "at": "2026-12-24T21:31:51.755Z"
+      }
+    },
+    {
+      "id": "DEC-3",
+      "group": "40-historical",
+      "text": "No raw answers of Dhan are kept. The day files (.bin.zst) are written directly, with the chain frames in place, and are the only copy. Only the trial nights keep raw answers, until the comparison with FYERS is settled.",
+      "since": "2026-12-24",
+      "status": "built on track/dhan-candles; waits for its trial",
+      "state": "partly built",
+      "by": "operator",
+      "on": "2026-12-24T21:31:52.128Z",
+      "said": "instead of saving raws we can do is write bins directly with the frame (chains) already in place, and no raw responses.",
+      "via": {
+        "session": "d3424a3c-1c68-4e3c-aad9-2b79e1a3493b",
+        "track": "main",
+        "agent": "claude-opus-5-6 (Dhan candles)"
+      },
+      "accept": [
+        "a crash between any two steps loses no candle",
+        "a merge into a day file never loses an old value",
+        "nothing received is dropped without being named"
+      ],
+      "paths": [
+        "backend/app/candles_dhan/**"
+      ],
+      "statusVia": {
+        "session": "d3424a3c-1c68-4e3c-aad9-2b79e1a3493b",
+        "track": "main",
+        "agent": "claude-opus-5-6 (Dhan candles)",
+        "at": "2026-12-24T21:31:52.128Z"
+      }
+    },
+    {
+      "id": "DEC-4",
+      "group": "40-historical",
+      "text": "Three points on the candle job. Dhan's IV and Greeks are not asked for or stored. The working area is cleaned every day, after that day's files are verified; what could not be verified stays and is named. MCX is downloaded too, from the first night.",
+      "since": "2026-12-24",
+      "status": "built on track/dhan-candles; waits for its trial",
+      "state": "partly built",
+      "by": "operator",
+      "on": "2026-12-24T21:31:52.488Z",
+      "said": "no need to worry about dhan's greeks and iv cause we have means to calculate them on our own … and each temporary working area gets cleaned everyday after verification … dhan should download mcx data if available.",
+      "via": {
+        "session": "d3424a3c-1c68-4e3c-aad9-2b79e1a3493b",
+        "track": "main",
+        "agent": "claude-opus-5-6 (Dhan candles)"
+      },
+      "paths": [
+        "backend/app/candles_dhan/**"
+      ],
+      "statusVia": {
+        "session": "d3424a3c-1c68-4e3c-aad9-2b79e1a3493b",
+        "track": "main",
+        "agent": "claude-opus-5-6 (Dhan candles)",
+        "at": "2026-12-24T21:31:52.488Z"
+      }
+    },
+    {
+      "id": "DEC-5",
+      "group": "40-historical",
+      "text": "The builds of the night of 25 December 2026 are made and tested in throwaway containers, on the laptop and on the server, and cleaned up afterwards. Reports and records of them are saved. Nothing is pushed, released or deployed until the operator has gone through the work in the morning.",
+      "since": "2026-12-24",
+      "status": "in force",
+      "state": "in force",
+      "by": "operator",
+      "on": "2026-12-24T20:55:13.970Z",
+      "said": "make the builds tonight you can test by creating throwaway containers and all in the vps and as well as here in this laptop, but you should clean them once you are done with test and temporary work. save the reports and records of the new builds as well, don't deploy or push to github anything unless i see the work tomorrow and then start do the push and release/deploy work with you, after verifying the work with you, in the morning.",
+      "via": {
+        "session": "d3424a3c-1c68-4e3c-aad9-2b79e1a3493b",
+        "track": "main",
+        "agent": "claude-opus-5-6 (Dhan candles)"
+      }
+    },
+    {
+      "id": "DEC-6",
+      "group": "90-decisions",
+      "text": "This session also does this repository's housekeeping, brings its documents up to date and keeps its tally records.",
+      "since": "2026-12-24",
+      "status": "in force",
+      "state": "in force",
+      "by": "operator",
+      "on": "2026-12-24T20:55:14.501Z",
+      "said": "ask the tickvault market datadownloader session to do house keeping and docs update as well as taking care of tally works for that repo",
+      "via": {
+        "session": "d3424a3c-1c68-4e3c-aad9-2b79e1a3493b",
+        "track": "main",
+        "agent": "claude-opus-5-6 (Dhan candles)"
+      }
+    }
+  ],
+  "replaced": []
+}

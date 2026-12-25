@@ -1,0 +1,137 @@
+{
+  "schema": 1,
+  "date": "2026-12-25",
+  "events": [
+    {
+      "at": "2026-12-25T04:48:48.884Z",
+      "session": "2e4e4c4e-b541-4cab-b23b-47470a11172c",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "verb": "session_open"
+    },
+    {
+      "at": "2026-12-25T04:49:04.979Z",
+      "session": "2e4e4c4e-b541-4cab-b23b-47470a11172c",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "verb": "land_start"
+    },
+    {
+      "at": "2026-12-25T04:51:38.389Z",
+      "session": "commits",
+      "track": "main",
+      "agent": "tally",
+      "verb": "task_land",
+      "target": "C1 / 1 the plan, 1b7733a e4f144e 86d419b 9d63867 74cccd7"
+    },
+    {
+      "at": "2026-12-25T04:51:38.389Z",
+      "session": "commits",
+      "track": "main",
+      "agent": "tally",
+      "verb": "task_land",
+      "target": "C1 / 2 the token, 15bfccb c2de574"
+    },
+    {
+      "at": "2026-12-25T04:51:38.389Z",
+      "session": "commits",
+      "track": "main",
+      "agent": "tally",
+      "verb": "task_land",
+      "target": "C1 / 3 names and lists, 59bc747 3b18e94 d488086"
+    },
+    {
+      "at": "2026-12-25T04:51:38.389Z",
+      "session": "commits",
+      "track": "main",
+      "agent": "tally",
+      "verb": "task_land",
+      "target": "C1 / 4 day files, c881496 6d0475c 59bc747 9d63867 ff0bf01 0fe9ba4 70e94ff"
+    },
+    {
+      "at": "2026-12-25T04:51:38.389Z",
+      "session": "commits",
+      "track": "main",
+      "agent": "tally",
+      "verb": "task_land",
+      "target": "C1 / 5 asking Dhan, c0b4827 b1f5738 e8bbd11 5f7f99a"
+    },
+    {
+      "at": "2026-12-25T04:51:38.389Z",
+      "session": "commits",
+      "track": "main",
+      "agent": "tally",
+      "verb": "task_land",
+      "target": "C1 / 6 the commands, c881496 5fc6590 15bfccb 0eab1a5 09b5859 f64585b"
+    },
+    {
+      "at": "2026-12-25T04:51:38.389Z",
+      "session": "commits",
+      "track": "main",
+      "agent": "tally",
+      "verb": "task_land",
+      "target": "C1 / 7 the container, 15bfccb 50abc08"
+    },
+    {
+      "at": "2026-12-25T04:51:38.389Z",
+      "session": "commits",
+      "track": "main",
+      "agent": "tally",
+      "verb": "task_land",
+      "target": "C1 / 8 the operator's hours, cf4534b 9f76965 e4f144e a66e64f"
+    },
+    {
+      "at": "2026-12-25T04:51:38.389Z",
+      "session": "commits",
+      "track": "main",
+      "agent": "tally",
+      "verb": "task_land",
+      "target": "H1 / 1 architecture, data and maps, 61c7185"
+    },
+    {
+      "at": "2026-12-25T04:51:38.389Z",
+      "session": "commits",
+      "track": "main",
+      "agent": "tally",
+      "verb": "task_land",
+      "target": "H1 / 2 operations, frontend and decisions, 21876e3"
+    },
+    {
+      "at": "2026-12-25T04:51:38.389Z",
+      "session": "commits",
+      "track": "main",
+      "agent": "tally",
+      "verb": "task_land",
+      "target": "H1 / 3 what could be removed, d43424f"
+    },
+    {
+      "at": "2026-12-25T04:51:38.389Z",
+      "session": "commits",
+      "track": "main",
+      "agent": "tally",
+      "verb": "task_land",
+      "target": "C1 / 9 container tests, 1b7733a 5167be9"
+    },
+    {
+      "at": "2026-12-25T04:52:04.783Z",
+      "session": "2e4e4c4e-b541-4cab-b23b-47470a11172c",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "verb": "handoff_write"
+    },
+    {
+      "at": "2026-12-25T04:52:16.617Z",
+      "session": "2e4e4c4e-b541-4cab-b23b-47470a11172c",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T04:52:19.519Z",
+      "session": "add260b8-6354-4e46-9632-353f6d8de30e",
+      "track": "main",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "verb": "session_open"
+    }
+  ]
+}

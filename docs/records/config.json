@@ -13,12 +13,74 @@
   ],
   "commands": {
     "test": [
-      "sh",
+      "bash",
       "-c",
-      "echo 'no check is set for this repository yet; set one with repo_configure' >&2; exit 1"
+      "cd backend && .venv/bin/ruff check . && nice -n 15 .venv/bin/python -m pytest -q"
     ],
     "env": {},
-    "unset": []
+    "unset": [],
+    "landing": {
+      "link": [
+        "backend/.venv",
+        "frontend/node_modules"
+      ]
+    },
+    "checks": [
+      {
+        "name": "backend",
+        "paths": [
+          "backend"
+        ],
+        "command": [
+          "bash",
+          "-c",
+          "cd backend && .venv/bin/ruff check . && nice -n 15 .venv/bin/python -m pytest -q"
+        ]
+      },
+      {
+        "name": "frontend",
+        "paths": [
+          "frontend"
+        ],
+        "command": [
+          "bash",
+          "-c",
+          "cd frontend && npm run typecheck && npm run lint && npm test"
+        ]
+      },
+      {
+        "name": "release",
+        "paths": [
+          "release_manager",
+          "VERSION",
+          "backend/Dockerfile",
+          "frontend/Dockerfile"
+        ],
+        "command": [
+          "bash",
+          "release_manager/tests/release_test.sh"
+        ]
+      },
+      {
+        "name": "docs",
+        "paths": [
+          "docs",
+          "repo-map",
+          "logs",
+          "*.md",
+          ".gitignore",
+          ".dockerignore",
+          ".env.example"
+        ],
+        "command": [
+          "git",
+          "show",
+          "--check",
+          "--format=",
+          "HEAD"
+        ]
+      }
+    ]
   },
   "fingerprint": {
     "paths": [

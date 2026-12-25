@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "track": "dhan-candles",
+  "current": {
+    "from": "claude-opus-5-6 (Dhan candles)",
+    "track": "dhan-candles",
+    "at": "2026-12-25T04:52:04.765Z",
+    "lines": [
+      "The track landed on main on 25 December 2026 at 1b7733a (31 commits; checks on the last commit: 1514 backend, 237 frontend, 91 release, all passed). Not released, not deployed.",
+      "The track stays open for C1:10 the trial and C1:11 the close, and for fixes the trial asks for.",
+      "The next steps, in order, are section 8 of docs/70-quality/dhan-candles-tests-2026-12-25.md; landing and committing the records are done.",
+      "No request has gone to Dhan's data API or the token service. The first start with the four DHAN_ values is the first real answer.",
+      "The trial needs an open door: a holiday counts only if MARKET_HOLIDAYS on the server names it (25 December 2026 too).",
+      "The trial's last lines say whose candles a live future holds. BY PLACE IN THE ROW or BEFORE A CONTRACT WAS LISTED: DHAN_CANDLES_FROM stays empty until the job leaves such days out. Its own: Q-4.",
+      "A landing with check: tip is enough when every commit names its task; the config links backend/.venv and frontend/node_modules from the main checkout.",
+      "The fixtures of the wide files are made by StrategySpace's own command: python3.14 tests/fixtures/dhan_candles/make.py <strategy_xspace checkout>, from backend/. dhan_world.py must not import the app at its top for that.",
+      "The local branch dhan-candles is the same work before it moved to the track; it may go now, on the operator's word.",
+      "Scripts and logs of the container tests and studies: .temp/dhan-candles/evidence in this worktree.",
+      "Questions open for the operator: Q-1 dashboard holidays, Q-2 FYERS' last day, Q-3 removals, Q-4 filling what FYERS' futures lack."
+    ]
+  },
+  "history": [
+    {
+      "from": "claude-opus-5-6 (Dhan candles)",
+      "track": "dhan-candles",
+      "at": "2026-12-24T21:36:21.011Z",
+      "lines": [
+        "Everything is on track/dhan-candles; nothing is on main but tally's own commit cec9034 (records only). Not pushed, not released, not deployed.",
+        "The morning's steps, in order, are section 8 of docs/70-quality/dhan-candles-tests-2026-12-25.md.",
+        "Before a release: land the track, then records_commit (records wait on disk in the main checkout; a release needs a clean main).",
+        "A landing with check: tip is enough: every commit names its task; the checks need backend/.venv and frontend/node_modules, which the config links from the main checkout.",
+        "No request has gone to Dhan's data API or the token service. The first start with the four DHAN_ values is the first real answer.",
+        "The trial needs an open door: a holiday counts only if MARKET_HOLIDAYS on the server names it (25 December 2026 too).",
+        "The local branch dhan-candles is the same work before it moved to the track; it can go once the track has landed.",
+        "Scripts of the container tests and studies: .temp/dhan-candles/evidence in this worktree.",
+        "Questions open for the operator: Q-1 dashboard holidays, Q-2 FYERS' last day, Q-3 removals."
+      ]
+    },
+    {
+      "from": "claude-opus-5-6 (Dhan candles)",
+      "track": "dhan-candles",
+      "at": "2026-12-24T22:16:50.271Z",
+      "lines": [
+        "Everything is on track/dhan-candles; nothing is on main but tally's own commit cec9034 (records only). Not pushed, not released, not deployed.",
+        "The morning's steps, in order, are section 8 of docs/70-quality/dhan-candles-tests-2026-12-25.md.",
+        "Before a release: land the track, then records_commit (records wait on disk in the main checkout; a release needs a clean main).",
+        "A landing with check: tip is enough: every commit names its task; the checks need backend/.venv and frontend/node_modules, which the config links from the main checkout.",
+        "No request has gone to Dhan's data API or the token service. The first start with the four DHAN_ values is the first real answer.",
+        "The trial needs an open door: a holiday counts only if MARKET_HOLIDAYS on the server names it (25 December 2026 too).",
+        "The trial's last lines say whose candles a live future holds. BY PLACE IN THE ROW or BEFORE A CONTRACT WAS LISTED: DHAN_CANDLES_FROM stays empty until the job leaves such days out. Its own: Q-4.",
+        "The fixtures of the wide files are made by StrategySpace's own command: python3.14 tests/fixtures/dhan_candles/make.py <strategy_xspace checkout>, from backend/. dhan_world.py must not import the app at its top for that.",
+        "The local branch dhan-candles is the same work before it moved to the track; it can go once the track has landed.",
+        "Scripts and logs of the container tests and studies: .temp/dhan-candles/evidence in this worktree.",
+        "Questions open for the operator: Q-1 dashboard holidays, Q-2 FYERS' last day, Q-3 removals, Q-4 filling what FYERS' futures lack."
+      ]
+    }
+  ]
+}

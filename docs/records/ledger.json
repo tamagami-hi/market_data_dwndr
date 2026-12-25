@@ -1,6 +1,392 @@
 {
   "schema": 1,
   "baseline": "d3c56d6",
-  "milestones": [],
-  "other": []
+  "milestones": [
+    {
+      "id": "C1",
+      "stage": "build",
+      "group": "40-historical",
+      "name": "nightly 1-minute candles from Dhan",
+      "track": "dhan-candles",
+      "weight": 80,
+      "delivers": [
+        {
+          "id": "plan",
+          "what": "the corrected plan, with the folder layout as it is on the server",
+          "paths": [
+            "docs/40-historical/dhan-candles-plan.md"
+          ]
+        },
+        {
+          "id": "token",
+          "what": "one client of the login service for both brokers, and Dhan's four values",
+          "paths": [
+            "backend/app/token_service"
+          ]
+        },
+        {
+          "id": "job",
+          "what": "the nightly job: what is asked and when, files equal to FYERS', nothing lost unseen",
+          "paths": [
+            "backend/app/candles_dhan"
+          ]
+        },
+        {
+          "id": "commands",
+          "what": "dry run, trial, comparison and status",
+          "paths": [
+            "backend/app/candles_dhan/cli.py"
+          ]
+        },
+        {
+          "id": "container",
+          "what": "the job's own container, off until it is switched on",
+          "paths": [
+            "release_manager/stacks/data_downloader/docker-compose.yml"
+          ]
+        },
+        {
+          "id": "proof",
+          "what": "a dated test report, with what is not proven yet",
+          "paths": [
+            "docs/70-quality"
+          ]
+        },
+        {
+          "id": "trial",
+          "what": "one to three nights on the server beside FYERS, compared"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "1 the plan",
+          "track": "dhan-candles",
+          "status": "landed",
+          "commit": "1b7733a",
+          "also": [
+            "74cccd7",
+            "86d419b",
+            "9d63867",
+            "e4f144e"
+          ],
+          "brief": "Correct the plan against the code, Dhan's documents and the server's folders.",
+          "paths": [
+            "docs/40-historical/dhan-candles-plan.md"
+          ],
+          "covers": [
+            "plan"
+          ],
+          "cites": [
+            "DEC-2",
+            "DEC-3",
+            "DEC-4"
+          ],
+          "checked": "tip",
+          "landedAt": "2026-12-25T04:51:38.389Z"
+        },
+        {
+          "id": "2 the token",
+          "track": "dhan-candles",
+          "status": "landed",
+          "commit": "15bfccb",
+          "also": [
+            "c2de574"
+          ],
+          "brief": "One client of the login service for both brokers; Dhan's four values; no loop on a refused code.",
+          "paths": [
+            "backend/app/token_service",
+            "backend/app/kite",
+            "backend/app/config.py"
+          ],
+          "covers": [
+            "token"
+          ],
+          "cites": [
+            "DEC-1"
+          ],
+          "checked": "tip",
+          "landedAt": "2026-12-25T04:51:38.389Z"
+        },
+        {
+          "id": "3 names and lists",
+          "track": "dhan-candles",
+          "status": "landed",
+          "commit": "59bc747",
+          "also": [
+            "3b18e94",
+            "d488086"
+          ],
+          "brief": "Dhan's instrument list read, and every name of a day file built by rule.",
+          "paths": [
+            "backend/app/candles_dhan"
+          ],
+          "covers": [
+            "job"
+          ],
+          "checked": "tip",
+          "landedAt": "2026-12-25T04:51:38.389Z"
+        },
+        {
+          "id": "4 day files",
+          "track": "dhan-candles",
+          "status": "landed",
+          "commit": "c881496",
+          "also": [
+            "0fe9ba4",
+            "59bc747",
+            "6d0475c",
+            "70e94ff",
+            "9d63867",
+            "ff0bf01"
+          ],
+          "brief": "The writers equal to tools/fyers byte for byte; files built from answers, merged without losing a value, read back before anything is removed.",
+          "paths": [
+            "backend/app/candles_dhan"
+          ],
+          "covers": [
+            "job"
+          ],
+          "cites": [
+            "DEC-3",
+            "DEC-4"
+          ],
+          "checked": "tip",
+          "landedAt": "2026-12-25T04:51:38.389Z"
+        },
+        {
+          "id": "5 asking Dhan",
+          "track": "dhan-candles",
+          "status": "landed",
+          "commit": "c0b4827",
+          "also": [
+            "5f7f99a",
+            "b1f5738",
+            "e8bbd11"
+          ],
+          "brief": "The client, the pace, the store of what was asked, the order of a night, and the fallback for a contract that is gone.",
+          "paths": [
+            "backend/app/candles_dhan"
+          ],
+          "covers": [
+            "job"
+          ],
+          "cites": [
+            "DEC-2"
+          ],
+          "checked": "tip",
+          "landedAt": "2026-12-25T04:51:38.389Z"
+        },
+        {
+          "id": "6 the commands",
+          "track": "dhan-candles",
+          "status": "landed",
+          "commit": "c881496",
+          "also": [
+            "09b5859",
+            "0eab1a5",
+            "15bfccb",
+            "5fc6590",
+            "f64585b"
+          ],
+          "brief": "The service, the dry run, the trial, the comparison and the status.",
+          "paths": [
+            "backend/app/candles_dhan"
+          ],
+          "covers": [
+            "commands"
+          ],
+          "checked": "tip",
+          "landedAt": "2026-12-25T04:51:38.389Z"
+        },
+        {
+          "id": "7 the container",
+          "track": "dhan-candles",
+          "status": "landed",
+          "commit": "15bfccb",
+          "also": [
+            "50abc08"
+          ],
+          "brief": "Its own container, network and limits, off until its profile is switched on; config documents.",
+          "paths": [
+            "release_manager/stacks/data_downloader",
+            "docs/60-operations"
+          ],
+          "covers": [
+            "container"
+          ],
+          "checked": "tip",
+          "landedAt": "2026-12-25T04:51:38.389Z"
+        },
+        {
+          "id": "8 the operator's hours",
+          "track": "dhan-candles",
+          "status": "landed",
+          "commit": "cf4534b",
+          "also": [
+            "9f76965",
+            "a66e64f",
+            "e4f144e"
+          ],
+          "brief": "The token tried again when the service says when; the closed hours in the request layer; Dhan's profile checked before a night; a hard stop on code 805; the week's state checked and shown.",
+          "paths": [
+            "backend/app/candles_dhan"
+          ],
+          "covers": [
+            "job",
+            "commands"
+          ],
+          "cites": [
+            "DEC-2"
+          ],
+          "checked": "tip",
+          "landedAt": "2026-12-25T04:51:38.389Z"
+        },
+        {
+          "id": "9 container tests",
+          "track": "dhan-candles",
+          "status": "landed",
+          "commit": "1b7733a",
+          "also": [
+            "5167be9"
+          ],
+          "brief": "Throwaway containers on the laptop and on the server; a dated test report; everything made for it removed again.",
+          "paths": [
+            "docs/70-quality"
+          ],
+          "covers": [
+            "proof"
+          ],
+          "cites": [
+            "DEC-5"
+          ],
+          "checked": "tip",
+          "landedAt": "2026-12-25T04:51:38.389Z"
+        },
+        {
+          "id": "10 the trial",
+          "track": "dhan-candles",
+          "status": "planned",
+          "also": [],
+          "brief": "The operator's: one to three nights beside FYERS on the server, compared day by day, before the job runs alone.",
+          "covers": [
+            "trial"
+          ]
+        },
+        {
+          "id": "11 the close",
+          "track": "dhan-candles",
+          "status": "planned",
+          "also": [],
+          "brief": "The answers of the trial written into the plan, the trial's raw answers deleted, the build log."
+        }
+      ]
+    },
+    {
+      "id": "H1",
+      "stage": "build",
+      "group": "90-decisions",
+      "name": "documents in line with the code",
+      "track": "dhan-candles",
+      "weight": 20,
+      "delivers": [
+        {
+          "id": "docs",
+          "what": "docs, maps, README and logs say what the code does today",
+          "paths": [
+            "docs",
+            "repo-map",
+            "README.md",
+            "logs"
+          ]
+        },
+        {
+          "id": "removals",
+          "what": "a list for the operator of what could be removed, each with its reason"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "1 architecture, data and maps",
+          "track": "dhan-candles",
+          "status": "landed",
+          "commit": "61c7185",
+          "also": [],
+          "brief": "docs/00 to 40, the API commands, backend/README and repo-map say what the code does today; dated plans get a status line.",
+          "paths": [
+            "docs",
+            "repo-map",
+            "backend/README.md"
+          ],
+          "covers": [
+            "docs"
+          ],
+          "cites": [
+            "DEC-6"
+          ],
+          "checked": "tip",
+          "landedAt": "2026-12-25T04:51:38.389Z"
+        },
+        {
+          "id": "2 operations, frontend and decisions",
+          "track": "dhan-candles",
+          "status": "landed",
+          "commit": "21876e3",
+          "also": [],
+          "brief": "docs/50 to 99, the READMEs, the env templates and logs say what the code does today; who holds the Kite token is told the same everywhere.",
+          "paths": [
+            "docs",
+            "README.md",
+            "frontend/README.md",
+            "release_manager",
+            "logs",
+            "backend/.env.example"
+          ],
+          "covers": [
+            "docs"
+          ],
+          "cites": [
+            "DEC-6"
+          ],
+          "checked": "tip",
+          "landedAt": "2026-12-25T04:51:38.389Z"
+        },
+        {
+          "id": "3 what could be removed",
+          "track": "dhan-candles",
+          "status": "landed",
+          "commit": "d43424f",
+          "also": [],
+          "brief": "A list for the operator with the reason and the risk of each; nothing is removed without their word.",
+          "paths": [
+            "docs/70-quality"
+          ],
+          "covers": [
+            "removals"
+          ],
+          "cites": [
+            "DEC-6"
+          ],
+          "checked": "tip",
+          "landedAt": "2026-12-25T04:51:38.389Z"
+        },
+        {
+          "id": "4 the close",
+          "track": "dhan-candles",
+          "status": "planned",
+          "also": [],
+          "brief": "The operator's answers on the list carried out, the build log."
+        }
+      ]
+    }
+  ],
+  "other": [
+    {
+      "commit": "1718ee0",
+      "note": "the README for GitHub readers"
+    },
+    {
+      "commit": "0c0ba9a",
+      "note": "the README opens with the strike list in every frame"
+    }
+  ]
 }
