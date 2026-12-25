@@ -22,9 +22,17 @@ def write_missing(
     added: Added,
 ) -> None:
     """``not_given``: by symbol, the stretches of days Dhan gave no candle for. ``silent``: the
-    futures it gave none for at all. What a contract still lacks when it expires stays named."""
+    futures it gave none for at all. ``not_added`` is for now, ``not_its_own`` for good. What a
+    contract still lacks when it expires stays named."""
     path = root / NOT_IN_FILES
     known = read_json(path) or {}
+    not_own = known.get("not_its_own", {})
+    not_added = _unless_added(root, known.get("not_added", {})) if added.is_cut_short else {}
+    for symbol, days in added.refused.items():
+        never = added.never.get(symbol, set())
+        for into, some in ((not_own, never), (not_added, days.keys() - never)):
+            if some:
+                into[symbol] = into.get(symbol, {}) | {f"{day}": days[day] for day in some}
     gone = {s: days for s, days in known.get("not_given", {}).items() if s not in live}
     write_json(
         path,
@@ -32,13 +40,25 @@ def write_missing(
             "session": f"{session}",
             "not_given": dict(sorted(not_given.items())),
             "no_candle_at_all": sorted(silent),
-            "not_added": {
-                symbol: {f"{day}": why for day, why in sorted(days.items())}
-                for symbol, days in sorted(added.refused.items())
-            },
+            "not_added": _in_order(not_added),
+            "not_its_own": _in_order(not_own),
             "never_given": dict(sorted({**known.get("never_given", {}), **gone}.items())),
         },
     )
+
+
+def _unless_added(root: Path, named: Mapping[str, dict[str, str]]) -> dict[str, dict[str, str]]:
+    """What was named before an evening that did not come to every day again."""
+    done = read_json(root / FROM_DHAN) or {}
+    left = {
+        s: {d: why for d, why in days.items() if d not in done.get(s, ())}
+        for s, days in named.items()
+    }
+    return {symbol: days for symbol, days in left.items() if days}
+
+
+def _in_order(named: Mapping[str, dict[str, str]]) -> dict[str, dict[str, str]]:
+    return {symbol: dict(sorted(days.items())) for symbol, days in sorted(named.items())}
 
 
 def notes_of(lacking: Mapping[object, Sequence[date]], silent: int, added: Added) -> list[str]:

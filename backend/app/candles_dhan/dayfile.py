@@ -59,6 +59,7 @@ _CANDLE_COLUMNS = (*(name for name, _ in _COLUMNS), *_GREEKS)
 
 _U32, _U64, _I64 = struct.Struct("<I"), struct.Struct("<Q"), struct.Struct("<q")
 _HEAD_BYTES = 4_096
+_READ_BYTES = 4 * 1_048_576
 
 
 class DayFileError(Exception):
@@ -200,6 +201,24 @@ def candles_header(path: Path) -> CandleHeader:
     except (OSError, struct.error, zstandard.ZstdError) as exc:
         raise DayFileError(f"unreadable: {exc}") from exc
     return _listed(_checked(body, CANDLES_SCHEMA, CANDLES_VERSION))
+
+
+def is_whole(path: Path) -> bool:
+    """Whether a ``candles`` file can be read to its end: its checksum holds, and after the
+    header come whole frames. No candle is looked at, so this is quick for a wide file too."""
+    try:
+        header = candles_header(path)
+        size = 0
+        with path.open("rb") as handle:
+            reader = zstandard.ZstdDecompressor().stream_reader(handle)
+            head = reader.read(_U32.size)
+            left = _U32.unpack(head)[0]
+            while part := reader.read(_READ_BYTES):
+                size += len(part)
+    except (DayFileError, OSError, struct.error, zstandard.ZstdError):
+        return False
+    frames = size - left
+    return frames > 0 and frames % _candles_frame(len(header.instruments)).itemsize == 0
 
 
 def read_chain_file(data: bytes) -> ChainFile:

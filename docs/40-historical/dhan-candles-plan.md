@@ -103,7 +103,7 @@ Two things stay in `_state/dhan/` for good, both small: Dhan's public list of ea
 | 4 | Futures of NSE and BSE | 1,300 |
 | 5 | NSE cash stocks | 3,284 |
 | 6 | Every other expiry of NIFTY and SENSEX | 6,000 |
-| – | The days live futures still lack (section 6) | up to 1,500 |
+| – | The days live futures still lack (section 6) | about 1,500, at most 4,500 |
 | 7 | MCX, after 23:56: what expires today, futures, nearest options | 3,700 |
 | 8 | All other expiries, the longest unasked first | about 106,000 a week |
 
@@ -299,9 +299,9 @@ The operator, 25 December 2026: "there is no need to worry. Just make it as a fe
 - **January 2027's futures** came whole with the first evening: one question reaches back 88 days, and they were listed on 28 October (BSE 30 October).
 - **MCX lists some futures a year ahead.** Those are asked further back, 88 days at a time, until a window is empty. That is done once.
 - **An answer that brings no new day is not kept.** A question that fails holds nothing up; the next evening asks again.
-- **`_state/dhan/futures-not-in-files.json`** names what is missing: days not given yet, futures without any candle, days not added with the reason, and what a contract still lacked when it expired.
+- **`_state/dhan/futures-not-in-files.json`** names what is missing: days not given yet, futures without any candle, days not added yet and days refused for good, each with the reason, and what a contract still lacked when it expired.
 
-**Added to the files only from `DHAN_CANDLES_FROM` on,** at most 20 minutes an evening, NSE and BSE first. Until then FYERS' writers still make these files anew and would drop what was added; the answers wait in `_state/dhan/work/`.
+**Added to the files only from `DHAN_CANDLES_FROM` on,** at most 20 minutes an evening, NSE and BSE first. Until then FYERS' writers still make these files anew and would drop what was added; the answers wait in `_state/dhan/work/`, however long it takes. Only a day refused for what its candles are goes the way of other leftovers after a fortnight.
 
 - **Only a contract the file does not hold.** What is in a file, FYERS' or ours, is never touched. The old columns are copied as they are, IV and the Greeks among them; before the file is replaced, every value of the old one is looked up in the new one.
 - **Only a day whose candles are its own.** Each day is compared with every other future of that day by the trial's rule. Refused and named are: a copy, a day that is not clearly other (over 20% of its minutes the same), a day that ends at the same price with the same volume and open interest, and one from before the listing. With fewer than ten common minutes it is refused only if the match and the turnover are both the same.

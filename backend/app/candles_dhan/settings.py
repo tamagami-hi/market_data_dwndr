@@ -65,6 +65,9 @@ class CandleSettings(BaseSettings):
     market_special_sessions: Annotated[tuple[date, ...], NoDecode] = Field(
         default=(), description="Weekends and holidays on which the exchange trades all the same"
     )
+    dhan_progress_file: Path | None = Field(
+        default=None, description="Where the dashboard's page reads what the job is doing"
+    )
     market_calendar_file: Path | None = Field(
         default=None,
         description="The backend's copy of the days entered on the dashboard; read, never written",

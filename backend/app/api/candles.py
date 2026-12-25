@@ -1,0 +1,145 @@
+"""The nightly candle job on the dashboard: ``GET /api/candles``.
+
+Read-only and secret-free. The job writes what it is doing into a small file; this passes it
+on in a checked shape, and says whether the job still gives a sign of life. It never touches
+the job, and the live capture knows nothing of it.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from starlette.concurrency import run_in_threadpool
+
+from app.ops.candle_progress import read_progress
+
+logger = logging.getLogger(__name__)
+
+SCHEMA = 1
+# While it asks the job writes every few seconds; Dhan's refusals make it wait a minute.
+SILENT_AFTER_MS = 3 * 60_000
+# Past the moment at which it said it would go on.
+LATE_AFTER_MS = 5 * 60_000
+_STOPPED = "stopped"
+
+Text = Annotated[str, Field(max_length=2_000)]
+Count = Annotated[int, Field(ge=0)]
+
+
+class _Read(BaseModel):
+    """Another program's words: what is not known here is left out."""
+
+    model_config = ConfigDict(extra="ignore")
+
+
+class Step(_Read):
+    step: Text
+    done: Count
+    of: Count
+    with_candles: Count
+
+
+class Current(Step):
+    title: Text
+    since_ms: Count
+
+
+class Finished(Current):
+    at_ms: Count
+
+
+class Requests(_Read):
+    today: Count = 0
+    most: Count = 0
+    per_second: float = 0
+    fastest: float = 0
+    refusals: Count = 0
+
+
+class Week(_Read):
+    monday: Text
+    through: Text
+    mcx_through: Text
+    state: Text
+    due: Count
+    held: Count
+    near_the_money: Count = 0
+    missing: dict[Text, dict[Text, Count]] = Field(default_factory=dict)
+    waiting_files: Count = 0
+    soon: tuple[Count, Count] = (0, 0)
+    since: Text | None = None
+
+
+class Trouble(_Read):
+    kind: Text
+    count: Count
+    names: list[Text] = Field(default_factory=list, max_length=100)
+
+
+class Progress(_Read):
+    schema_version: Literal[1] = Field(alias="schema")
+    version: Text
+    written_at_ms: Count
+    state: Literal["asking", "writing", "waiting", "quiet", "no_account", "stopped"]
+    why: Text | None = None
+    until_ms: Count | None = None
+    session: Text | None = None
+    mcx_day: Text | None = None
+    writes_from: Text | None = None
+    current: Current | None = None
+    steps: list[Step] = Field(default_factory=list, max_length=50)
+    recent: list[Finished] = Field(default_factory=list, max_length=100)
+    requests: Requests = Field(default_factory=Requests)
+    week: Week | None = None
+    troubles: list[Trouble] = Field(default_factory=list, max_length=20)
+
+
+class CandlesStatus(BaseModel):
+    now_ms: int
+    # Whether the job gave a sign of life when it should have.
+    is_alive: bool
+    # The job's own words, or ``None`` if it never left any.
+    progress: Progress | None
+    # Why its words could not be understood.
+    error: str | None = None
+
+
+def is_alive(progress: Progress, now_ms: int) -> bool:
+    if progress.state == _STOPPED:
+        return False
+    silent_from = progress.written_at_ms + SILENT_AFTER_MS
+    if progress.until_ms is not None:
+        silent_from = max(silent_from, progress.until_ms + LATE_AFTER_MS)
+    return now_ms <= silent_from
+
+
+def _status(state_dir, now_ms: int) -> CandlesStatus:
+    try:
+        found = read_progress(state_dir)
+        progress = Progress.model_validate(found) if found is not None else None
+    except ValidationError as exc:
+        logger.warning("the candle job's progress has another shape: %d errors", exc.error_count())
+        error = "The candle job's progress has a shape this version does not know."
+        return CandlesStatus(now_ms=now_ms, is_alive=False, progress=None, error=error)
+    except ValueError as exc:
+        error = f"The candle job's progress file is no use: {exc}."
+        return CandlesStatus(now_ms=now_ms, is_alive=False, progress=None, error=error)
+    alive = progress is not None and is_alive(progress, now_ms)
+    return CandlesStatus(now_ms=now_ms, is_alive=alive, progress=progress)
+
+
+def create_candles_router() -> APIRouter:
+    router = APIRouter(prefix="/api/candles", tags=["candles"])
+
+    @router.get("", response_model=CandlesStatus, response_model_by_alias=False)
+    async def get_candles(request: Request) -> CandlesStatus:
+        settings = getattr(request.app.state, "settings", None)
+        if settings is None:
+            raise HTTPException(status_code=503, detail="backend not configured")
+        return await run_in_threadpool(_status, settings.state_dir, int(time.time() * 1_000))
+
+    return router

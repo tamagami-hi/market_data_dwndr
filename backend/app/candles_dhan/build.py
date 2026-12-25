@@ -110,8 +110,8 @@ class DayBuilder:
         self._complete: set[tuple[str, date]] = set()
         # A file still missing for this day or an earlier one is told as lost.
         self._overdue = date.min
-        # Whether the futures' missing days are not all added yet, as far as is known.
-        self._is_adding = True
+        # By symbol, the days of futures that are not their own and will never be added.
+        self._never_added: dict[str, set[date]] = {}
         self.placed: list[Placed] = []
         # Files that wait for an answer or cannot be made, in the operator's words.
         self.waiting: list[str] = []
@@ -151,7 +151,7 @@ class DayBuilder:
         filing.widen()
         self._say(f"{filing.written} FNO files written")
         if not self._keep_answers:
-            filing.clear(max(session, mcx_day), is_adding=self._is_adding)
+            filing.clear(max(session, mcx_day), self._never_added)
         return filing.notes
 
     def is_saved(self, item: Instrument, day: date) -> bool:
@@ -180,7 +180,7 @@ class DayBuilder:
         if self.since is not None and session >= self.since:
             adding = Adding(self._store, self._shelf, self._book, self.since)
             added = adding.add(session, clock=self._clock, until=until)
-            self._is_adding = added.is_cut_short
+            self._never_added = added.never
             self.placed = [Placed(*one) for one in added.files]
             self._mark()
         markets = {s: self._store.market_days(s) for s in {item.segment for item in lacking}}

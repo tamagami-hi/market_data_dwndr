@@ -15,6 +15,7 @@ from pathlib import Path
 
 from app.candles_dhan.files import write_json
 from app.candles_dhan.ist import DAY, at, ist_time
+from app.candles_dhan.progress import Progress, State
 from app.candles_dhan.report import as_json, as_text
 from app.candles_dhan.run import Report
 from app.candles_dhan.sessions import MCX_OVER, OPENS, TOKEN_AT, Sessions
@@ -37,6 +38,7 @@ class Service:
         *,
         waiting: Callable[[], list[str]],
         week: Callable[[], Week | None] = lambda: None,
+        progress: Progress | None = None,
         clock: Callable[[], float] = time.time,
         sleep: Callable[[float], object] = time.sleep,
         say: Callable[[str], None] = logger.info,
@@ -47,6 +49,9 @@ class Service:
         self._report_path = report_path
         self._waiting = waiting
         self._week = week
+        self._progress = progress or Progress()
+        # Why the last run stopped before its end, if it did.
+        self._stopped: str | None = None
         self._clock = clock
         self._sleep = sleep
         self._say = say
@@ -57,14 +62,19 @@ class Service:
     def forever(self, stopping: Callable[[], bool]) -> None:
         while not stopping():
             wake = self.step()
+            is_quiet = self._sessions.is_quiet(self._now())
+            state = State.QUIET if is_quiet else State.WAITING
+            self._progress.state(state, self._stopped, until=wake)
             self._say(f"next at {ist_time(wake):%a %d %b %H:%M:%S}")
             self._sleep(max(wake - self._clock(), 0))
+        self._progress.state(State.STOPPED)
 
     def step(self) -> float:
         """Do what is due now and return when to look again."""
         self._renew_token()
         now = self._now()
         if self._sessions.is_quiet(now):
+            self._stopped = None
             return self._first_of([self._sessions.may_ask_from(now).timestamp()])
         self._run.deadline = self._next_token_time()
         try:
@@ -74,8 +84,10 @@ class Service:
             again = self._clock() + AFTER_A_FAULT_SECONDS
             stopped = f"the run failed ({type(exc).__name__}: {exc})"
             self._tell(Report(began=now.timestamp(), ended=self._clock(), stopped=stopped), again)
+            self._stopped = stopped
             return again
         self._tell(report, report.resume_at)
+        self._stopped = report.stopped
         moments = [self._next_token_time(), *self._closings()]
         if report.resume_at is not None:
             moments.append(report.resume_at)

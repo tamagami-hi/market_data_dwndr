@@ -62,6 +62,16 @@ class Pace:
         self._slowed_until = 0.0
         self._slow_until = 0.0
 
+    @property
+    def per_second(self) -> float:
+        """How fast it asks now, after what Dhan refused."""
+        return 1 / self._gap
+
+    @property
+    def refusals(self) -> int:
+        """How often Dhan refused for pace today."""
+        return self._refusals
+
     def take(self, *, leave: int = 0) -> None:
         """Wait for this request's turn. ``leave``: how many of the day's it must not touch."""
         with self._lock:

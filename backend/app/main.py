@@ -21,6 +21,7 @@ from fastapi.responses import HTMLResponse
 from app import __version__
 from app.api.auth import create_auth_router
 from app.api.calendar import create_calendar_router
+from app.api.candles import create_candles_router
 from app.api.capture import create_capture_router
 from app.api.health import create_health_router
 from app.api.stats import create_stats_router
@@ -53,11 +54,12 @@ def _init_session_service(app: FastAPI) -> None:
         configure_logging(settings.log_level)
         app.state.settings = settings
 
-        from app.ops import market_overrides
+        from app.ops import candle_progress, market_overrides
 
         calendar_store = market_overrides.install_from_settings(settings)
         market_overrides.active_overrides()  # read once, and never an error, for the copy
         calendar_store.write_copy()
+        candle_progress.make_progress_folder(settings.state_dir)
         service = SessionService(settings)
         app.state.session_service = service
 
@@ -165,6 +167,7 @@ app.add_middleware(
 app.include_router(create_ws_router(ws_hub))
 app.include_router(create_auth_router())
 app.include_router(create_calendar_router())
+app.include_router(create_candles_router())
 app.include_router(create_capture_router())
 app.include_router(create_status_router())
 app.include_router(create_stats_router())

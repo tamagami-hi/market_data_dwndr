@@ -186,7 +186,7 @@ def test_another_contracts_candles_are_not_added_and_are_named(evenings, tmp_pat
 
     assert JAN not in _held(_path(tmp_path, "FUTURES", MON))
     assert FEB in _held(_path(tmp_path, "FUTURES", MON))
-    named = json.loads((tmp_path / NAMED).read_text())["not_added"]
+    named = json.loads((tmp_path / NAMED).read_text())["not_its_own"]
     assert named[JAN][str(MON)] == f"the candles of {DEC}"
     assert any("not added" in text for text in job.said)
     assert list((tmp_path / "_state/dhan/work").rglob("NSE_FNO*"))  # the answer is kept
@@ -211,7 +211,7 @@ def test_a_few_trades_are_a_copy_only_with_the_same_turnover(evenings, tmp_path,
     job.on(WED)
 
     assert (JAN not in _held(_path(tmp_path, "FUTURES", MON))) is refused
-    named = json.loads((tmp_path / NAMED).read_text())["not_added"]
+    named = json.loads((tmp_path / NAMED).read_text())["not_its_own"]
     assert ("too few trades" in named.get(JAN, {}).get(str(MON), "")) is refused
 
 
@@ -329,6 +329,123 @@ def test_answers_are_not_set_aside_while_their_days_are_still_being_added(
     assert JAN in _held(_path(tmp_path, "FNO", MON))
 
 
+def _late(job, symbol, *days):
+    """Dhan has these days of the contract only later. Returns all it will have."""
+    key = "NSE_FNO", next(i.security for i in market.contracts() if i.fyers == symbol)
+    whole = job.dhan.candles[key]
+    job.dhan.candles[key] = [
+        r for r in whole if not any(at(d, "00:00") <= r[0] <= at(d, "23:59") for d in days)
+    ]
+    return key, whole
+
+
+def test_a_day_that_came_late_and_was_not_added_at_once_is_not_lost(
+    evenings, tmp_path, monkeypatch
+):
+    """The first answer covers the day without having it: that one must not be kept in its
+    place. The day would be in no file, in no answer, and never asked for again."""
+    _fyers_wrote(tmp_path, MON)
+    job = evenings(since=TUE)
+    key, whole = _late(job, JAN, MON)
+    job.on(MON)
+    job.dhan.candles[key] = whole
+    monkeypatch.setattr(added, "MOST_SECONDS", 0)
+    job.on(TUE)
+    item = next(i for i in job.store.instruments(TUE) if (i.segment, i.security_id) == key)
+    assert len(job.store.rows(item, MON, MON)) == 7
+
+    monkeypatch.setattr(added, "MOST_SECONDS", 60)
+    job.on(WED)
+
+    assert JAN in _held(_path(tmp_path, "FNO", MON))
+
+
+def test_a_day_that_cannot_be_added_yet_waits_however_long(evenings, tmp_path, monkeypatch):
+    monkeypatch.setattr("app.candles_dhan.filing.ASIDE_AFTER_DAYS", 0)
+    job = evenings(since=TUE)  # FYERS has not written Monday
+    job.on(MON)
+    job.on(TUE)
+    assert not list((tmp_path / "_state/dhan/aside").rglob("NSE_FNO*"))
+
+    _fyers_wrote(tmp_path, MON)
+    job.on(WED)
+
+    assert JAN in _held(_path(tmp_path, "FNO", MON))
+
+
+def test_a_day_refused_for_good_is_set_aside_in_time_and_stays_named(
+    evenings, tmp_path, monkeypatch
+):
+    monkeypatch.setattr("app.candles_dhan.filing.ASIDE_AFTER_DAYS", 0)
+    monkeypatch.setattr(added.Adding, "_why_not", lambda *_: "the candles of another")
+    _fyers_wrote(tmp_path, MON)
+    job = evenings(since=TUE)
+    job.on(MON)
+    job.on(TUE)
+    job.on(WED)
+
+    assert list((tmp_path / "_state/dhan/aside").rglob("NSE_FNO*"))
+    named = json.loads((tmp_path / NAMED).read_text())
+    assert named["not_its_own"][JAN] == {str(MON): "the candles of another"}
+    assert JAN not in named["not_added"]
+
+
+def test_a_damaged_file_of_the_busiest_costs_its_own_day_alone(evenings, tmp_path):
+    _fyers_wrote(tmp_path, MON, TUE)
+    path = _path(tmp_path, "FUTURES", MON)
+    path.write_bytes(path.read_bytes()[:40])
+    job = evenings()
+    job.on(TUE)
+    job.on(WED)
+
+    assert JAN in _held(_path(tmp_path, "FUTURES", TUE))
+    named = json.loads((tmp_path / NAMED).read_text())["not_added"]
+    assert named[JAN][str(MON)].startswith("its file:")
+
+
+def test_an_answer_stays_while_fyers_file_cannot_be_read_to_its_end(evenings, tmp_path):
+    """Its header still names the contract."""
+    _fyers_wrote(tmp_path, MON, TUE, without=())
+    path = _path(tmp_path, "FNO", MON)
+    path.write_bytes(path.read_bytes()[:-200])
+    job = evenings()
+    job.on(TUE)
+    job.on(WED)
+
+    assert list((tmp_path / "_state/dhan/work").rglob("NSE_FNO*"))
+    assert any("no file of FYERS holds" in text for text in job.said)
+
+
+def test_a_file_that_would_lose_a_value_is_not_replaced(evenings, tmp_path, monkeypatch):
+    theirs = _fyers_wrote(tmp_path, MON, TUE)
+    job = evenings()
+    job.on(TUE)
+    monkeypatch.setattr(added, "with_more", lambda data, more, source: candles_file(
+        CandleHeader(str(MON), "FUTURES", "NSE", "NIFTY", source, tuple(e for e, _ in more)),
+        [r for _, r in more],
+    ))  # fmt: skip
+    job.on(WED)
+
+    assert {p: p.read_bytes() for p in theirs} == theirs
+    named = json.loads((tmp_path / NAMED).read_text())["not_added"]
+    assert "not keep every value" in named[JAN][str(MON)]
+
+
+def test_what_was_not_added_stays_named_on_an_evening_that_ends_early(
+    evenings, tmp_path, monkeypatch
+):
+    job = evenings(since=TUE)
+    job.on(MON)
+    job.on(TUE)
+    monkeypatch.setattr(
+        added.Adding, "add", lambda self, session, **_: added.Added(is_cut_short=True)
+    )
+    job.on(WED)
+
+    named = json.loads((tmp_path / NAMED).read_text())["not_added"]
+    assert "no file of FYERS" in named[JAN][str(MON)]
+
+
 # --- the file itself --------------------------------------------------------------------------
 
 
@@ -392,3 +509,15 @@ def test_a_contract_is_not_added_twice(wide):
 
     with pytest.raises(dayfile.DayFileError, match="already"):
         with_more(with_more(before, more), more)
+
+
+def test_a_file_is_whole_only_if_it_can_be_read_to_its_end(wide, tmp_path):
+    data, _ = wide
+    path = tmp_path / "day.bin.zst"
+    for held, whole in ((data, True), (data[:-5], False), (data[:2_000], False), (b"", False)):
+        path.write_bytes(held)
+        assert dayfile.is_whole(path) is whole
+    body, _ = dayfile._opened(data, "candles", 2)
+    path.write_bytes(dayfile._compress(bytearray(body[:-3])))
+    assert not dayfile.is_whole(path)
+    assert not dayfile.is_whole(tmp_path / "gone")

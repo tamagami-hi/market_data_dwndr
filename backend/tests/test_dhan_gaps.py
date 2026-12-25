@@ -7,11 +7,11 @@ from datetime import date, timedelta
 
 import dhan_tree as market
 import pytest
-from dhan_world import at, future, index
+from dhan_world import answer, at, future, index
 from test_dhan_build import MON, TUE, WED, Evenings, without_disk_syncs
 from test_dhan_run import Bench, _rows
 
-from app.candles_dhan.client import ServerTrouble
+from app.candles_dhan.client import Ask, Reply, ServerTrouble
 from app.candles_dhan.dayfile import read_candles_file
 from app.candles_dhan.gaps import MOST_SPANS, jobs_for, lacking, live_futures
 from app.candles_dhan.order import WINDOW_DAYS, Phase
@@ -193,6 +193,96 @@ def test_a_future_of_mcx_is_asked_back_to_its_listing_once(tmp_path):
     again = [a for a in bench.dhan.asked[before:] if a.instrument.security_id == 300]
     assert again and all(a.first >= first[0] for a in again)
     bench.store.close()
+
+
+def test_a_window_further_back_that_fails_is_left_for_the_next_evening(tmp_path):
+    bench = _gold(tmp_path, TUE - timedelta(days=150), MON)
+    bench.run.once()
+    first = min(a.first for a in bench.dhan.asked if a.instrument.security_id == 300)
+
+    def fails(ask, token):
+        if ask.instrument.security_id == 300 and ask.last < first:
+            raise ServerTrouble("a code nobody knows")
+
+    bench.dhan.before = fails
+    bench.clock.now = at(WED, "16:05")
+    bench.dhan.candles["IDX_I", 13] += _rows(WED, 25_500.0)
+    before = len(bench.dhan.asked)
+    report = bench.run.once()
+
+    back = [a for a in bench.dhan.asked[before:] if a.last < first]
+    assert len(back) == 4  # one question and its three tries
+    assert report.stopped is None
+    bench.store.close()
+
+
+def test_a_fault_in_the_asking_stops_nothing_else(tmp_path, monkeypatch):
+    bench = _gold(tmp_path, MON)
+
+    def fails(*_):
+        raise PermissionError("a folder nobody may look into")
+
+    monkeypatch.setattr("app.candles_dhan.gaps.lacking", fails)
+    report = bench.run.once()
+
+    assert report.stopped is None
+    assert any("could not be added (PermissionError" in note for note in report.notes)
+    assert 300 in bench.dhan.ids()  # MCX comes after it
+    bench.store.close()
+
+
+def test_a_contract_that_joined_the_lists_later_lacks_nothing_before(tmp_path):
+    bench = _gold(tmp_path, MON)
+    old = [r for day in (MON, TUE) for r in _rows(day, 100.0)]
+    bench.list_rows.append(future("NSE", 50, "NIFTY", "2027-01-25"))
+    bench.dhan.candles["NSE_FNO", 50] = old
+    bench.run.once()
+    bench.list_rows.append(future("NSE", 60, "NEWCOMER", "2027-01-25", kind="FUTSTK"))
+    for day, price in ((WED, 25_500.0), (date(2026, 12, 31), 25_600.0)):
+        bench.dhan.candles["IDX_I", 13] += _rows(day, price)
+        bench.dhan.candles["NSE_FNO", 50] = old = [*old, *_rows(day, 100.0)]
+        bench.clock.now = at(day, "16:05")
+        bench.run.once()
+    store = bench.store
+    futures = live_futures(store, date(2026, 12, 31), WED)
+
+    found = {item.name: days for item, days in lacking(store, futures).items()}
+
+    assert found == {"NEWCOMER": [WED]}
+    store.close()
+
+
+def test_an_older_day_does_not_hide_that_tonights_question_failed(tmp_path):
+    bench = _gold(tmp_path, MON)
+    bench.run.once()
+    store = bench.store
+    [item] = [i for i in store.instruments(TUE) if i.name == "GOLD"]
+    store.note_failure(item, TUE)
+
+    store.keep(
+        Ask.candles(item, MON, MON),
+        Reply(json.dumps(answer(_rows(MON, 98_000.0)))),
+        session=TUE,
+        asked_at=1,
+        whole=True,
+    )
+
+    assert store.failures(item) == 1
+    store.close()
+
+
+def test_days_whose_answers_vanished_do_not_stop_the_day_files(tmp_path):
+    bench = _gold(tmp_path, MON)
+    bench.run.once()
+    db = bench.store._db
+    with db:
+        db.execute("INSERT INTO changed VALUES ('MCX_COMM', 300, '2027-02-05', '2026-12-28')")
+    bench.store.close()
+    for pack in (tmp_path / "_state/dhan/work").rglob("MCX_COMM*"):
+        pack.unlink()
+
+    with Store(tmp_path) as store:
+        assert store.changed() == []
 
 
 def test_many_scattered_days_are_one_question(tmp_path):

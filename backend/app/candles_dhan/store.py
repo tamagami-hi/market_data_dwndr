@@ -32,7 +32,7 @@ from app.candles_dhan.catalogue import (
 from app.candles_dhan.client import INTRADAY, Ask, Reply
 from app.candles_dhan.dayfile import NO_CANDLES
 from app.candles_dhan.files import make_folder
-from app.candles_dhan.given import GIVEN_SCHEMA, Given, days_of
+from app.candles_dhan.given import GIVEN_SCHEMA, Given, by_day, days_of
 from app.candles_dhan.instruments import CONTRACTS, Instrument
 from app.candles_dhan.ist import DAY, day_start, ist_day
 from app.candles_dhan.packs import Packs, Place, Record, decode, encode
@@ -82,9 +82,9 @@ CREATE TABLE IF NOT EXISTS unserved (
     segment TEXT, exchange TEXT, name TEXT, expiry TEXT, settled INTEGER,
     PRIMARY KEY (segment, exchange, name, expiry)
 ) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS spared (
+CREATE TABLE IF NOT EXISTS pinned (
     segment TEXT, security INTEGER, expiry TEXT, day TEXT, pack TEXT,
-    PRIMARY KEY (segment, security, expiry, day)
+    PRIMARY KEY (segment, security, expiry, day, pack)
 ) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS near (
     segment TEXT, security INTEGER, expiry TEXT, PRIMARY KEY (segment, security, expiry)
@@ -249,24 +249,40 @@ class Store(Catalogue, Given):
         )
         return {pack for (pack,) in rows}
 
-    def spare(self, key: Key, day: date) -> str:
-        """The pack that keeps an instrument's candles of ``day`` for good. The first one that
-        had them does, so that the same candles, answered again, hold nothing up."""
-        place = (*key, day.isoformat())
-        row = self._one(
-            "SELECT pack FROM spared WHERE segment = ? AND security = ? AND expiry = ? AND day = ?",
-            place,
+    def pin(self, key: Key, days: Iterable[date]) -> dict[date, set[str]]:
+        """By day, the packs that keep an instrument's candles of it. The first answers that
+        had them do, so that the same candles, answered again, hold nothing up; a later one
+        does only for minutes that none before it had."""
+        rows = self._db.execute(
+            "SELECT day, pack FROM pinned WHERE segment = ? AND security = ? AND expiry = ?", key
         )
-        if row is not None:
-            return row[0]
-        (pack,) = self._one(
-            "SELECT pack FROM answer WHERE segment = ? AND security = ? AND expiry = ? "
-            "AND candles > 0 AND first <= ? AND last >= ? ORDER BY id LIMIT 1",
-            (*key, place[-1], place[-1]),
-        )
-        with self._db:
-            self._db.execute("INSERT INTO spared VALUES (?, ?, ?, ?, ?)", (*place, pack))
-        return pack
+        found: dict[date, set[str]] = {}
+        for day, pack in rows.fetchall():
+            found.setdefault(date.fromisoformat(day), set()).add(pack)
+        new = {day: set() for day in days if day not in found}
+        if new:
+            self._find_packs(key, new)
+            with self._db:
+                self._db.executemany(
+                    "INSERT INTO pinned VALUES (?, ?, ?, ?, ?)",
+                    [(*key, f"{day}", pack) for day, packs in new.items() for pack in packs],
+                )
+        return {day: (found | new)[day] for day in days}
+
+    def _find_packs(self, key: Key, packs: dict[date, set[str]]) -> None:
+        answers = self._db.execute(
+            "SELECT pack, start, size FROM answer WHERE segment = ? AND security = ? "
+            "AND expiry = ? AND path = ? AND candles > 0 ORDER BY id",
+            (*key, INTRADAY),
+        ).fetchall()
+        seen: dict[date, set[int]] = {day: set() for day in packs}
+        for pack, start, size in answers:
+            rows = _candles_in(decode(self._packs.read(Place(pack, start, size)))).rows
+            for day, mine in by_day(rows):
+                minutes = set(mine["stamp"].tolist())
+                if day in packs and minutes - seen[day]:
+                    seen[day] |= minutes
+                    packs[day].add(pack)
 
     def packs_of_fallback(self, one: Unserved) -> set[str]:
         rows = self._db.execute(
@@ -525,6 +541,13 @@ class Store(Catalogue, Given):
                     )
                     self._forget_given(pack.name)
                     self._db.execute("DELETE FROM answer WHERE pack = ?", (pack.name,))
+                    self._db.execute("DELETE FROM pinned WHERE pack = ?", (pack.name,))
+                    # Without an answer nobody can say what they were changed to.
+                    self._db.execute(
+                        "DELETE FROM changed WHERE NOT EXISTS (SELECT 1 FROM answer AS a "
+                        "WHERE a.segment = changed.segment AND a.security = changed.security "
+                        "AND a.expiry = changed.expiry)"
+                    )
                 day = date.fromisoformat(pack.name.split("/", 1)[0])
                 words = "vanished from the disk before they were filed; asked for again"
                 self.note_lost(f"the answers in {pack.name}", day, words)
@@ -603,7 +626,9 @@ class Store(Catalogue, Given):
             "INSERT OR REPLACE INTO held VALUES (?, ?, ?, ?, ?, ?, ?)",
             (*key, upto, first_stamp, last_day, last_crc),
         )
-        if not silent:
+        # A question for older days says nothing of the one that failed.
+        is_ahead = not (row and row[0]) or ask.last.isoformat() > row[0]
+        if not silent and is_ahead:
             self._db.execute(
                 "DELETE FROM failure WHERE segment = ? AND security = ? AND expiry = ?", key
             )

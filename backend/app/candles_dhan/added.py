@@ -17,6 +17,7 @@ import math
 import time
 from collections import defaultdict
 from collections.abc import Callable, Iterable
+from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
@@ -73,6 +74,8 @@ class Added:
     # By symbol: the days added, and those that were not, each with the reason.
     days: dict[str, list[date]] = field(default_factory=lambda: defaultdict(list))
     refused: dict[str, dict[date, str]] = field(default_factory=lambda: defaultdict(dict))
+    # Of those, the ones that were refused for what their candles are, and not for now.
+    never: dict[str, set[date]] = field(default_factory=lambda: defaultdict(set))
     is_cut_short: bool = False
 
 
@@ -165,13 +168,14 @@ class Adding:
                 if path.is_file() and candles_header(path).period != f"{day}":
                     raise DayFileError("holds another day")
             others = self._others(paths, given)
-        except DayFileError as exc:
+        except (DayFileError, OSError) as exc:
             return self._refuse(lacking, day, f"its file: {exc}")
         own: dict[str, Entry] = {}
         for symbol in sorted(lacking):
             one, rows = given[symbol]
             if why := self._why_not(one, day, rows, others):
                 self._refuse([symbol], day, why)
+                self.result.never[symbol].add(day)
             else:
                 own[symbol] = self._book.entry(one), rows
         return own
@@ -219,9 +223,10 @@ class Adding:
             days = self._store.market_days(item.segment)
             for day in (day for day in days if day <= self._before):
                 path = self._shelf.path(FUTURES, item.exchange, _BUSIEST[item.exchange], day)
-                if path.is_file():
-                    entries = self._shelf.read(path)[1].values()
-                    found |= {date.fromisoformat(entry.expiry) for entry, _ in entries}
+                with suppress(DayFileError):  # a damaged file costs its day, not the evening
+                    if path.is_file():
+                        listed = candles_header(path).instruments
+                        found |= {date.fromisoformat(entry.expiry) for entry in listed}
             self._expiries[item.exchange] = found
         line = (item.exchange, item.name)
         return self._expiries[item.exchange] | set(self._store.expiries(*line, {item.kind}))

@@ -33,7 +33,8 @@ from app.candles_dhan.instruments import (
 from app.candles_dhan.ist import at, ist_time
 from app.candles_dhan.names import index_names, spot_index
 from app.candles_dhan.order import Phase, Work, is_nightly
-from app.candles_dhan.pace import Pace
+from app.candles_dhan.pace import PER_DAY, PER_SECOND, Pace
+from app.candles_dhan.progress import Progress, State
 from app.candles_dhan.sessions import OPENS, ClosedHours, Sessions
 from app.candles_dhan.store import RECENTLY_DAYS, Store
 
@@ -47,6 +48,8 @@ MOST_FIRST_WAITS = 6
 LEAST_FREE_BYTES = 20 * 2**30
 FULL_SECONDS = 60 * 60.0
 LOSSES_SHOWN_DAYS = 14
+# Writing takes less than this, an evening's adding to FYERS' files included.
+WRITING_SECONDS = 30 * 60.0
 _FIRST = ("NSE", "NIFTY")
 _FIRST_MINUTE, _SECOND_MINUTE = (9, 15), (9, 16)
 # The day files are written after these, and once more at the end.
@@ -92,6 +95,7 @@ class Run:
         pace: Pace,
         watch: BlockWatch | None = None,
         only: Callable[[Work], Work | None] | None = None,
+        progress: Progress | None = None,
         clock: Callable[[], float] = time.time,
         sleep: Callable[[float], object] | None = None,
         say: Callable[[str], None] = logger.info,
@@ -109,6 +113,9 @@ class Run:
         self._only = only or (lambda work: work)
         self._clock = clock
         self._say = say
+        self._pace = pace
+        self.progress = progress or Progress()
+        self.progress.requests, self.progress.troubles = self._requests, self._troubles
         self._asker = Asker(
             client,
             keeper,
@@ -148,26 +155,32 @@ class Run:
         session = self.sessions.last_closed(now)
         mcx_day = self.sessions.last_mcx_closed(now)
         self.report.session, self.report.mcx_day = session, mcx_day
+        self.progress.evening(session, mcx_day)
+        self.progress.state(State.ASKING)
         try:
             self._check_disk()
             self._learn_list(now)
             self._check_account()
             whole = self._ask_first(session)
             fallen_back = False
-            for work in self._works(now):
+            works = self._works(now)
+            self.progress.plan(works)
+            for work in works:
                 self._end_if_a_day_closed(session, mcx_day)
                 if not fallen_back and work.phase not in _BEFORE_THE_FALLBACK:
                     ask_unserved(self)
                     fallen_back = True
                 if work.phase in _AFTER_THE_GAPS:
                     self._fill_gaps(session, mcx_day)
+                self.progress.begin(work.phase, work.title, len(work.items))
                 self._do(work if whole or work.through != session else _partly(work))
+                self.progress.end()
                 if work.phase in _BUILD_AFTER:
                     self._write_days(session, mcx_day)
             if not fallen_back:
                 ask_unserved(self)
-            self._fill_gaps(session, mcx_day)
             self._try_failed_again()
+            self._fill_gaps(session, mcx_day)
         except Halt as halt:
             self.report.stopped, self.report.resume_at = halt.reason, halt.resume_at
         self._name_failed(session)
@@ -184,6 +197,7 @@ class Run:
         for outcome in self._asker.outcomes(jobs, can_wait=phase is Phase.REST):
             rows = self._keep(outcome)
             if outcome.answers and rows is not None:
+                self.progress.count(phase, has_candles=bool(len(rows)))
                 found[outcome.job.item] = rows
                 counts["asked"] += 1
                 counts["with candles"] += bool(len(rows))
@@ -437,21 +451,26 @@ class Run:
 
     def _fill_gaps(self, session: date, mcx_day: date) -> None:
         """Once an evening: the days that live futures lack are asked for, and from the first
-        day on added to the files. A fault in the second is said and stops nothing."""
+        day on added to the files. A fault is said and stops nothing else."""
         if self._gaps_done == session:
             return
-        lacking = ask_gaps(self, session, mcx_day, self._files.is_saved)
-        self._gaps_done = session
-        if self._stamps_shifted:
-            return
-        live = [item for item, _ in live_futures(self.store, session, mcx_day)]
         try:
+            lacking = ask_gaps(self, session, mcx_day, self._files.is_saved)
+            self._gaps_done = session
+            if self._stamps_shifted:
+                return
+            live = [item for item, _ in live_futures(self.store, session, mcx_day)]
+            self._say_writing()
             notes = self._files.add_missing(session, live, lacking, until=self.deadline)
+        except Halt:
+            raise
         except Exception as exc:  # noqa: BLE001 - as for the day files
             logger.exception("the futures' missing days could not be added")
             notes = [f"the futures' missing days could not be added ({type(exc).__name__}: {exc})"]
+            self._gaps_done = session
         for text in notes:
             self.note(text)
+        self.progress.state(State.ASKING)
 
     # --- the end ----------------------------------------------------------------------------
 
@@ -490,6 +509,7 @@ class Run:
         """A fault here is said and never stops the asking: what expires cannot wait."""
         if self._stamps_shifted or self.store.newest_list() is None:
             return
+        self._say_writing()
         try:
             self._files.build(session, mcx_day)
             for text in self._files.settle(session, mcx_day) if settle else ():
@@ -497,6 +517,31 @@ class Run:
         except Exception as exc:  # noqa: BLE001 - a full disk, a refused folder, a fault of ours
             logger.exception("the day files could not be written")
             self.note(f"the day files could not be written ({type(exc).__name__}: {exc})")
+        self.progress.state(State.ASKING)
+
+    def _say_writing(self) -> None:
+        self.progress.state(State.WRITING, until=self._clock() + WRITING_SECONDS)
+
+    def _requests(self) -> dict[str, float]:
+        today = self._now().date()
+        return {
+            "today": self.store.requests(today),
+            "most": PER_DAY,
+            "per_second": round(self._pace.per_second, 2),
+            "fastest": PER_SECOND,
+            "refusals": self._pace.refusals,
+        }
+
+    def _troubles(self) -> dict[str, list[str]]:
+        found = self.report
+        return {
+            "lost": found.lost,
+            "unserved": found.unserved,
+            "silent": found.silent,
+            "failed": found.failed,
+            "lacking": found.lacking,
+            "notes": found.notes,
+        }
 
     def _now(self) -> datetime:
         return ist_time(self._clock())

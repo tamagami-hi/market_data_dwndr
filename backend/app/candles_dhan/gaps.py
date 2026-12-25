@@ -72,6 +72,8 @@ def lacking(
             first = min(given, default=None)
         if first is None:
             continue
+        # One that joined the lists later has no days before that.
+        first = max(first, store.first_listed(item) or first)
         days = [day for day in markets[segment] if first <= day < through and day not in given]
         if left := [day for day in days if not is_saved(item, day)]:
             found[item] = left
@@ -140,22 +142,31 @@ def ask_gaps(run, session: date, mcx_day: date, is_saved: Saved) -> Lacking:
         jobs = jobs_back(store, behind)
         if not jobs:
             break
-        _ask(run, jobs, counts, back=True)
+        run.progress.begin(Phase.GAPS, "MCX futures, further back", len(jobs))
+        # One that failed waits for the next evening, as every other question here does.
+        behind = _ask(run, jobs, counts, back=True)
     days = lacking(store, futures, is_saved)
+    run.progress.begin(Phase.GAPS, "live futures", len(days))
     _ask(run, jobs_for(store, days), counts)
+    run.progress.end()
     left = {item: sorted(set(some) - store.given(key_of(item))) for item, some in days.items()}
     return {item: some for item, some in left.items() if some}
 
 
-def _ask(run, jobs: list[Job], counts: Counter, *, back: bool = False) -> None:
-    """A question that fails is not asked again tonight, and holds nothing up."""
+def _ask(run, jobs: list[Job], counts: Counter, *, back: bool = False) -> list[Instrument]:
+    """A question that fails is not asked again tonight, and holds nothing up. Returns whose
+    were answered."""
+    answered = []
     for outcome in run.outcomes(jobs):
         news = [one for one in outcome.answers if run.store.is_news(one.ask, one.reply)]
         run.keep_each(outcome.job, news)
         if outcome.trouble is None and len(outcome.answers) == len(outcome.job.asks):
             counts["asked"] += 1
             counts["with candles"] += bool(news)
+            run.progress.count(Phase.GAPS, has_candles=bool(news))
             if back:
                 [one] = outcome.answers
                 key = key_of(outcome.job.item)
                 run.store.note_reached(key, one.ask.first, is_whole=not news)
+            answered.append(outcome.job.item)
+    return answered

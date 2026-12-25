@@ -16,7 +16,7 @@ only ones there are, so the answer that first brought them stays.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Container, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
@@ -52,8 +52,10 @@ class _Early:
     # By symbol: its file of that day is there, without them.
     futures: dict[str, set[date]] = field(default_factory=lambda: defaultdict(set))
     others: dict[str, set[date]] = field(default_factory=lambda: defaultdict(set))
-    # The packs that keep the futures' candles.
+    # The packs that keep the futures' candles, and those of them that hold a day which may
+    # still be added to FYERS' files.
     spared: set[str] = field(default_factory=set)
+    waiting: set[str] = field(default_factory=set)
 
 
 class Filing:
@@ -71,6 +73,7 @@ class Filing:
         self._book = book
         self._since = since
         self._write = write
+        self._refused: Mapping[str, Container[date]] = {}
         self.written = 0
         self.notes: list[str] = []
 
@@ -134,11 +137,12 @@ class Filing:
 
     # --- out of the work folder -------------------------------------------------------------
 
-    def clear(self, session: date, *, is_adding: bool = False) -> None:
+    def clear(self, session: date, refused: Mapping[str, Container[date]] | None = None) -> None:
         """Remove every answer that is wholly in the files. What stays is said, and is set
         aside after a fortnight, so that the work of a session does not grow for ever.
-        ``is_adding``: the futures' days are still being added to FYERS' files, evening after
-        evening, so the answers that hold them wait for as long as that takes."""
+        ``refused``: by symbol, the days of futures that will never be added to FYERS' files.
+        Any other day that these lack waits for as long as the adding takes."""
+        self._refused = refused or {}
         self._shelf.look_again()
         kept: set[str] = set()
         missing: Counter[str] = Counter()
@@ -168,7 +172,7 @@ class Filing:
                     "to look into"
                 )
             asked = date.fromisoformat(pack.name.split("/", 1)[0])
-            is_waiting = is_spared and is_adding
+            is_waiting = pack.name in early.waiting
             if asked < session - timedelta(days=ASIDE_AFTER_DAYS) and not is_waiting:
                 self._store.set_aside(pack.name)
                 where = f"set aside in {ASIDE.as_posix()}"
@@ -185,15 +189,21 @@ class Filing:
         """Whether the instrument has a candle in these days that must not be lost with its
         answer. What it has is counted by reason."""
         left = False
+        futures: dict[date, str] = {}
         for item, day, rows in self._days(key, *span):
             if item is None:
                 missing[f"no list names {key[0]} {key[1]} {key[2]}, so no file"] += 1
                 left = True
             elif day < self._since and not self._is_own(item, day):
-                left |= self._is_left_early(key, item, day, early)
+                left |= self._is_left_early(item, day, early, futures)
             elif not self._is_filed(item, day, rows):
                 missing[self._shelf.title(self._book.home(item, day))] += 1
                 left = True
+        if futures:
+            for day, packs in self._store.pin(key, futures).items():
+                early.spared |= packs
+                if day not in self._refused.get(futures[day], ()):
+                    early.waiting |= packs
         return left
 
     def _is_own(self, item: Instrument, day: date) -> bool:
@@ -212,18 +222,21 @@ class Filing:
         }
         write_json(path, dict(sorted((known | found).items())))
 
-    def _is_left_early(self, key: Key, item: Instrument, day: date, early: _Early) -> bool:
+    def _is_left_early(
+        self, item: Instrument, day: date, early: _Early, futures: dict[date, str]
+    ) -> bool:
+        """``futures``: gains the day if the instrument is a future whose file lacks it."""
         path = self._book.home(item, day)
         source, held = self._names(path)
-        if source is None:
-            early.unwritten[self._shelf.title(path).rsplit(" ", 2)[0]].add(day)
-            return True
         symbol = self._book.entry(item).symbol
-        if symbol in held:
+        if symbol in held and self._shelf.is_whole(path):
             return False
         if item.is_future:
             early.futures[symbol].add(day)
-            early.spared.add(self._store.spare(key, day))
+            futures[day] = symbol
+        elif source is None or symbol in held:  # none yet, or one that is damaged
+            early.unwritten[self._shelf.title(path).rsplit(" ", 2)[0]].add(day)
+            return True
         else:
             early.others[symbol].add(day)
         return False

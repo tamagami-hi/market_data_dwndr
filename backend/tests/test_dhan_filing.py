@@ -298,11 +298,9 @@ def test_what_fyers_left_out_is_kept_once_and_never_called_lost(evenings, tmp_pa
     assert [p.parent.name for p in (tmp_path / "_state/dhan/work").rglob("*.zst")] == [str(MON)]
 
     job.builder.settle(WED + timedelta(days=30), WED)
-    aside = [
-        p.relative_to(tmp_path / "_state/dhan/aside")
-        for p in (tmp_path / "_state/dhan/aside").rglob("*.zst")
-    ]
-    assert [p.parts[0] for p in aside] == [str(MON)]
+    # A month later it still waits: its day may yet be added to FYERS' file.
+    assert not (tmp_path / "_state/dhan/aside").exists()
+    assert [p.parent.name for p in (tmp_path / "_state/dhan/work").rglob("*.zst")] == [str(MON)]
     assert job.store.lost(MON) == [] and report.lost == []
 
 

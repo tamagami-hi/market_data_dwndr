@@ -196,6 +196,8 @@ def test_the_app_writes_the_copy_when_it_starts(monkeypatch, tmp_path, damaged):
     market_overrides.install(None)
 
     assert app.state.session_service is not None
+    progress = tmp_path / "live" / "_candles"
+    assert _mode(progress) == 0o775 and list(progress.iterdir()) == []
     copy = tmp_path / "live" / "_calendar" / "market_calendar.json"
     assert copy.parent.is_dir()
     assert copy.is_file() is not damaged

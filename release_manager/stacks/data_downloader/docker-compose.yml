@@ -107,18 +107,19 @@ services:
   #   does not know them stays valid.
   # - It has the owner of the candle folder as its user, a network of its own, and the few
   #   values it needs by name, not the backend's .env.
-  # - It is given two folders: the candles, and, to read only, the one in which the backend
-  #   leaves a copy of the holidays and special sessions entered on the dashboard. That
-  #   folder holds nothing else. Never mount _state in its place: the broker's session is
-  #   in there. Nor the file by itself: each save replaces it, and a mounted file would stay
-  #   the old one.
+  # - It is given three folders: the candles; to read only, the one in which the backend
+  #   leaves a copy of the holidays and special sessions entered on the dashboard; and the
+  #   one in which it says what it is doing, for the dashboard's page. The last two hold
+  #   nothing else. Never mount _state in their place: the broker's session is in there. Nor
+  #   a file by itself: each save replaces it, and a mounted file would stay the old one.
   # - Past its memory limit the system ends this container and no other.
   # - The candle folder is written here and not taken from .env, and create_host_path is
-  #   true for both: a mount that fails would fail the whole `compose up`, and with it a
+  #   true for all: a mount that fails would fail the whole `compose up`, and with it a
   #   deploy of the live stack. The job itself refuses a folder that does not hold the
   #   candles.
-  # - It starts after the backend, which has made the calendar's folder by then. Made by
-  #   Docker it would belong to root, and the backend could not write into it.
+  # - It starts after the backend, which has made those two folders by then. Made by Docker
+  #   they would belong to root, and nobody could write into them. The backend's group is
+  #   given to it for the progress folder alone: nothing else of that group is mounted.
   candles:
     container_name: market-data-dwndr-candles
     <<: *service-security
@@ -127,6 +128,8 @@ services:
     image: market-data-dwndr-backend:${DD_VERSION:?DD_VERSION is set by the deploy and rollback scripts}
     command: ["python", "-m", "app.candles_dhan", "serve"]
     user: "1000:1000"
+    group_add:
+      - "${APP_GID:-10001}"
     stop_grace_period: 30s
     mem_limit: 1536m
     memswap_limit: 1536m
@@ -147,6 +150,7 @@ services:
       MARKET_HOLIDAYS: ${MARKET_HOLIDAYS:-}
       MARKET_SPECIAL_SESSIONS: ${MARKET_SPECIAL_SESSIONS:-}
       MARKET_CALENDAR_FILE: /calendar/market_calendar.json
+      DHAN_PROGRESS_FILE: /progress/progress.json
     volumes:
       - type: bind
         source: /srv/data/DATA_DOWNLOADER/OHLC
@@ -157,6 +161,11 @@ services:
         source: ${MARKET_DATA_PATH:?Set MARKET_DATA_PATH in .env}/_calendar
         target: /calendar
         read_only: true
+        bind:
+          create_host_path: true
+      - type: bind
+        source: ${MARKET_DATA_PATH:?Set MARKET_DATA_PATH in .env}/_candles
+        target: /progress
         bind:
           create_host_path: true
     depends_on:

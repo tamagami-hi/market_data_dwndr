@@ -19,6 +19,7 @@ from app.candles_dhan.dayfile import (
     DayFileError,
     HeaderInstrument,
     candles_header,
+    is_whole,
     place_new,
     place_own,
     read_candles_file,
@@ -40,6 +41,7 @@ class Shelf:
         self.source = source
         self._read: OrderedDict[Path, tuple[str | None, Contents]] = OrderedDict()
         self._names: OrderedDict[Path, tuple[str | None, frozenset[str]]] = OrderedDict()
+        self._whole: dict[Path, bool] = {}
 
     def path(self, folder: str, exchange: str, name: str, day: date) -> Path:
         place = self.out / TIMEFRAME / folder / exchange
@@ -96,6 +98,12 @@ class Shelf:
             self._names.popitem(last=False)
         return self._names[path]
 
+    def is_whole(self, path: Path) -> bool:
+        """Whether the file can be read to its end, which its names alone do not say."""
+        if path not in self._whole:
+            self._whole[path] = is_whole(path)
+        return self._whole[path]
+
     def contents(self, path: Path) -> Contents:
         """What a file of our own holds; nothing when it is missing or another's."""
         source, found = self.read(path)
@@ -105,8 +113,10 @@ class Shelf:
         """The file was written past this shelf."""
         self._read.pop(path, None)
         self._names.pop(path, None)
+        self._whole.pop(path, None)
 
     def look_again(self) -> None:
         """Forget what was read, so that the next look is at the disk."""
         self._read.clear()
         self._names.clear()
+        self._whole.clear()

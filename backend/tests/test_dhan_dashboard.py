@@ -13,7 +13,7 @@ from test_dhan_service import Desk
 
 from app.candles_dhan.sessions import ClosedHours, Sessions
 from app.candles_dhan.settings import CandleSettings
-from app.ops import market_overrides
+from app.ops import candle_progress, market_overrides
 from app.ops.market_overrides import (
     Holiday,
     MarketOverrides,
@@ -199,10 +199,10 @@ def test_no_file_is_a_setting_too(monkeypatch, value):
     assert CandleSettings(_env_file=None).sessions.dashboard is None
 
 
-def test_the_jobs_container_sees_the_copys_folder_alone_and_cannot_write_it():
+def test_the_jobs_container_sees_two_small_folders_of_the_live_data_and_writes_one():
     """Beside the calendar lie the broker's session and the instrument state."""
     block = COMPOSE.read_text().split("\n  candles:\n")[1].split("\nnetworks:")[0]
-    [_, candles, calendar] = re.split(r"\n      - type: bind\n", block)
+    [_, candles, calendar, progress] = re.split(r"\n      - type: bind\n", block)
 
     assert "source: /srv/data/DATA_DOWNLOADER/OHLC\n" in candles
     folder = market_overrides.default_copy_path(Path("LIVE/_state")).parent
@@ -214,3 +214,11 @@ def test_the_jobs_container_sees_the_copys_folder_alone_and_cannot_write_it():
     target = re.search(r"target: (\S+)\n", calendar).group(1)
     assert "read_only: true" in calendar
     assert f"MARKET_CALENDAR_FILE: {target}/{market_overrides.OVERRIDES_FILENAME}\n" in block
+    folder = candle_progress.progress_path(Path("LIVE/_state")).parent
+    source = re.search(r"source: (.+)\n", progress).group(1)
+    assert source.startswith("${MARKET_DATA_PATH")
+    assert source.endswith(f"}}/{folder.relative_to('LIVE')}")
+    target = re.search(r"target: (\S+)\n", progress).group(1)
+    assert "read_only" not in progress.split("tmpfs:")[0]
+    assert f"DHAN_PROGRESS_FILE: {target}/{candle_progress.PROGRESS_FILENAME}\n" in block
+    assert re.search(r"group_add:\n +- \"\$\{APP_GID:-10001\}\"", block)

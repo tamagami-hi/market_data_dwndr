@@ -39,6 +39,7 @@ from app.candles_dhan.instruments import INDEX, Instrument, ListError
 from app.candles_dhan.ist import IST, days_between, ist_day, ist_time
 from app.candles_dhan.order import Phase, Work
 from app.candles_dhan.pace import Pace
+from app.candles_dhan.progress import Progress, State
 from app.candles_dhan.ranks import whose_candles
 from app.candles_dhan.report import as_json, as_text
 from app.candles_dhan.run import Run
@@ -47,7 +48,7 @@ from app.candles_dhan.sessions import ClosedHours
 from app.candles_dhan.settings import CandleSettings
 from app.candles_dhan.store import STATE, Store, StoreError
 from app.candles_dhan.token import TokenKeeper
-from app.candles_dhan.week import last_weeks, together, week_of
+from app.candles_dhan.week import Week, last_weeks, together, week_of
 from app.token_service.client import TokenRequest
 
 logger = logging.getLogger("candles_dhan")
@@ -159,7 +160,11 @@ def _serve(options, settings: CandleSettings, tools: Tools) -> int:
     root = settings.dhan_candles_path
     _check_folder(root)
     request = settings.token_request()
+    progress = Progress(
+        settings.dhan_progress_file, writes_from=settings.dhan_candles_from, clock=tools.clock
+    )
     if request is None:
+        progress.state(State.NO_ACCOUNT)
         tools.say(f"{', '.join(ACCOUNT_NAMES)} are not set: the candle job has nothing to do")
         while not tools.is_stopping():
             tools.wait(3_600)
@@ -168,7 +173,13 @@ def _serve(options, settings: CandleSettings, tools: Tools) -> int:
     tools.say(_from_the_dashboard(settings, ist_day(tools.clock())))
     with asking(root), Store(root) as store:
         builder = _builder(settings, tools, store, root, since=settings.dhan_candles_from)
-        run = _run(settings, tools, store, builder, request)
+
+        def week() -> Week:
+            now = ist_time(tools.clock())
+            return week_of(store, settings.sessions, now, waiting=builder.waiting)
+
+        progress.week = week
+        run = _run(settings, tools, store, builder, request, progress=progress)
         previous = [signal.signal(name, lambda *_: _stop(tools, run)) for name in signal_names]
         service = Service(
             run,
@@ -176,9 +187,8 @@ def _serve(options, settings: CandleSettings, tools: Tools) -> int:
             settings.sessions,
             root / LAST_RUN,
             waiting=lambda: builder.waiting,
-            week=lambda: week_of(
-                store, settings.sessions, ist_time(tools.clock()), waiting=builder.waiting
-            ),
+            week=week,
+            progress=progress,
             clock=tools.clock,
             sleep=tools.wait,
             say=tools.say,
@@ -346,6 +356,7 @@ def _run(
     request: TokenRequest,
     *,
     only: Callable[[Work], Work | None] | None = None,
+    progress: Progress | None = None,
 ) -> Run:
     today, door = ist_day(tools.clock()), _door(settings, tools)
     return Run(
@@ -359,6 +370,7 @@ def _run(
         # Like the token's hold it is for the account: the job and a trial share it.
         watch=BlockWatch(settings.dhan_candles_path / WARNING, tools.clock),
         only=only,
+        progress=progress,
         clock=tools.clock,
         sleep=tools.sleep,
         say=tools.say,
