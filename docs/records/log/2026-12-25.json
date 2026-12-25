@@ -1477,6 +1477,159 @@
       "track": "main",
       "agent": "claude-opus-5-6",
       "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T17:40:31.613Z",
+      "session": "2ea0c0fe-b185-4168-be0d-257ad4d0ec28",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "session_open"
+    },
+    {
+      "at": "2026-12-25T17:40:32.132Z",
+      "session": "a528f400-5842-400d-ab5f-aec7540af8b2",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "session_open"
+    },
+    {
+      "at": "2026-12-25T17:40:47.883Z",
+      "session": "2ea0c0fe-b185-4168-be0d-257ad4d0ec28",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "release_mark"
+    },
+    {
+      "at": "2026-12-25T17:40:48.392Z",
+      "session": "2ea0c0fe-b185-4168-be0d-257ad4d0ec28",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "task_other"
+    },
+    {
+      "at": "2026-12-25T17:40:48.956Z",
+      "session": "a528f400-5842-400d-ab5f-aec7540af8b2",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "handoff_write"
+    },
+    {
+      "at": "2026-12-25T17:40:49.512Z",
+      "session": "a528f400-5842-400d-ab5f-aec7540af8b2",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T17:40:50.090Z",
+      "session": "2ea0c0fe-b185-4168-be0d-257ad4d0ec28",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T20:11:48.736Z",
+      "session": "c55c919e-3568-4325-9196-aca1ae88d8de",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "session_open"
+    },
+    {
+      "at": "2026-12-25T20:13:36.394Z",
+      "session": "c55c919e-3568-4325-9196-aca1ae88d8de",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "task_plan",
+      "target": "C1"
+    },
+    {
+      "at": "2026-12-25T20:13:37.051Z",
+      "session": "c55c919e-3568-4325-9196-aca1ae88d8de",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "task_claim",
+      "target": "C1 / 26 the full speed comes back after a quiet hour"
+    },
+    {
+      "at": "2026-12-25T20:19:01.765Z",
+      "session": "44083cfe-2850-4191-a2e5-68996ca46ece",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "session_open"
+    },
+    {
+      "at": "2026-12-25T20:19:08.060Z",
+      "session": "44083cfe-2850-4191-a2e5-68996ca46ece",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "decision_add",
+      "target": "40-historical / DEC-14"
+    },
+    {
+      "at": "2026-12-25T20:19:09.034Z",
+      "session": "44083cfe-2850-4191-a2e5-68996ca46ece",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T20:23:18.492Z",
+      "session": "c55c919e-3568-4325-9196-aca1ae88d8de",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "review_record",
+      "target": "C1 / 26 the full speed comes back after a quiet hour"
+    },
+    {
+      "at": "2026-12-25T20:23:18.937Z",
+      "session": "c55c919e-3568-4325-9196-aca1ae88d8de",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "handoff_write",
+      "target": "26 the full speed comes back after a quiet hour"
+    },
+    {
+      "at": "2026-12-25T20:23:23.521Z",
+      "session": "c55c919e-3568-4325-9196-aca1ae88d8de",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T22:24:24.394Z",
+      "session": "f51848e5-0782-41fd-bb74-2a326bd8c934",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "session_open"
+    },
+    {
+      "at": "2026-12-25T22:24:27.076Z",
+      "session": "f51848e5-0782-41fd-bb74-2a326bd8c934",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "land_start"
+    },
+    {
+      "at": "2026-12-25T22:30:32.151Z",
+      "session": "commits",
+      "track": "main",
+      "agent": "tally",
+      "verb": "task_land",
+      "target": "C1 / 26 the full speed comes back after a quiet hour, 7d18005 0eb739c b75f5e0"
+    },
+    {
+      "at": "2026-12-25T22:30:40.912Z",
+      "session": "f51848e5-0782-41fd-bb74-2a326bd8c934",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T22:30:44.767Z",
+      "session": "f6d811dd-2d4c-4bd7-9610-ca335c13fe1d",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "session_open"
     }
   ]
 }

@@ -596,6 +596,30 @@
           "landedAt": "2026-12-25T17:36:04.407Z"
         },
         {
+          "id": "26 the full speed comes back after a quiet hour",
+          "track": "dhan-candles",
+          "status": "landed",
+          "commit": "7d18005",
+          "also": [
+            "0eb739c",
+            "b75f5e0"
+          ],
+          "brief": "The operator's yes of 26 December: after a refusal for pace the job asks more slowly, and goes back to 2.5 a second by itself after an hour without a refusal; if Dhan refuses again it slows down again. At most three times a day, so that a real lower limit is not met over and over",
+          "paths": [
+            "backend/app/candles_dhan/pace.py",
+            "backend/app/candles_dhan/asker.py",
+            "backend/tests/test_dhan_pace.py",
+            "docs/40-historical/dhan-candles-plan.md"
+          ],
+          "checked": "tip",
+          "accept": [
+            "one refusal costs an hour at the slower pace, not the day",
+            "against a lower limit than Dhan showed an evening gets no less than with the slower pace all day",
+            "the pace after a warning of a block stays as it was"
+          ],
+          "landedAt": "2026-12-25T22:30:32.151Z"
+        },
+        {
           "id": "11 the close",
           "track": "dhan-candles",
           "status": "planned",
@@ -765,6 +789,10 @@
     {
       "commit": "623d4c1",
       "note": "the release commit of v0.7.0"
+    },
+    {
+      "commit": "7b9f7aa",
+      "note": "the release commit of v0.7.1"
     }
   ]
 }

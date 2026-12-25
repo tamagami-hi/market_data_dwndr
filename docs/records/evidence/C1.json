@@ -462,6 +462,223 @@
         "peak_mb": 94,
         "peak_mb_before_the_fix": 1353
       }
+    },
+    {
+      "id": "2aa9fe54-59ca-4838-95c7-49c0b25961dd",
+      "task": "26 the full speed comes back after a quiet hour",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "kind": "red",
+      "command": [
+        "/home/nethunter07/PROJECTS/market_data_dwndr/backend/.venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_dhan_pace.py"
+      ],
+      "cwd": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/worktrees/dhan-candles/backend",
+      "started": "2026-12-25T20:13:42Z",
+      "seconds": 2,
+      "exit": 1,
+      "log": {
+        "path": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/tally/logs/dhan-candles/20261225T201342Z-2845479-red.log",
+        "sha256": "b0e3edaf95b32a5c7a8d986ec74bab54178c41af2032406b16b92d9eb19604b2",
+        "bytes": 5414
+      },
+      "summary": {
+        "passed": 17,
+        "failed": 6,
+        "ignored": 0
+      },
+      "head": "7b9f7aa7fa6b53caf38d4a9d8683c631d82a039e",
+      "dirty": true
+    },
+    {
+      "id": "fe428cdc-b44a-46be-8af4-5752b0973330",
+      "task": "26 the full speed comes back after a quiet hour",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "kind": "other",
+      "command": [
+        "/home/nethunter07/PROJECTS/market_data_dwndr/backend/.venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_dhan_pace.py"
+      ],
+      "cwd": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/worktrees/dhan-candles/backend",
+      "started": "2026-12-25T20:13:55Z",
+      "seconds": 1,
+      "exit": 1,
+      "log": {
+        "path": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/tally/logs/dhan-candles/20261225T201355Z-2854438-green.log",
+        "sha256": "78fae064535dcd1408c557b0cba8cfad1c149c332b5c04e7854900989db653ed",
+        "bytes": 846
+      },
+      "summary": {
+        "passed": 22,
+        "failed": 1,
+        "ignored": 0
+      },
+      "note": "recorded as other, not green: it exited 1",
+      "head": "7b9f7aa7fa6b53caf38d4a9d8683c631d82a039e",
+      "dirty": true
+    },
+    {
+      "id": "24b2cf95-62ab-47db-b920-93badce6d8ee",
+      "task": "26 the full speed comes back after a quiet hour",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "kind": "red",
+      "command": [
+        "/home/nethunter07/PROJECTS/market_data_dwndr/backend/.venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_dhan_pace.py"
+      ],
+      "cwd": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/worktrees/dhan-candles/backend",
+      "started": "2026-12-25T20:15:04Z",
+      "seconds": 2,
+      "exit": 1,
+      "log": {
+        "path": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/tally/logs/dhan-candles/20261225T201504Z-2886026-red.log",
+        "sha256": "a8d17015a0d2e768043c7022470b4446aba42dc1595d24bfc56140c90c84ecf0",
+        "bytes": 5394
+      },
+      "summary": {
+        "passed": 18,
+        "failed": 6,
+        "ignored": 0
+      },
+      "head": "7b9f7aa7fa6b53caf38d4a9d8683c631d82a039e",
+      "dirty": true
+    },
+    {
+      "id": "027f18a2-a681-4d86-98fd-bfedac97625f",
+      "task": "26 the full speed comes back after a quiet hour",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "kind": "green",
+      "command": [
+        "/home/nethunter07/PROJECTS/market_data_dwndr/backend/.venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_dhan_pace.py"
+      ],
+      "cwd": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/worktrees/dhan-candles/backend",
+      "started": "2026-12-25T20:15:06Z",
+      "seconds": 1,
+      "exit": 0,
+      "log": {
+        "path": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/tally/logs/dhan-candles/20261225T201506Z-2886689-green.log",
+        "sha256": "9e197a03dae6a3a908c5c1ca4bf3da533bf1b865d68307782a71777f254de8d1",
+        "bytes": 99
+      },
+      "summary": {
+        "passed": 24,
+        "failed": 0,
+        "ignored": 0
+      },
+      "head": "7b9f7aa7fa6b53caf38d4a9d8683c631d82a039e",
+      "dirty": true
+    },
+    {
+      "id": "948fd08b-5b3f-4731-ad12-537c95423fa9",
+      "task": "26 the full speed comes back after a quiet hour",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "kind": "red",
+      "command": [
+        "/home/nethunter07/PROJECTS/market_data_dwndr/backend/.venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_dhan_pace.py"
+      ],
+      "cwd": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/worktrees/dhan-candles/backend",
+      "started": "2026-12-25T20:20:33Z",
+      "seconds": 2,
+      "exit": 1,
+      "log": {
+        "path": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/tally/logs/dhan-candles/20261225T202033Z-2983342-red.log",
+        "sha256": "deca55706670fb04bea8ab5e9d012536922a0f3c864c2794097ec18d62a090d2",
+        "bytes": 1046
+      },
+      "summary": {
+        "passed": 26,
+        "failed": 1,
+        "ignored": 0
+      },
+      "head": "b75f5e025a756ad749787d68bd133295574b0166",
+      "dirty": true
+    },
+    {
+      "id": "640317ce-3860-4f66-a2fa-0fff2dbc1da8",
+      "task": "26 the full speed comes back after a quiet hour",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "kind": "green",
+      "command": [
+        "/home/nethunter07/PROJECTS/market_data_dwndr/backend/.venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_dhan_pace.py"
+      ],
+      "cwd": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/worktrees/dhan-candles/backend",
+      "started": "2026-12-25T20:20:43Z",
+      "seconds": 2,
+      "exit": 0,
+      "log": {
+        "path": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/tally/logs/dhan-candles/20261225T202043Z-2986710-green.log",
+        "sha256": "0ac8bffce95153a83bc79b238c2231b3516d826b3104bbebef11469d40b78230",
+        "bytes": 99
+      },
+      "summary": {
+        "passed": 27,
+        "failed": 0,
+        "ignored": 0
+      },
+      "head": "b75f5e025a756ad749787d68bd133295574b0166",
+      "dirty": true
+    },
+    {
+      "id": "24be1df1-af32-4957-b994-0ea35b3bab69",
+      "task": "26 the full speed comes back after a quiet hour",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "kind": "green",
+      "command": [
+        "/home/nethunter07/PROJECTS/market_data_dwndr/backend/.venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_dhan_pace.py",
+        "tests/test_dhan_run.py",
+        "tests/test_dhan_hours.py",
+        "tests/test_dhan_week.py",
+        "tests/test_dhan_beyond.py",
+        "tests/test_dhan_dashboard.py",
+        "tests/test_dhan_service.py"
+      ],
+      "cwd": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/worktrees/dhan-candles/backend",
+      "started": "2026-12-25T20:20:56Z",
+      "seconds": 5,
+      "exit": 0,
+      "log": {
+        "path": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/tally/logs/dhan-candles/20261225T202056Z-2989802-green.log",
+        "sha256": "40cf504f004e4fcb0ef8f73ba179c081850880e8ef12bc1d4cbafa8448500edf",
+        "bytes": 260
+      },
+      "summary": {
+        "passed": 215,
+        "failed": 0,
+        "ignored": 0
+      },
+      "head": "b75f5e025a756ad749787d68bd133295574b0166",
+      "dirty": true
     }
   ]
 }

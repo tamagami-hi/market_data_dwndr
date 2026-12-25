@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "nextId": 18,
+  "nextId": 19,
   "reviews": [
     {
       "id": "review-1",
@@ -327,6 +327,31 @@
         "agent": "claude-opus-5-6"
       },
       "at": "2026-12-25T17:37:42.471Z"
+    },
+    {
+      "id": "review-18",
+      "milestone": "C1",
+      "task": "26 the full speed comes back after a quiet hour",
+      "track": "dhan-candles",
+      "commit": "0eb739c",
+      "reviewer": "claude, ecc:python-reviewer",
+      "verdict": "land",
+      "blocking": 0,
+      "findings": {
+        "medium": 1,
+        "low": 6
+      },
+      "summary": "Two rounds, nothing blocks. Round 1 on b75f5e0: two test gaps, two sentences of the plan, an older midnight case; taken up in 0eb739c. Round 2 on 0eb739c, 200,000 random sequences: one very unlikely case that errs on the slow side, left; one sentence of the plan, corrected in 7d18005 (documents only).",
+      "report": {
+        "path": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/worktrees/dhan-candles/.temp/dhan-candles/recover/review.md",
+        "sha256": "e95b8bd391cc0a2e908e12e02b01051f8b90f38af75cde0c278f4f93b9c85e95",
+        "bytes": 971
+      },
+      "by": {
+        "track": "dhan-candles",
+        "agent": "claude-opus-5-6"
+      },
+      "at": "2026-12-25T20:23:18.443Z"
     }
   ]
 }

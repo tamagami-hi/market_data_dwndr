@@ -77,6 +77,17 @@
         "agent": "claude-opus-5-6"
       },
       "notes": "The operator sets the candle job's requests a day on the Downloader page, 60,000 to 120,000, at first 100,000; over 100,000 one request goes first. Live on beonedge since 25 December 2026, 22:17."
+    },
+    {
+      "version": "0.7.1",
+      "commit": "7b9f7aa",
+      "at": "2026-12-25T17:40:47.843Z",
+      "by": {
+        "session": "2ea0c0fe-b185-4168-be0d-257ad4d0ec28",
+        "track": "main",
+        "agent": "claude-opus-5-6"
+      },
+      "notes": "On days without a market the candle job rests from 07:30 until the token at 08:31:37, while the operator logs in. Live on beonedge since 25 December 2026, 23:09."
     }
   ]
 }
