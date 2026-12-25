@@ -7,11 +7,12 @@ import json
 import pytest
 from dhan_world import at
 from test_dhan_cli import MON, Bench, _apart, account  # noqa: F401 - fixtures
-from test_dhan_run import EVENING
+from test_dhan_run import EVENING, TUE
 from test_dhan_run import Bench as RunBench
 
 from app.api.candles import Progress as Known
 from app.candles_dhan import progress as module
+from app.candles_dhan.client import Reply
 from app.candles_dhan.order import Phase
 from app.candles_dhan.progress import Progress, State
 from app.candles_dhan.week import Week
@@ -189,3 +190,127 @@ def test_a_store_without_a_list_has_no_week(tmp_path):
     progress.state(State.WAITING)
 
     assert json.loads((tmp_path / "p.json").read_text())["week"] is None
+
+
+# --- a restart in the middle of an evening ------------------------------------------------------
+
+
+def _steps(progress) -> dict[str, tuple[int, int, int]]:
+    progress.write()
+    picture = json.loads(progress._path.read_text())
+    return {s["step"]: (s["done"], s["of"], s["with_candles"]) for s in picture["steps"]}
+
+
+def _stopped_after(bench, count):
+    """The container is stopped once so many questions were answered."""
+    asked = len(bench.dhan.asked)
+
+    def stop(ask, token):
+        if len(bench.dhan.asked) - asked > count:
+            bench.run.stop()
+
+    bench.dhan.before = stop
+    return bench.run.once()
+
+
+def _restarted(bench, tmp_path):
+    """The same store, and nothing left of what the job had in its head."""
+    before, bench.dhan.before = bench.run, lambda ask, token: None
+    bench.run = bench.new_run()
+    bench.run.progress = Progress(tmp_path / "progress.json", clock=bench.clock)
+    assert bench.run.progress is not before.progress
+    return bench.run
+
+
+def test_after_a_restart_the_evening_goes_on_from_where_it_was(tmp_path):
+    whole = _run(tmp_path / "whole")
+    whole.run.progress._path = tmp_path / "whole.json"
+    whole.run.once()
+    at_once = _steps(whole.run.progress)
+    whole.store.close()
+
+    bench = _run(tmp_path / "cut")
+    bench.run.progress._path = tmp_path / "progress.json"
+    assert "asked to stop" in _stopped_after(bench, 7).stopped
+    held = sum(one.to is not None for one in bench.store.held_all().values())
+    assert held >= 7
+
+    run, first = _restarted(bench, tmp_path), []
+    plan = run.progress.plan
+
+    def note(*given):
+        plan(*given)
+        first.append(_steps(run.progress))
+
+    run.progress.plan = note
+    run.once()
+    bench.store.close()
+
+    # What was held before the restart is counted at once, and the sums are those of a whole run.
+    assert sum(done for done, _, _ in first[0].values()) >= held
+    assert {name: of for name, (_, of, _) in first[0].items()}.items() <= {
+        name: of for name, (_, of, _) in at_once.items()
+    }.items()
+    assert _steps(run.progress) == at_once
+
+
+def test_a_restart_after_everything_was_asked_shows_it_as_done(tmp_path):
+    bench = _run(tmp_path)
+    bench.run.once()
+    before = _steps(bench.run.progress)
+
+    run = _restarted(bench, tmp_path)
+    run.once()
+    bench.store.close()
+
+    after = _steps(run.progress)
+    for step in ("index spots", "expiring today", "futures", "cash stocks"):
+        assert after[step] == before[step] and before[step][0] > 0
+    assert all(done == of for done, of, _ in after.values())
+    assert sum(done for done, _, _ in after.values()) > 5
+
+
+def test_what_failed_is_not_counted_as_done_by_a_restart(tmp_path):
+    bench = _run(tmp_path)
+    bench.dhan.before = lambda ask, token: (
+        Reply("not what was asked for") if ask.instrument.security_id == 2885 else None
+    )
+    bench.run.once()
+
+    run, first = _restarted(bench, tmp_path), []
+    plan = run.progress.plan
+    run.progress.plan = lambda *given: (plan(*given), first.append(_steps(run.progress)))
+    run.once()
+    bench.store.close()
+
+    assert first[0]["cash stocks"] == (0, 1, 0)
+
+
+def test_mcx_of_the_day_before_is_not_counted_for_this_evening(tmp_path):
+    """At 16:00 MCX's last closed day is Monday's. Tuesday's is asked near midnight."""
+    bench = _run(tmp_path)
+    bench.run.once()
+    assert bench.held("MCX_COMM", 300) == MON
+
+    run = _restarted(bench, tmp_path)
+    run.once()
+    assert "MCX" not in _steps(run.progress)
+
+    bench.clock.now = at(TUE, "23:57")
+    run.once()
+    bench.store.close()
+    assert _steps(run.progress)["MCX"] == (1, 1, 1)
+
+
+def test_a_count_that_fails_costs_the_count_alone(tmp_path, monkeypatch, caplog):
+    def fails(*_, **__):
+        raise RuntimeError("no such table")
+
+    monkeypatch.setattr("app.candles_dhan.run.done_already", fails)
+    bench = _run(tmp_path)
+
+    report = bench.run.once()
+    bench.store.close()
+
+    assert report.stopped is None and report.asked > 5
+    assert _steps(bench.run.progress)["cash stocks"] == (1, 1, 1)

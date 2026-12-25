@@ -29,7 +29,7 @@ from app.candles_dhan.asker import (
 )
 from app.candles_dhan.blockwatch import BlockWatch
 from app.candles_dhan.client import INTRADAY
-from app.candles_dhan.due import due_works, lost_contracts
+from app.candles_dhan.due import done_already, due_works, lost_contracts
 from app.candles_dhan.fallback import ask_unserved
 from app.candles_dhan.gaps import ask_gaps, live_futures
 from app.candles_dhan.instruments import (
@@ -175,7 +175,7 @@ class Run:
             whole = self._ask_first(session)
             fallen_back = False
             works = self._works(now)
-            self.progress.plan(works)
+            self.progress.plan(works, self._done_already(now))
             for work in works:
                 self._end_if_a_day_closed(session, mcx_day)
                 if not fallen_back and work.phase not in _BEFORE_THE_FALLBACK:
@@ -236,6 +236,14 @@ class Run:
     def _works(self, now: datetime) -> list[Work]:
         works = due_works(self.store, self.sessions, now, early_done=self._early_done)
         return [narrowed for work in works if (narrowed := self._only(work)) is not None]
+
+    def _done_already(self, now: datetime) -> dict[Phase, tuple[int, int]]:
+        """For the dashboard alone, so whatever goes wrong here costs no night."""
+        try:
+            return done_already(self.store, self.sessions, now, self._only)
+        except Exception:  # noqa: BLE001 - the picture then goes on from what it knows
+            logger.exception("what is done already could not be counted")
+            return {}
 
     def _learn_list(self, now: datetime) -> None:
         """Fetch the day's list, and once more after four: contracts are added each day."""

@@ -115,15 +115,28 @@ class Progress:
             self._steps = {}
         self._session, self._mcx_day = session, mcx_day
 
-    def plan(self, works: Iterable[Work]) -> None:
-        """What is left to ask, by phase: a phase's sum is what is done and what is left."""
+    def plan(
+        self, works: Iterable[Work], done: Mapping[Phase, tuple[int, int]] | None = None
+    ) -> None:
+        """What is left to ask, by phase: a phase's sum is what is done and what is left.
+
+        ``done``: by phase, how many are done and how many of these have candles, as the store
+        has it. That goes before the count of this process, which a restart begins anew. The
+        phases it does not name are only known here."""
         left: dict[Phase, int] = {}
         for work in works:
             left[work.phase] = left.get(work.phase, 0) + len(work.items)
+        known = {
+            **self._steps,
+            **{
+                phase: Step(done=count, with_candles=with_candles)
+                for phase, (count, with_candles) in (done or {}).items()
+            },
+        }
         self._steps = {
             phase: replace(step, of=step.done + left.get(phase, 0))
             for phase in Phase
-            if (step := self._steps.get(phase, Step())).done or left.get(phase)
+            if (step := known.get(phase, Step())).done or left.get(phase)
         }
 
     def begin(self, phase: Phase, title: str, of: int) -> None:

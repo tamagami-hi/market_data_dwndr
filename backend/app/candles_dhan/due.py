@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 
 from app.candles_dhan.catalogue import key_of
 from app.candles_dhan.instruments import INDEX, MCX_SEGMENT, Instrument
 from app.candles_dhan.names import index_names
-from app.candles_dhan.order import Work, plan
+from app.candles_dhan.order import Phase, Work, plan
 from app.candles_dhan.sessions import MCX_OVER, OPENS, Sessions
-from app.candles_dhan.store import GIVEN_UP_AFTER, Store
+from app.candles_dhan.store import GIVEN_UP_AFTER, NOTHING, Store
 
 # How long a contract that expired unheld is still asked for.
 LATE_DAYS = 7
@@ -24,10 +25,7 @@ def due_works(
     today = now.date()
     is_mcx_evening = sessions.is_mcx_day(today) and OPENS <= now.time() < MCX_OVER
     return plan(
-        [
-            *(i for i in store.instruments(session) if i.segment != MCX_SEGMENT and is_named(i)),
-            *(i for i in store.instruments(mcx_day) if i.segment == MCX_SEGMENT),
-        ],
+        _listed(store, session, mcx_day),
         store.held_all(),
         session=session,
         mcx_day=mcx_day,
@@ -35,6 +33,48 @@ def due_works(
         finish=sessions.is_before_a_break(session),
         late=late_contracts(store, session, mcx_day),
     )
+
+
+def done_already(
+    store: Store,
+    sessions: Sessions,
+    now: datetime,
+    only: Callable[[Work], Work | None] = lambda work: work,
+) -> dict[Phase, tuple[int, int]]:
+    """By phase, how many instruments are held to the evening's day already, and how many of
+    them ever had a candle. It is read from the store, so a restart does not forget it.
+
+    MCX's day of an evening is over near midnight. Until then what is held of MCX is the day
+    before, which is no part of this evening.
+    """
+    session, mcx_day = sessions.last_closed(now), sessions.last_mcx_closed(now)
+    everything = plan(
+        _listed(store, session, mcx_day),
+        {},
+        session=session,
+        mcx_day=mcx_day,
+        evening_of=None,
+        finish=True,
+    )
+    held = store.held_all()
+    found: dict[Phase, tuple[int, int]] = {}
+    for work in everything:
+        narrowed = only(work)
+        if narrowed is None or work.through < session:
+            continue
+        known = [held.get(key_of(item), NOTHING) for item in narrowed.items]
+        there = [one for one in known if one.to is not None and one.to >= work.through]
+        done, with_candles = found.get(work.phase, (0, 0))
+        traded = sum(one.last_day is not None for one in there)
+        found[work.phase] = done + len(there), with_candles + traded
+    return found
+
+
+def _listed(store: Store, session: date, mcx_day: date) -> list[Instrument]:
+    return [
+        *(i for i in store.instruments(session) if i.segment != MCX_SEGMENT and is_named(i)),
+        *(i for i in store.instruments(mcx_day) if i.segment == MCX_SEGMENT),
+    ]
 
 
 def is_named(item: Instrument) -> bool:

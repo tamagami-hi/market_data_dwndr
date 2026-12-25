@@ -39,6 +39,9 @@ Design decisions and notable changes. Newest first.
 - Until `DHAN_CANDLES_FROM` each night's files are also made in a side folder and compared with
   FYERS' files of the day; a short report a night says how far the prices are apart and what
   is in the way of the handover ([[dhan-candles-plan]], section 6).
+- After v0.6.0: how far the evening is, on "Dhan Candles" and "Downloader", is counted from the
+  job's store at the start of each run and no longer from the process alone, so a restart does
+  not send it back to zero.
 
 ## 2026-12-25 — After the candle job's trial
 - The trial passed and the job was switched on ([[dhan-candles-trial-2026-12-25]]).
