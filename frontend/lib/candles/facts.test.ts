@@ -1,7 +1,14 @@
 import { expect, test } from "vitest";
 
 import type { JobToken } from "@/lib/candles/api";
-import { dayFilesFact, downloadFact, timeLeftFact, tokenFact, validUntilFact } from "@/lib/candles/facts";
+import {
+  dayFilesFact,
+  downloadFact,
+  restartLine,
+  timeLeftFact,
+  tokenFact,
+  validUntilFact,
+} from "@/lib/candles/facts";
 import { at, candlesStatus as status, HELD, NO_MARKET, step } from "@/test/fixtures/candles";
 
 const WAITING: JobToken = {
@@ -104,4 +111,15 @@ test("without a download the time left says what it waits for", () => {
   expect(timeLeftFact(status({ steps, state: "quiet", pause: "morning" })).detail).toBe("goes on at 08:31:37");
   expect(timeLeftFact(status({ state: "waiting" })).detail).toBe("nothing is left");
   expect(timeLeftFact(status({ steps, token: WAITING })).detail).toBe("shown while it downloads");
+});
+
+test("a restart that nobody asked for is told in one line, the latest by name", () => {
+  const latest = "25 Dec, 18:02, while it asked for cash stocks";
+  const restarts = (count: number) =>
+    status({ troubles: [{ kind: "restarts", count, names: [latest, "25 Dec, 17:54, while it waited"].slice(0, count) }] });
+
+  expect(restartLine(status({}).progress!)).toBeNull();
+  expect(restartLine(status({ troubles: [{ kind: "lost", count: 1, names: ["x"] }] }).progress!)).toBeNull();
+  expect(restartLine(restarts(1).progress!)).toBe(`The job restarted by itself: ${latest}.`);
+  expect(restartLine(restarts(2).progress!)).toBe(`The job restarted by itself 2 times. The latest: ${latest}.`);
 });

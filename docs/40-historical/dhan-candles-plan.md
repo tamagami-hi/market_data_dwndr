@@ -244,6 +244,7 @@ The README there was written on 11 December for FYERS alone. These lines are for
 | Secrets | the token URL and the four `DHAN_` values, by name | it is not handed the backend's `.env` |
 | Ports | none; a network of its own | the deploy's health gate looks at the backend and frontend alone, and the job cannot reach the backend's API |
 | Progress | a small file every five seconds in `MARKET_DATA/_candles`, read by the backend for `GET /api/candles` and the dashboard's page "Dhan Candles" | the live capture's container gets no new mount, and nothing is decided from that file |
+| Restarts | at its start the job reads its own last status: if that does not say "stopped" and no mark `asked-to-stop` lies beside it, the restart is told on both pages for three days | a job ended for its memory can say nothing itself. A crash before Python has loaded the job is not seen this way; the page then says "stopped" or "no sign of life" |
 | Start | with `compose up`, after the backend is healthy | the backend has made the calendar's folder by then; made by Docker it would be root's, and the backend could not write into it |
 | Disk | it stops below 20 GB free | the disk is the archive's too |
 

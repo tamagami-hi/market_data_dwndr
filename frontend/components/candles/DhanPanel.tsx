@@ -6,7 +6,7 @@ import { Panel } from "@/components/ui/Panel";
 import { StateMessage } from "@/components/ui/StateMessage";
 import type { CandlesPoll } from "@/hooks/useCandlesStatus";
 import type { CandleProgress, CandlesStatus } from "@/lib/candles/api";
-import { dayFilesFact, downloadFact, tokenFact, validUntilFact } from "@/lib/candles/facts";
+import { dayFilesFact, downloadFact, restartLine, tokenFact, validUntilFact } from "@/lib/candles/facts";
 import { headline } from "@/lib/candles/view";
 import { minuteClock } from "@/lib/candles/words";
 
@@ -66,6 +66,7 @@ function DhanFacts({
   hasFailed: boolean;
 }) {
   const facts = [tokenFact(status), validUntilFact(status), downloadFact(status), dayFilesFact(progress)];
+  const restarts = restartLine(progress);
   return (
     <>
       <div className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -75,6 +76,7 @@ function DhanFacts({
       </div>
       <div className="space-y-2 border-t border-border p-3">
         <HoursStrip hours={progress.hours} nowMs={status.now_ms} isRunning={status.is_alive} width="wide" />
+        {restarts && <p className="text-xs text-warning">{restarts}</p>}
         {hasFailed && (
           <p role="status" className="text-xs text-warning">
             The last request failed, so this is the last answer. This page tries again every few seconds.

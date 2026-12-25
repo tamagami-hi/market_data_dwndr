@@ -46,6 +46,7 @@ from app.candles_dhan.pace import Pace
 from app.candles_dhan.progress import Progress, State
 from app.candles_dhan.ranks import whose_candles
 from app.candles_dhan.report import as_json, as_text
+from app.candles_dhan.restarts import note_asked, restarts_at_start, words
 from app.candles_dhan.run import Run
 from app.candles_dhan.service import Service
 from app.candles_dhan.sessions import ClosedHours
@@ -184,9 +185,13 @@ def _serve(options, settings: CandleSettings, tools: Tools) -> int:
         while not tools.is_stopping():
             tools.wait(3_600)
         return OK
-    signal_names = (signal.SIGTERM, signal.SIGINT)
     tools.say(_from_the_dashboard(settings, ist_day(tools.clock())))
-    with asking(root), Store(root) as store:
+    with (
+        asking(root),
+        _hearing_a_stop(settings.dhan_progress_file, tools) as runs,
+        Store(root) as store,
+    ):
+        _tell_restarts(settings, progress, tools)
         builder = _builder(settings, tools, store, root, since=settings.dhan_candles_from)
 
         def week() -> Week:
@@ -195,7 +200,7 @@ def _serve(options, settings: CandleSettings, tools: Tools) -> int:
 
         progress.week = week
         run = _run(settings, tools, store, builder, request, progress=progress)
-        previous = [signal.signal(name, lambda *_: _stop(tools, run)) for name in signal_names]
+        runs.append(run)
         watch = tools.watch(settings, tools)
         service = Service(
             run,
@@ -214,8 +219,6 @@ def _serve(options, settings: CandleSettings, tools: Tools) -> int:
             service.forever(tools.is_stopping)
         finally:
             watch.end()
-            for name, handler in zip(signal_names, previous, strict=True):
-                signal.signal(name, handler)
     return OK
 
 
@@ -494,9 +497,34 @@ def _copy_index(root: Path, into: Path) -> None:
         copy.execute("DELETE FROM answer")
 
 
-def _stop(tools: Tools, run: Run) -> None:
-    run.stop()
-    tools.stop.set()
+def _tell_restarts(settings: CandleSettings, progress: Progress, tools: Tools) -> None:
+    """Whether the job's last end was one that nobody asked for."""
+    now = tools.clock()
+    progress.restarts = restarts_at_start(settings.dhan_progress_file, now)
+    if progress.restarts and progress.restarts[0].at_ms == int(now * 1_000):
+        tools.say(f"started again by itself: {words(progress.restarts[0])}")
+    # At once: until then the last picture may say "stopped", and hide an end from here on.
+    progress.state(State.WAITING, "it is starting")
+
+
+@contextmanager
+def _hearing_a_stop(picture: Path | None, tools: Tools) -> Iterator[list[Run]]:
+    """From here on a signal stops the job in order. A run that is put into the list ends
+    after the question in hand."""
+    runs: list[Run] = []
+
+    def stop(*_) -> None:
+        note_asked(picture)
+        tools.stop.set()
+        for run in runs:
+            run.stop()
+
+    previous = {name: signal.signal(name, stop) for name in (signal.SIGTERM, signal.SIGINT)}
+    try:
+        yield runs
+    finally:
+        for name, handler in previous.items():
+            signal.signal(name, handler)
 
 
 def _settings() -> CandleSettings:

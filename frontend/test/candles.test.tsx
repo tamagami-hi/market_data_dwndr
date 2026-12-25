@@ -170,7 +170,7 @@ test("an evening without a plan, a week or trouble has words for it", async () =
   expect(await screen.findByText("Everything that is due is downloaded")).toBeInTheDocument();
   expect(screen.getByText(/The plan is made when/)).toBeInTheDocument();
   expect(screen.getByText(/Nothing since the job was started/)).toBeInTheDocument();
-  expect(screen.getByText(/no loss and no failure/)).toBeInTheDocument();
+  expect(screen.getByText(/no loss, no failure and no restart/)).toBeInTheDocument();
   expect(screen.getByText(/writes day files from 4 Jan 2027 on/)).toBeInTheDocument();
 });
 

@@ -83,7 +83,13 @@ In order: lock → release folder → backup tree → disk space → versions �
 cd /srv/dev_stack/DATA_DOWNLOADER && DD_VERSION=$(jq -r .version version.json) docker compose -p data-downloader up -d --no-deps candles
 ```
 
-**The dashboard's page "Dhan Candles"** shows what it is doing now. On the server:
+**The dashboard's page "Dhan Candles"** shows what it is doing now. For three days it also says when the job restarted by itself, for example because it ran out of memory; a deploy or `docker restart` is not told. The reason is in the server's journal:
+
+```bash
+journalctl --since today | grep -E "Memory cgroup out of memory|candles"
+```
+
+On the server:
 
 **See what it did,** whether the week is complete (what was due, what is held, what is missing and why), and which holidays and special sessions it has from the dashboard:
 

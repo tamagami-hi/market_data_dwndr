@@ -49,6 +49,9 @@ Design decisions and notable changes. Newest first.
   the way of the handover too, highs and lows are judged by how far apart they are, and a last
   price is no longer held against Dhan where Dhan counted the later trades. Chains that one
   side cannot have are named once and are no fault.
+- After v0.6.1: "Downloader" and "Dhan Candles" say for three days when the candle job restarted
+  by itself, and what it was doing. Before, only the server's journal knew. A stop that was asked
+  for, by a deploy or by the server going down in order, leaves a mark and is not told.
 
 ## 2026-12-25 — After the candle job's trial
 - The trial passed and the job was switched on ([[dhan-candles-trial-2026-12-25]]).

@@ -13,9 +13,9 @@ const TONE_CLASS = {
 
 export function TroublesPanel({ troubles }: { troubles: CandleTrouble[] }) {
   return (
-    <Panel title="Needs a look" subtitle="counted at the end of a run" className="panel-compact">
+    <Panel title="Needs a look" subtitle="losses are counted at the end of a run" className="panel-compact">
       {troubles.length === 0 ? (
-        <p className="p-3 text-sm text-secondary">Nothing so far: no loss and no failure reported.</p>
+        <p className="p-3 text-sm text-secondary">Nothing so far: no loss, no failure and no restart by itself.</p>
       ) : (
         <ul className="divide-y divide-border">
           {troubles.map((trouble) => (

@@ -141,6 +141,9 @@ def test_the_service_says_what_it_waits_for_and_that_it_stopped(tmp_path, monkey
 
     assert bench.run("serve") == 0
 
+    # The first word is said before anything else is done.
+    first = seen.pop(0)
+    assert (first["state"], first["why"]) == ("waiting", "it is starting")
     states = [picture["state"] for picture in seen]
     assert states[0] == "quiet"
     assert seen[0]["until_ms"] == at(MON, "16:00") * 1_000
@@ -152,6 +155,22 @@ def test_the_service_says_what_it_waits_for_and_that_it_stopped(tmp_path, monkey
     assert waiting["writes_from"] == str(MON)
     text = json.dumps(seen)
     assert "cf-secret" not in text and "1100000001" not in text
+
+
+@pytest.mark.usefixtures("account")
+def test_the_week_is_there_from_the_first_picture_that_can_have_it(tmp_path, monkeypatch, seen):
+    """In the market's hours one picture is written, and then nothing for hours."""
+    monkeypatch.setenv("DHAN_PROGRESS_FILE", str(tmp_path / "progress.json"))
+    for now in (at(MON, "16:05"), at(TUE, "10:00")):
+        bench = Bench(now)
+        rounds = iter([False, True])
+        bench.tools.stopping = lambda rounds=rounds: next(rounds)
+        seen.clear()
+        assert bench.run("serve") == 0
+
+    [starting, quiet, *_] = seen
+    assert (starting["state"], quiet["state"]) == ("waiting", "quiet")
+    assert starting["week"] is None and quiet["week"]["held"] > 0
 
 
 def test_without_an_account_it_says_that(tmp_path, monkeypatch, seen):

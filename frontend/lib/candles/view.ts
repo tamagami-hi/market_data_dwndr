@@ -25,7 +25,11 @@ const STEP_NAMES: Record<string, string> = {
   [REST_STEP]: "All other expiries",
 };
 
+/** The kind of trouble that names the restarts nobody asked for, the latest first. */
+export const RESTARTS = "restarts";
+
 const TROUBLE_NAMES: Record<string, { title: string; severity: Severity }> = {
+  [RESTARTS]: { title: "Restarted by itself", severity: "warning" },
   lost: { title: "Lost for good", severity: "danger" },
   unserved: { title: "Not served by Dhan on the last evening", severity: "warning" },
   silent: { title: "Expired without a candle on the last day, asked again", severity: "warning" },
@@ -33,6 +37,9 @@ const TROUBLE_NAMES: Record<string, { title: string; severity: Severity }> = {
   lacking: { title: "Files written without a contract that did not answer", severity: "warning" },
   notes: { title: "Notes", severity: "neutral" },
 };
+
+/** These are worth a look, and nothing is left undone because of them. */
+const NOTHING_LEFT = new Set(["notes", RESTARTS]);
 
 export function stepName(step: string): string {
   return STEP_NAMES[step] ?? step;
@@ -123,7 +130,7 @@ function sleeping(progress: CandleProgress, nowMs: number, words = "It goes on")
 /** Whether anything the evening's day files need is still missing, or something went wrong. */
 export function hasLeftovers(progress: CandleProgress): boolean {
   const { needed } = eveningSums(progress.steps);
-  return needed.done < needed.of || progress.troubles.some((one) => one.kind !== "notes");
+  return needed.done < needed.of || progress.troubles.some((one) => !NOTHING_LEFT.has(one.kind));
 }
 
 function tokenLine(progress: CandleProgress, nowMs: number): Headline {

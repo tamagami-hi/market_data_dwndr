@@ -7,6 +7,7 @@ import {
   headline,
   isDownloading,
   percent,
+  RESTARTS,
   roughly,
   sumAtWork,
   timeLeft,
@@ -129,4 +130,12 @@ export function timeLeftFact(status: CandlesStatus): Fact {
   const what = atWork.isNeeded ? "for the day files" : "for the other expiries";
   const how = pauseIn !== null && left > pauseIn ? "pauses not counted" : "at this speed";
   return { label, value: roughly(left), detail: `${what}, ${how}`, severity: "neutral" };
+}
+
+/** The restarts that nobody asked for, in one line; the Dhan Candles page names them all. */
+export function restartLine({ troubles }: CandleProgress): string | null {
+  const found = troubles.find((one) => one.kind === RESTARTS);
+  if (!found || found.names.length === 0) return null;
+  const often = found.count === 1 ? ":" : ` ${formatIndianNumber(found.count, 0)} times. The latest:`;
+  return `The job restarted by itself${often} ${found.names[0]}.`;
 }

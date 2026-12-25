@@ -128,6 +128,21 @@ describe("the download pages", () => {
     }
   });
 
+  it("a restart that nobody asked for is told on both pages", async () => {
+    const names = ["25 Dec, 18:02, while it asked for cash stocks", "25 Dec, 17:54, while it asked for cash stocks"];
+    const answer = candlesAnswer({ troubles: [{ kind: "restarts", count: 2, names }] });
+    for (const width of [390, 1540]) {
+      for (const [path, expected] of [["/login", `by itself 2 times. The latest: ${names[0]}`], ["/candles", names[1]]]) {
+        const page = await openPage(path, width, answer, expected);
+        try {
+          assert.deepEqual(await page.evaluate(unevenness), [], `${path} at ${width}px`);
+        } finally {
+          await page.close();
+        }
+      }
+    }
+  });
+
   it("a day without a market shows no pause", async () => {
     const answer = candlesAnswer({ hours: HOLIDAY_HOURS });
     const page = await openPage("/login", 1540, answer, "No market today: the download runs all day");

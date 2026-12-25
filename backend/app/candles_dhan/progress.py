@@ -20,6 +20,7 @@ from pathlib import Path
 
 from app import __version__
 from app.candles_dhan.order import Phase, Work
+from app.candles_dhan.restarts import Restart, still_told, words
 from app.candles_dhan.week import Week
 from app.candles_dhan.week import as_json as week_json
 
@@ -74,11 +75,13 @@ class Progress:
     ) -> None:
         """Without a ``path`` it keeps count and writes nothing."""
         # Brought by who knows: the week's count, the requests sent, and what went wrong.
-        self.week: Callable[[], Week | None] = lambda: None
+        self.week: Callable[[], Week | None] | None = None
         self.requests: Callable[[], Mapping[str, float]] = dict
         self.troubles: Callable[[], Mapping[str, Iterable[str]]] = dict
         self.token: Callable[[], Mapping[str, object] | None] = lambda: None
         self.hours: Callable[[], Mapping[str, object] | None] = lambda: None
+        # The starts of the last days that nobody asked for. The next start reads them here.
+        self.restarts: tuple[Restart, ...] = ()
         self._path = path
         self._writes_from = writes_from
         self._clock = clock
@@ -193,10 +196,15 @@ class Progress:
             self._could_write = True
 
     def _picture(self, now: float) -> dict:
-        if now - self._week_at >= WEEK_EVERY_SECONDS or self._state is State.WAITING:
+        is_time = now - self._week_at >= WEEK_EVERY_SECONDS or self._state is State.WAITING
+        if self.week is not None and is_time:
             self._week_at = now
             self._week = self._counted_week()
-        troubles = {name: list(some) for name, some in self.troubles().items()}
+        restarts = still_told(self.restarts, now)
+        troubles = {
+            "restarts": [words(one) for one in restarts],
+            **{name: list(some) for name, some in self.troubles().items()},
+        }
         return {
             "schema": SCHEMA,
             "version": __version__,
@@ -217,6 +225,7 @@ class Progress:
                 if phase in self._steps
             ],
             "recent": list(self._recent),
+            "restarts": [asdict(one) for one in restarts],
             "requests": dict(self.requests()),
             "week": self._week,
             "troubles": [

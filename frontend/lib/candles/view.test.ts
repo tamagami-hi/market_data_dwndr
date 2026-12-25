@@ -71,6 +71,9 @@ test("a run that left something is not called complete", () => {
     status({ state: "waiting", until_ms, troubles: [{ kind: "failed", count: 1, names: ["x"] }] }),
   );
   const noted = headline(status({ state: "waiting", until_ms, troubles: [{ kind: "notes", count: 1, names: ["x"] }] }));
+  const restarted = status({ state: "waiting", until_ms, troubles: [{ kind: "restarts", count: 1, names: ["x"] }] });
+  // It went on from where it was: nothing is left because of it.
+  expect(headline(restarted).label).toBe("everything downloaded");
   expect(short.label).toBe("run over");
   expect(failed.severity).toBe("warning");
   expect(noted.label).toBe("everything downloaded");
@@ -150,6 +153,10 @@ test("what is missing comes largest first", () => {
 
 test("a kind of trouble this page does not know is still shown", () => {
   expect(troubleName({ kind: "lost", count: 1, names: [] }).severity).toBe("danger");
+  expect(troubleName({ kind: "restarts", count: 1, names: [] })).toEqual({
+    title: "Restarted by itself",
+    severity: "warning",
+  });
   expect(troubleName({ kind: "meteor", count: 1, names: [] })).toEqual({ title: "meteor", severity: "warning" });
 });
 
