@@ -37,6 +37,8 @@ Design decisions and notable changes. Newest first.
   The refusals of one hour slow it once, no longer each time.
 - Every evening it asks each live future for the days that are in no file yet. From
   `DHAN_CANDLES_FROM` on it adds them to FYERS' files, whose header then says `fyers+dhan`.
+- The dashboard has a page "Dhan Candles": what the job downloads now, how far the evening
+  and the week are, and what needs a look.
 - Its test of whose candles a live future holds no longer takes a thin contract for a copy.
 - Four unused items were removed ([[cleanup-candidates-2026-12-25]]).
 

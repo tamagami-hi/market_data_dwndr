@@ -16,6 +16,7 @@ const CASES = [
   ["/monitor", "monitor-mobile", 393, 852],
   ["/option-chain", "option-chain-mobile", 393, 852],
   ["/stocks", "stocks-desktop", 1440, 900],
+  ["/candles", "candles-mobile", 393, 852],
   ["/login", "downloader-mobile", 393, 852],
 ];
 const isUpdating = process.env.UPDATE_VISUAL_BASELINES === "1";

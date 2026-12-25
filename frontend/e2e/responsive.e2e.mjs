@@ -19,7 +19,7 @@ const VIEWPORTS = [
   [2400, 1350],
   [3200, 1800],
 ];
-const ROUTES = ["/", "/monitor", "/option-chain", "/stocks", "/login"];
+const ROUTES = ["/", "/monitor", "/option-chain", "/stocks", "/candles", "/login"];
 // Capture artifacts the monitor mock publishes. The dashboard must render whatever it
 // is sent, so the counts below are derived from this list rather than hardcoded.
 const MONITOR_ARTIFACTS = [
@@ -555,7 +555,7 @@ describe("responsive workstation", () => {
     const page = await openPage("/", 1440, 900);
     try {
       const boxes = await page.evaluate(() =>
-        ["/option-chain", "/stocks", "/login"].map((href) => {
+        ["/option-chain", "/stocks", "/candles", "/login"].map((href) => {
           const rect = document.querySelector(`main a[href="${href}"]`)?.getBoundingClientRect();
           return rect ? {
             top: Math.round(rect.top),

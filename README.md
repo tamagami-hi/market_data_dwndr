@@ -92,6 +92,7 @@ The dashboard and archive serve different purposes. The archive preserves the fe
 | [Capture monitor](frontend/app/monitor/page.tsx) | Feed health, heartbeat, frame counts and file growth |
 | [Option chain](frontend/app/option-chain/page.tsx) | Calls and puts around the at-the-money strike, implied volatility and Greeks |
 | [Stocks](frontend/app/stocks/page.tsx) | Spot prices, futures and calendar spreads |
+| [Dhan Candles](frontend/app/candles/page.tsx) | What the nightly candle download is doing, how far it is, and what is missing |
 | [Calendar](frontend/app/calendar/page.tsx) | Market holidays and special trading sessions |
 
 One important distinction when reading the chain is the baseline for open interest. The broadcaster calculates the change since the **previous broadcast**. A comparison with the previous trading day requires a different baseline.

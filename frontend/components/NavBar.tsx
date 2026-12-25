@@ -11,6 +11,7 @@ const LINKS = [
   { href: "/monitor", label: "Capture Monitor", mobileLabel: "Monitor" },
   { href: "/option-chain", label: "Option Chain", mobileLabel: "Options" },
   { href: "/stocks", label: "Stocks", mobileLabel: "Stocks" },
+  { href: "/candles", label: "Dhan Candles", mobileLabel: "Candles" },
   { href: "/calendar", label: "Calendar", mobileLabel: "Calendar" },
   { href: "/login", label: "Downloader", mobileLabel: "Setup" },
 ];
@@ -36,7 +37,8 @@ export default function NavBar() {
           {APP_NAME}
         </Link>
         <div className="ml-auto flex h-full min-w-0 items-center gap-1">
-          <div className="hidden h-full items-center gap-1 sm:flex">
+          {/* Six entries need the width of a laptop; below that they get a row of their own. */}
+          <div className="hidden h-full items-center gap-1 lg:flex">
             {LINKS.map((link) => {
               const active = pathname === link.href;
               return (
@@ -61,7 +63,7 @@ export default function NavBar() {
           </span>
         </div>
       </div>
-      <div className="grid h-12 grid-cols-5 border-t border-border sm:hidden">
+      <div className="grid h-12 grid-cols-6 border-t border-border lg:hidden">
         {LINKS.map((link) => {
           const active = pathname === link.href;
           return (

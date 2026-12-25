@@ -30,6 +30,8 @@ tied to execution, strategies, and risk is dropped.
 - `/option-chain` — live option-chain table + status panel (reused).
 - `/stocks` — live stock board and index-futures board (spot + 3 futures, live spread
   computed on read).
+- `/candles` — the nightly Dhan candle job: what it downloads now, the evening step by step,
+  the week, and what needs a look. It asks `/api/candles` every 3 seconds while the job works.
 - `/calendar` — holidays, special sessions and a manual token fetch.
 
 ## Capture Monitor (interactive data-saving dashboard)

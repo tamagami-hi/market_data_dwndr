@@ -36,7 +36,7 @@ related: ["[[build-guide]]", "[[Code-Map]]", "[[progress-log]]"]
 | Item | Status | Notes |
 |------|:------:|-------|
 | algo_engine cross-verification | ✅ | parity confirmed; 3 BS gaps fixed → [[change-log]] |
-| Next.js frontend (`/monitor`, `/option-chain`, `/stocks`, `/calendar`, `/login`) | ✅ | ported from `algo_engine/frontend_stack` |
+| Next.js frontend (`/monitor`, `/option-chain`, `/stocks`, `/candles`, `/calendar`, `/login`) | ✅ | ported from `algo_engine/frontend_stack` |
 | WS broadcaster (Greeks-enriched) | ✅ | `capture/broadcaster.py` |
 | Legacy direct login (env creds + terminal TOTP) | ⚠️ | `kite/login.py` (`md-login`); for recovery, password login by the server off by default |
 | Kite token from the broker login service, startup resume, `AUTH_BLOCKED`, status UI | ✅ | `token_service/`, `kite/external_token.py`, `session_service.py` |

@@ -76,7 +76,7 @@ backend/app/
 ├── api/
 │   ├── auth.py             /api/auth/status · /login · /login-url
 │   ├── capture.py          CaptureController + status/history/maintenance APIs
-│   └── calendar.py health.py stats.py status.py   /api/calendar · /health · /api/stats · /api/status
+│   └── calendar.py candles.py health.py stats.py status.py   /api/calendar · /api/candles · /health · /api/stats · /api/status
 ├── ops/                    ← [[operations-runbook]]
 │   ├── automation.py       the day: token → start capture → stop → EOD
 │   ├── calendar.py         IST trading date + session phase
@@ -107,6 +107,7 @@ frontend/
 ├── app/option-chain/page.tsx       chain + Greeks table   ← market-data
 ├── app/stocks/page.tsx             F&O board + spreads    ← stocks
 ├── app/calendar/page.tsx           holidays + special sessions   ← /api/calendar
+├── app/candles/page.tsx            the nightly Dhan candle job   ← /api/candles
 ├── app/login/page.tsx              downloader init/status view   ← /api/auth
 ├── components/                     NavBar, SessionBadge, ConnectionDot, OptionChainTable, StockDepthPanel,
 │                                   monitor/, calendar/, operator-events/, ui/

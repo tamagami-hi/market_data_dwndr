@@ -232,9 +232,10 @@ The README there was written on 11 December for FYERS alone. These lines are for
 | User | `1000:1000` | the OHLC folder's owner; the backend stays 10001 and never mounts it |
 | Memory | 1.5 GB, no swap beyond it | past it the system ends this container and nothing else |
 | Processor | one core, lowest share | end-of-day compression of the live capture comes first |
-| Mounts | the OHLC folder; and to read only, the folder with the calendar's copy | it cannot reach the live data, the broker's session or the archive |
+| Mounts | the OHLC folder; to read only, the folder with the calendar's copy; and the folder in which it says what it is doing | it cannot reach the live data, the broker's session or the archive |
 | Secrets | the token URL and the four `DHAN_` values, by name | it is not handed the backend's `.env` |
 | Ports | none; a network of its own | the deploy's health gate looks at the backend and frontend alone, and the job cannot reach the backend's API |
+| Progress | a small file every five seconds in `MARKET_DATA/_candles`, read by the backend for `GET /api/candles` and the dashboard's page "Dhan Candles" | the live capture's container gets no new mount, and nothing is decided from that file |
 | Start | with `compose up`, after the backend is healthy | the backend has made the calendar's folder by then; made by Docker it would be root's, and the backend could not write into it |
 | Disk | it stops below 20 GB free | the disk is the archive's too |
 

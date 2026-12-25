@@ -25,6 +25,7 @@ export default defineConfig({
         "lib/api.ts",
         "lib/automationStatus.ts",
         "lib/branding.ts",
+        "lib/candles/**/*.ts",
         "lib/downloader/**/*.ts",
         "lib/monitor/**/*.ts",
         "lib/numberFormat.ts",

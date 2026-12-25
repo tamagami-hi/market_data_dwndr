@@ -12,6 +12,7 @@ backend's tagged-envelope WebSocket protocol (`app/ws/protocol.py`).
 | `/login` | `/api/auth/status` | Read-only retrieval/initialization status; no broker credentials/TOTP input. |
 | `/option-chain` | `market-data` | ATM ± 50 index chains with reconstructed IV & Greeks; spot / ATM / max-pain markers; a full grid every second; index selector. |
 | `/stocks` | `stocks` | F&O board matrix: spot + up to 3 nearest futures with live & daily calendar spreads; index-futures board; symbol filter. |
+| `/candles` | `/api/candles`, asked every 3 s while it downloads | What the nightly Dhan candle job is doing: the current download, the evening step by step, the week, the latest, and what needs a look. |
 | `/calendar` | `/api/calendar` | Holidays, special sessions, manual token fetch. Changes need the operator token. |
 
 ## Setup
@@ -73,6 +74,7 @@ app/
   option-chain/     option chain
   stocks/           F&O board
   calendar/         holidays and special sessions
+  candles/          the nightly Dhan candle job
   login/            downloader initialization
 components/          NavBar, ConnectionDot, OptionChainTable
 lib/
