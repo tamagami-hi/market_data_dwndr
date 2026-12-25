@@ -1,15 +1,15 @@
 {
   "schema": 1,
-  "nextRow": 6,
+  "nextRow": 7,
   "open": [
     {
-      "row": 5,
+      "row": 6,
       "group": "40-historical",
-      "question": "You said \"for the future expiries, after they have expired, only then fetch the data, fetch the prices from the broker\" and \"when the broker says they are going to be available, only after that those future expiries to be filled\". With Dhan it is the other way round: it gives a future's own prices while the contract lives, and by its pages not after it has expired. Shall the job go on asking while the contract lives?",
-      "meanwhile": "The job asks every evening while the contract lives and keeps the answers. A day goes into the files only once Dhan has really given it. No rule waits for the expiry.",
-      "asked": "2026-12-25T09:35:00.427Z",
+      "question": "On a day without a market the candle job may use the entire day: does that include 06:00 to 08:31:37, when on a trading day it stops until the new token is there?",
+      "meanwhile": "Yes: on holidays and weekends there is no pause at all. Only trading days stop at 06:00 and pause from 09:00 to 16:00.",
+      "asked": "2026-12-25T10:11:21.314Z",
       "by": "Claude Opus 5.6",
-      "track": "main"
+      "track": "dhan-candles"
     }
   ],
   "answered": [
@@ -76,6 +76,23 @@
       "decision": "DEC-10",
       "via": {
         "session": "79518b45-5f49-40cd-a0a7-94dd9ed9231f",
+        "track": "main",
+        "agent": "Claude Opus 5.6"
+      }
+    },
+    {
+      "row": 5,
+      "group": "40-historical",
+      "question": "You said \"for the future expiries, after they have expired, only then fetch the data, fetch the prices from the broker\" and \"when the broker says they are going to be available, only after that those future expiries to be filled\". With Dhan it is the other way round: it gives a future's own prices while the contract lives, and by its pages not after it has expired. Shall the job go on asking while the contract lives?",
+      "meanwhile": "The job asks every evening while the contract lives and keeps the answers. A day goes into the files only once Dhan has really given it. No rule waits for the expiry.",
+      "asked": "2026-12-25T09:35:00.427Z",
+      "by": "Claude Opus 5.6",
+      "track": "main",
+      "answeredAt": "2026-12-25T09:40:36.005Z",
+      "decision": "DEC-10",
+      "said": "\"Yes, use Dhan\" (25 December 2026, typed in the session \"Repository context and worktrees analysis\" after seeing the price comparison, which passed it on)",
+      "via": {
+        "session": "655288ee-bb90-49cc-87d6-35ddf96b4291",
         "track": "main",
         "agent": "Claude Opus 5.6"
       }

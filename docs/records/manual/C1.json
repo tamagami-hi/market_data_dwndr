@@ -50,6 +50,68 @@
         "agent": "Claude Opus 5.6"
       },
       "at": "2026-12-25T08:33:23.176Z"
+    },
+    {
+      "id": "manual-3",
+      "task": "17 the nightly comparison",
+      "who": "Claude Opus 5.6, with a second reader (a python-reviewer subagent)",
+      "device": "beonedge, throwaway containers with the candle folder read-only; the laptop",
+      "build": "6e5c7ec",
+      "steps": [
+        "Two whole looks at 23 December on the job's live store while it went on asking: 173 and 168 seconds, at most 200 MB, nothing of the job's or of FYERS' written",
+        "The second reader recalculated NIFTY's options of that day by itself: 297 contracts, 113,078 minutes, every number equal",
+        "It found 8 points, 2 of them serious (torn files missing from the list; answers that came during a look counted as missing); all fixed, each with a test",
+        "27 rules taken out one at a time on copies: 4 were not noticed; each has a test now",
+        "767 tests of the candle job, 1,018 others of the backend, 317 of the frontend, 94 of the release tools pass"
+      ],
+      "result": "pass",
+      "note": "Not yet: a look with all groups. It runs tonight once the download has shares, futures and MCX.",
+      "attachments": [],
+      "by": {
+        "session": "27aa039f-53e6-4a24-b318-a4d7e2d7f6a5",
+        "track": "dhan-candles",
+        "agent": "Claude Opus 5.6"
+      },
+      "at": "2026-12-25T10:36:55.501Z"
+    },
+    {
+      "id": "manual-4",
+      "task": "18 the operator's new hours",
+      "who": "Claude Opus 5.6, with a second reader (a python-reviewer subagent)",
+      "build": "4ec20a1",
+      "steps": [
+        "Every request passes the door: tried at 05:59:59, 06:00, 08:31:36, 08:31:37, 08:58:59, 08:59, 12:00, 15:59:59 and 16:00 of a trading day, and on a holiday and a weekend",
+        "The second reader found no serious fault and four points: a token fetch that an early special session could skip, a refusal not told after a restart, a token made late by the writing of files, and a margin of 30 seconds for requests that can take 45; all fixed with tests"
+      ],
+      "result": "pass",
+      "attachments": [],
+      "by": {
+        "session": "27aa039f-53e6-4a24-b318-a4d7e2d7f6a5",
+        "track": "dhan-candles",
+        "agent": "Claude Opus 5.6"
+      },
+      "at": "2026-12-25T10:36:55.867Z"
+    },
+    {
+      "id": "manual-5",
+      "task": "19 the token on the dashboard and even pages",
+      "who": "Claude Opus 5.6 and a subagent",
+      "device": "Chromium at 1540, 1280, 1024, 768 and 375 px",
+      "build": "c8279a1",
+      "steps": [
+        "Both pages in twelve states at up to five widths: the edges of all panels and tiles measured, none uneven, no sideways scrolling",
+        "The pages' browser tests: 14 of 14, the login page's 2 of 2, Axe without a serious finding",
+        "With the old layouts put back the new test fails",
+        "Not checked: a real phone, and the new fields from the real job"
+      ],
+      "result": "pass",
+      "attachments": [],
+      "by": {
+        "session": "27aa039f-53e6-4a24-b318-a4d7e2d7f6a5",
+        "track": "dhan-candles",
+        "agent": "Claude Opus 5.6"
+      },
+      "at": "2026-12-25T10:36:56.321Z"
     }
   ]
 }

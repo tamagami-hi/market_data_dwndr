@@ -22,6 +22,17 @@
         "agent": "claude-opus-5-6 (Dhan candles)"
       },
       "notes": "The nightly Dhan candle job, off until switched on, and an export's start test that passes on a market day. Deployed to the server on 25 December 2026 at 10:35, in place of 0.3.2, by its own deploy script without --force; both containers healthy after 6 s."
+    },
+    {
+      "version": "0.5.0",
+      "commit": "ae61567",
+      "at": "2026-12-25T09:39:24.423Z",
+      "by": {
+        "session": "1ecbda6a-b686-476c-9d83-b5c5499aac86",
+        "track": "main",
+        "agent": "Claude Opus 5.6"
+      },
+      "notes": "Pushed to GitHub and deployed to beonedge on 25 December 2026, 15:07, on the operator's \"yes deploy.\" The candle job: the dashboard's holidays, the hour's limit, the days live futures lack, the futures rule. The dashboard: the page \"Dhan Candles\". Four unused items removed. 0.4.1 is kept for a rollback."
     }
   ]
 }

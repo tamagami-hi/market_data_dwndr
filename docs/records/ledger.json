@@ -353,8 +353,10 @@
           "id": "15 the futures' missing days",
           "track": "dhan-candles",
           "status": "landed",
-          "commit": "7c071e0",
-          "also": [],
+          "commit": "f3a5e5c",
+          "also": [
+            "7c071e0"
+          ],
           "brief": "Every night each live future is asked for the days its own candles lack, the answers are kept from now on, and from DHAN_CANDLES_FROM on they are added to the FUTURES and FNO day files. Open point, not built: the operator said to fetch a future only after its expiry (Q-5); Dhan does not serve an expired one.",
           "paths": [
             "backend/app/candles_dhan"
@@ -400,6 +402,84 @@
             "it works on a phone"
           ],
           "landedAt": "2026-12-25T09:34:44.230Z"
+        },
+        {
+          "id": "17 the nightly comparison",
+          "track": "dhan-candles",
+          "status": "landed",
+          "commit": "c6f32a5",
+          "also": [
+            "84a4fa6",
+            "ae85217"
+          ],
+          "brief": "Asked for by the operator on a voice call on 25 December and passed on by the session 'Repository context and worktrees analysis' (building and rehearsing only, no release). After each night the day's files are written into a side folder from the answers already kept, and compared with FYERS' files as they appear: in the night, in the morning and the next evening. One short report a night, with how far the prices are apart, and a running table for Friday 1 January.",
+          "paths": [
+            "backend/app/candles_dhan/nightly",
+            "backend/app/candles_dhan/cli.py",
+            "docs/40-historical/dhan-candles-plan.md"
+          ],
+          "covers": [
+            "trial",
+            "commands"
+          ],
+          "checked": "tip",
+          "accept": [
+            "no question to Dhan is asked for it, and the job's own store and files are only read",
+            "a group FYERS has not finished is named and never counted as a difference",
+            "for each group the report says how far the closes are apart, in rupees and in per cent, with contract and minute",
+            "a fault in the comparison never stops or slows the asking",
+            "it is rehearsed on a real day on the server and that report is handed over"
+          ],
+          "landedAt": "2026-12-25T10:49:39.997Z"
+        },
+        {
+          "id": "18 the operator's new hours",
+          "track": "dhan-candles",
+          "status": "landed",
+          "commit": "ea2c8fc",
+          "also": [],
+          "brief": "The operator, 25 December, typed here: token at 08:31:37, download until 09:00, pause until 16:00, on until 06:00 of the next morning or until all is done; on a day without a market the entire day. The night keeps a share of the requests for the 28 minutes before nine.",
+          "paths": [
+            "backend/app/candles_dhan/sessions.py",
+            "backend/app/candles_dhan/asker.py",
+            "backend/app/candles_dhan/dry.py"
+          ],
+          "covers": [
+            "job"
+          ],
+          "checked": "tip",
+          "accept": [
+            "on a trading day nothing is sent from 06:00 to 08:31:37 and from 09:00 to 16:00",
+            "on a holiday and a weekend there is no pause",
+            "after the token there are requests left for the time until nine"
+          ],
+          "landedAt": "2026-12-25T10:49:39.997Z"
+        },
+        {
+          "id": "19 the token on the dashboard and even pages",
+          "track": "dhan-candles",
+          "status": "landed",
+          "commit": "6c6bbde",
+          "also": [
+            "17a28b5"
+          ],
+          "brief": "The operator, 25 December, with two screenshots: 'the elements are not arranged symetically and the downloader page says nothing about the dhan token fetch'. The job tells when the token came, how long it holds and when the next is due, never the token; both pages show it, and their panels line up.",
+          "paths": [
+            "frontend/app/login",
+            "frontend/app/candles",
+            "frontend/components/candles",
+            "backend/app/api/candles.py"
+          ],
+          "covers": [
+            "container"
+          ],
+          "checked": "tip",
+          "accept": [
+            "the Downloader page shows the Dhan token, its end, the next fetch and the day's hours",
+            "the panels of both pages line up at 1540, 1280, 1024, 768 and 375 px",
+            "without the candle job the Kite part works as before"
+          ],
+          "landedAt": "2026-12-25T10:49:39.997Z"
         },
         {
           "id": "11 the close",
@@ -551,6 +631,10 @@
     {
       "commit": "4040e56",
       "note": "the release commit of v0.4.1: the version file only"
+    },
+    {
+      "commit": "ae61567",
+      "note": "the release commit of v0.5.0"
     }
   ]
 }

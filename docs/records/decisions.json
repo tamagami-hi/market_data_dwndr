@@ -243,15 +243,15 @@
     {
       "id": "DEC-10",
       "group": "40-historical",
-      "text": "Dhan's own candles fill the days that FYERS' files lack for live futures. Every evening each live future is asked for the days it still lacks, until each is saved or named as not served. The adding to the files begins when Dhan takes them over (DHAN_CANDLES_FROM). StrategySpace has it as SRC-32.",
+      "text": "Dhan's own candles fill the days that FYERS' files lack for live futures. Every evening each live future is asked, while it lives, for the days it still lacks, until each is saved or named as not served; the answers are kept from the first night. Only missing contract-days are added to the FUTURES and FNO files, from DHAN_CANDLES_FROM on. Nothing waits for a contract's expiry. StrategySpace has it as SRC-32.",
       "since": "2026-12-25",
-      "status": "built in v0.5.0; the adding waits for DHAN_CANDLES_FROM",
+      "status": "built and live in v0.5.0; the adding begins with DHAN_CANDLES_FROM",
       "state": "partly built",
       "by": "operator",
-      "on": "2026-12-25T09:35:00.056Z",
-      "said": "\"there is no need to worry. Just make it as a feature that for upcoming futures there will be a retry every day so that the prices can be fetched and saved in the archives.\" (25 December 2026, on a voice call in the session \"Repository context and worktrees analysis\", which passed it on)",
+      "on": "2026-12-25T09:40:16.340Z",
+      "said": "\"Yes, use Dhan\" (25 December 2026, typed in the session \"Repository context and worktrees analysis\" after seeing the price comparison, to \"May Dhan fill January's missing futures days?\"; that session passed it on). Before it, on a voice call: \"there is no need to worry. Just make it as a feature that for upcoming futures there will be a retry every day so that the prices can be fetched and saved in the archives.\"",
       "via": {
-        "session": "79518b45-5f49-40cd-a0a7-94dd9ed9231f",
+        "session": "655288ee-bb90-49cc-87d6-35ddf96b4291",
         "track": "main",
         "agent": "Claude Opus 5.6"
       },
@@ -263,7 +263,47 @@
       "paths": [
         "backend/app/candles_dhan/**"
       ]
+    },
+    {
+      "id": "DEC-11",
+      "group": "40-historical",
+      "text": "The candle job's hours. Every day the Dhan token is fetched at 08:31:37. On a trading day it downloads from then until 09:00, pauses from 09:00 to 16:00, resumes by itself, and stops at 06:00 the next morning or when everything is downloaded. On a day without a market the live capture is not running, and the download may use the entire day. The dashboard says when the Dhan token was fetched.",
+      "since": "2026-12-25",
+      "status": "built (C1:18 and C1:19, on main at c6f32a5)",
+      "state": "built",
+      "by": "operator",
+      "on": "2026-12-25T10:50:27.651Z",
+      "said": "\"the elements are not arranged symetically and the downloader page says nothing about the dhan token fetch. this historical data download should run everyday, token fetch at 8:31:37 after that it gets about 28 mins before 9:00 to download historical data then it pauses from 9:00 to 16:00 after that it resumes again automatically and stops at next day at 6:00 am in the morning or when all the download tasks / day range is covered.\" and then: \"oh holidays when daily market seconds snapshots saving is not running, then it can use the entire day, like today the 25th of december the download will not stop between 9:00 - 16:00 because today is a market holiday.\" (both typed in this session, 25 December 2026)",
+      "via": {
+        "session": "886b41b6-43bf-42a9-a6b4-6bb59a77f953",
+        "track": "main",
+        "agent": "Claude Opus 5.6"
+      },
+      "accept": [
+        "on a trading day nothing is sent from 06:00 to 08:31:37 and from 09:00 to 16:00",
+        "on a holiday or a weekend there is no pause",
+        "the Downloader page and the page Dhan Candles show when the token came and when the next is due"
+      ],
+      "paths": [
+        "backend/app/candles_dhan/sessions.py",
+        "frontend/app/login/page.tsx",
+        "frontend/app/candles/page.tsx"
+      ],
+      "statusVia": {
+        "session": "08215cd8-4792-4271-a747-7e89d2747d82",
+        "track": "main",
+        "agent": "Claude Opus 5.6",
+        "at": "2026-12-25T10:50:27.651Z"
+      }
     }
   ],
-  "replaced": []
+  "replaced": [
+    {
+      "id": "DEC-10",
+      "group": "40-historical",
+      "was": "Dhan's own candles fill the days that FYERS' files lack for live futures. Every evening each live future is asked for the days it still lacks, until each is saved or named as not served. The adding to the files begins when Dhan takes them over (DHAN_CANDLES_FROM). StrategySpace has it as SRC-32.",
+      "replaced": "2026-12-25, by DEC-10",
+      "why": "The operator's yes to filling the days came after the first wording was recorded, together with the comparison of the prices; it also closes the point about waiting for the expiry (Q-5)."
+    }
+  ]
 }

@@ -4,17 +4,19 @@
   "current": {
     "from": "Claude Opus 5.6",
     "track": "dhan-candles",
-    "at": "2026-12-25T08:37:44.955Z",
+    "at": "2026-12-25T10:36:56.747Z",
     "lines": [
-      "DEADLINE: the next version has to run on beonedge before Tuesday 29 December 2026, 16:00 (a monthly expiry). v0.4.1 asks 2.7 requests a second; Dhan refuses after about 9,340 an hour, and v0.4.1 then falls to 0.8 a second for the rest of the day.",
-      "Built on the track, not landed: 93d862f..6c2e8dc, six commits: the dashboard's days (DEC-7), the removals (DEC-9), the futures rule, the pace, two rounds of review fixes. 1,550 backend and 94 release tests passed at 6c2e8dc; the frontend is unchanged and was not run.",
-      "The operator's step stays: COMPOSE_PROFILES=candles in the server's .env, before that deploy, or the job's container keeps running 0.4.1.",
-      "After the deploy: status in the job's container must say 'From the dashboard: ...'; if it says nothing has come, look at who owns MARKET_DATA/_calendar (it has to be 10001).",
-      "A monthly expiry does not fit beside another program that uses the same Dhan account (Dhan's hourly limit is for the account).",
-      "Futures: Dhan gives each live future its own candles (531 contract-days, no copy). Q-4 can be put to the operator now.",
-      "Before DHAN_CANDLES_FROM is set: 15:30 to 15:39 missing for F&O stocks and eight indices, the other meaning of the open, and the first expiry evening on 29 December.",
-      "Old release folders on the laptop (1.3 GB under release_manager/rollback, recent_builds, DATA_DOWNLOADER): listed for the operator, none deleted. They hold copies of .env, and DATA_DOWNLOADER a session file and Kite's instrument lists of 23 July.",
-      "Records of 25 December wait uncommitted in the main checkout's docs/records: records_commit before the next push or release."
+      "v0.5.0 (ae61567) is live on beonedge since 25 December 2026, 15:07. Not on main and not released: seven commits of this track, 49356be to 6e5c7ec. They wait for the operator's word to land, release and deploy.",
+      "C1:18, the operator's hours (DEC-11): token 08:31:37, download to 09:00 (door shuts 08:59), pause to 16:00, on to 06:00; a day without a market has no pause at all (Q-6: also not from 06:00 to the token).",
+      "C1:19: the Downloader page and Dhan Candles show the Dhan token, the hours and the day the candles are for; both pages on one grid.",
+      "C1:17: app/candles_dhan/nightly makes each night's files in OHLC/_trial/dhan-nightly and compares them with FYERS' at 22:00, 01:00, 07:00 and 20:30, once more at 07:00 if something was not finished. Command: nightly [--day] [--show]. It has to be deployed by Monday 28 December, evening.",
+      "The full rehearsal of 23 and 24 December: .temp/dhan-candles/rehearsal/evening.sh, started 25 December about 16:10, waits for the download (MCX by about 19:15); results in look-2026-12-23.log and look-2026-12-24.log there. The first report goes to the session that asked (Repository context and worktrees analysis).",
+      "What counts as far apart (nightly/against.py FAR, nightly/standing.py) is a proposal of the builder's. Look at it again with the full rehearsal.",
+      "DHAN_CANDLES_FROM is the operator's to set, only after the last look on Sunday 3 January 07:00: afterwards the job removes answers.",
+      "Tuesday 29 December: the report's line Expiry says how many contracts Dhan served to their last day. Keep other programs off the Dhan account that evening. Afterwards compare December's futures with FYERS' answers.",
+      "Before a push or a release: records_commit in the main checkout (six or more record files wait).",
+      "Three layout tests of the Capture Monitor in frontend/e2e/responsive.e2e.mjs and three visual baselines fail; they did before.",
+      "Waiting for the operator: which old release folders on the laptop may go (release_manager/rollback, recent_builds, DATA_DOWNLOADER; 1.3 GB, with copies of .env). None is deleted."
     ]
   },
   "history": [
@@ -97,6 +99,39 @@
         "Before DHAN_CANDLES_FROM is set: 15:30 to 15:39 missing for F&O stocks and eight indices, the other meaning of the open, and the first expiry evening on 29 December.",
         "Old release folders on the laptop (1.3 GB under release_manager/rollback, recent_builds, DATA_DOWNLOADER): listed for the operator, none deleted. They hold copies of .env, and DATA_DOWNLOADER a session file and Kite's instrument lists of 23 July.",
         "Records of 25 December wait uncommitted in the main checkout's docs/records: records_commit before the next push or release."
+      ]
+    },
+    {
+      "from": "Claude Opus 5.6",
+      "track": "dhan-candles",
+      "at": "2026-12-25T08:37:44.955Z",
+      "lines": [
+        "DEADLINE: the next version has to run on beonedge before Tuesday 29 December 2026, 16:00 (a monthly expiry). v0.4.1 asks 2.7 requests a second; Dhan refuses after about 9,340 an hour, and v0.4.1 then falls to 0.8 a second for the rest of the day.",
+        "Built on the track, not landed: 93d862f..6c2e8dc, six commits: the dashboard's days (DEC-7), the removals (DEC-9), the futures rule, the pace, two rounds of review fixes. 1,550 backend and 94 release tests passed at 6c2e8dc; the frontend is unchanged and was not run.",
+        "The operator's step stays: COMPOSE_PROFILES=candles in the server's .env, before that deploy, or the job's container keeps running 0.4.1.",
+        "After the deploy: status in the job's container must say 'From the dashboard: ...'; if it says nothing has come, look at who owns MARKET_DATA/_calendar (it has to be 10001).",
+        "A monthly expiry does not fit beside another program that uses the same Dhan account (Dhan's hourly limit is for the account).",
+        "Futures: Dhan gives each live future its own candles (531 contract-days, no copy). Q-4 can be put to the operator now.",
+        "Before DHAN_CANDLES_FROM is set: 15:30 to 15:39 missing for F&O stocks and eight indices, the other meaning of the open, and the first expiry evening on 29 December.",
+        "Old release folders on the laptop (1.3 GB under release_manager/rollback, recent_builds, DATA_DOWNLOADER): listed for the operator, none deleted. They hold copies of .env, and DATA_DOWNLOADER a session file and Kite's instrument lists of 23 July.",
+        "Records of 25 December wait uncommitted in the main checkout's docs/records: records_commit before the next push or release."
+      ]
+    },
+    {
+      "from": "Claude Opus 5.6",
+      "track": "dhan-candles",
+      "at": "2026-12-25T09:42:57.412Z",
+      "lines": [
+        "v0.5.0 (ae61567) is live on beonedge since 25 December 2026, 15:07: backend, frontend and the candle job. 0.4.1 is kept for a rollback. COMPOSE_PROFILES=candles is set, so deploys carry the job.",
+        "Not on main yet: 49356be on this track, docs only (Dhan's January futures equal FYERS' own; the operator's yes, DEC-10). Land it with the next change, on the operator's word.",
+        "Five record files of 25 December wait uncommitted in the main checkout: records_commit before the next push or release.",
+        "Q-4 and Q-5 are answered by DEC-10: futures are asked every evening while they live, and added to FYERS' files from DHAN_CANDLES_FROM on.",
+        "Look at the dashboard's page Dhan Candles on the morning of 26 December, and on the evening of Tuesday 29 December: a monthly expiry, the first one. Does Dhan still serve what expires that day? Does the hour's limit hold (2.5 a second)?",
+        "After the 29th and before DHAN_CANDLES_FROM is set: compare December's futures with FYERS' answers after the expiry. While the date is empty the job removes nothing; afterwards it removes answers whose days are in the files.",
+        "DHAN_CANDLES_FROM (planned 2027-01-04) is the operator's to set, and the only switch: day files and the adding both begin with it. Open for that date: no candles 15:30 to 15:39 for F&O stocks and eight indices; the other meaning of a one-minute open.",
+        "Four browser tests of the monitor's layout in frontend/e2e/responsive.e2e.mjs fail; at least three did on v0.4.1 too. Not looked into. The visual baselines are older than the menu's sixth entry.",
+        "Waiting for the operator: which old release folders on the laptop may go (release_manager/rollback, recent_builds, DATA_DOWNLOADER; 1.3 GB, with copies of .env). None is deleted.",
+        "Left in the worktree's .temp, ignored by git: evidence, compose-check/live (belongs to user 10001), base-e2e, preview."
       ]
     }
   ]
