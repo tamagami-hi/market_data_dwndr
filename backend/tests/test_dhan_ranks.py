@@ -11,7 +11,7 @@ from dhan_world import answer, at, future, index, listing
 
 from app.candles_dhan.client import Ask, Reply
 from app.candles_dhan.dayfile import CANDLE, CandleHeader, HeaderInstrument, candles_file
-from app.candles_dhan.ranks import SAME, Ranks, _same_share, whose_candles
+from app.candles_dhan.ranks import SAME, Ranks, same_share, whose_candles
 from app.candles_dhan.shelf import Shelf
 from app.candles_dhan.store import Store
 
@@ -211,7 +211,7 @@ def test_a_contract_that_hardly_trades_is_not_taken_for_a_busy_one():
     busy = [2 + n * 5 % 13 for n in range(62)]
     thin = [int(n % 7 in (0, 3)) for n in range(62)]
 
-    share = _same_share(_candles(prices * 1.0213, thin), _candles(prices, busy))
+    share = same_share(_candles(prices * 1.0213, thin), _candles(prices, busy))
 
     assert sum(thin) == 18
     assert share < SAME / 2
@@ -220,7 +220,7 @@ def test_a_contract_that_hardly_trades_is_not_taken_for_a_busy_one():
 def test_a_thin_contract_is_still_recognised_as_itself():
     thin = [int(n % 7 in (0, 3)) * (1 + n % 2) for n in range(62)]
 
-    assert _same_share(_candles(12_600_000, thin), _candles(12_600_000, thin)) == 1
+    assert same_share(_candles(12_600_000, thin), _candles(12_600_000, thin)) == 1
 
 
 def test_a_split_that_leaves_no_whole_lots_does_not_hide_a_copy():
@@ -228,7 +228,7 @@ def test_a_split_that_leaves_no_whole_lots_does_not_hide_a_copy():
     lots = [25 * (1 + n * 7 % 9) for n in range(62)]
     twentieth = [round(volume / 20) for volume in lots]
 
-    assert _same_share(_candles(5_525_000, twentieth), _candles(276_250, lots)) >= SAME
+    assert same_share(_candles(5_525_000, twentieth), _candles(276_250, lots)) >= SAME
 
 
 def test_an_underlying_whose_trades_cannot_be_compared_does_not_speak_for_the_others():

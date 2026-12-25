@@ -17,12 +17,13 @@ from pathlib import Path
 
 import numpy as np
 
-from app.candles_dhan.build import listing_days
 from app.candles_dhan.catalogue import key_of
 from app.candles_dhan.dayfile import DayFileError, HeaderInstrument
+from app.candles_dhan.given import by_day
 from app.candles_dhan.instruments import FUTURES as FUTURE_KINDS
 from app.candles_dhan.instruments import Instrument
-from app.candles_dhan.ist import DAY_SECONDS, OFFSET_SECONDS, days_between, ist_day
+from app.candles_dhan.ist import days_between
+from app.candles_dhan.listing import listing_days
 from app.candles_dhan.shelf import FUTURES, Shelf
 from app.candles_dhan.store import Store
 
@@ -159,7 +160,7 @@ def _judge_line(
     items: list[Instrument],
     asked: date,
 ) -> None:
-    ours = {item: found for item in items if (found := dict(_by_day(store, item)))}
+    ours = {item: found for item in items if (found := dict(by_day(store.rows_of(key_of(item)))))}
     if not ours:
         return
     first, _ = store.reach(items[0].segment)
@@ -207,7 +208,7 @@ def _check_alike(
         for entry, theirs in files.get(day, ()):
             if entry.expiry != item.expiry.isoformat():
                 continue
-            share = _same_share(found[day], theirs)
+            share = same_share(found[day], theirs)
             if share is not None:
                 name = f"{item.exchange} {item.name}"
                 result.compared[name] += 1
@@ -220,7 +221,7 @@ def _verdict(
     """Whether the candles of a day are those of a contract that has expired since."""
     if not others:
         return NO_FILE, ""
-    shares = [(share, e.symbol) for e, r in others if (share := _same_share(ours, r)) is not None]
+    shares = [(share, e.symbol) for e, r in others if (share := same_share(ours, r)) is not None]
     if not shares:
         return TOO_FEW, ""
     best, whose = max(shares)
@@ -229,15 +230,16 @@ def _verdict(
     return (NO_COPY if best <= OTHER else UNCLEAR), whose
 
 
-def _same_share(ours: np.ndarray, theirs: np.ndarray) -> float | None:
-    """How much of a day is the same trades, whatever the factor. ``None``: too little to say.
+def same_share(ours: np.ndarray, theirs: np.ndarray, *, least: int = LEAST_MINUTES) -> float | None:
+    """How much of a day is the same trades, whatever the factor. ``None``: too little to say,
+    with fewer than ``least`` minutes in which both traded.
 
     Volume decides: the prices of two months move together, their trades do not.
     """
     _, left, right = np.intersect1d(ours["stamp"], theirs["stamp"], return_indices=True)
     a, b = ours[left], theirs[right]
     traded = (a["volume"] > 0) & (b["volume"] > 0) & (a["close"] > 0) & (b["close"] > 0)
-    if np.count_nonzero(traded) < LEAST_MINUTES:
+    if np.count_nonzero(traded) < least:
         return None
     # A minute in which only one of them traded speaks against it, however few lots it had.
     alike = traded.copy()
@@ -251,14 +253,6 @@ def _same_share(ours: np.ndarray, theirs: np.ndarray) -> float | None:
         )
     # A minute without a trade on either side is no sign of anything.
     return float(np.mean(alike[(a["volume"] > 0) | (b["volume"] > 0)]))
-
-
-def _by_day(store: Store, item: Instrument) -> Iterator[tuple[date, np.ndarray]]:
-    rows = store.rows_of(key_of(item))
-    numbers = (rows["stamp"] + OFFSET_SECONDS) // DAY_SECONDS
-    for number in np.unique(numbers):
-        mine = rows[numbers == number]
-        yield ist_day(int(mine["stamp"][0])), mine
 
 
 def _files(

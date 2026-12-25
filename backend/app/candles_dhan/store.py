@@ -32,6 +32,7 @@ from app.candles_dhan.catalogue import (
 from app.candles_dhan.client import INTRADAY, Ask, Reply
 from app.candles_dhan.dayfile import NO_CANDLES
 from app.candles_dhan.files import make_folder
+from app.candles_dhan.given import GIVEN_SCHEMA, Given, days_of
 from app.candles_dhan.instruments import CONTRACTS, Instrument
 from app.candles_dhan.ist import DAY, day_start, ist_day
 from app.candles_dhan.packs import Packs, Place, Record, decode, encode
@@ -143,7 +144,7 @@ class Pack:
 NOTHING = Held()
 
 
-class Store(Catalogue):
+class Store(Catalogue, Given):
     def __init__(self, root: Path) -> None:
         self.root = root
         try:
@@ -161,7 +162,7 @@ class Store(Catalogue):
         self._db = sqlite3.connect(root / STATE / "store.sqlite")
         self._db.execute("PRAGMA journal_mode = WAL")
         self._db.execute(f"PRAGMA synchronous = {SYNCHRONOUS}")
-        self._db.executescript(CATALOGUE_SCHEMA + _SCHEMA)
+        self._db.executescript(CATALOGUE_SCHEMA + GIVEN_SCHEMA + _SCHEMA)
         self._index_lists()
         self._drop_vanished()
         self._index_packs()
@@ -185,6 +186,15 @@ class Store(Catalogue):
         record = Record(ask, reply, asked_at, whole)
         place = self._packs.append(session, ask.instrument.segment, encode(record))
         return self._index(record, place, strict=True)
+
+    def is_news(self, ask: Ask, reply: Reply) -> bool:
+        """Whether an answer has a candle for a day Dhan had given none for, or cannot be
+        read. One that has neither need not be kept."""
+        try:
+            found = _candles_in(Record(ask, reply, 0, True))
+        except AnswerError:
+            return True
+        return bool(days_of(found.rows) - self.given(key_of(ask.instrument)))
 
     def lines(self) -> list[Line]:
         """The underlyings whose contracts have candles that are not filed yet."""
@@ -513,6 +523,7 @@ class Store(Catalogue):
                         "(SELECT segment, security, expiry FROM answer WHERE pack = ?)",
                         (pack.name,),
                     )
+                    self._forget_given(pack.name)
                     self._db.execute("DELETE FROM answer WHERE pack = ?", (pack.name,))
                 day = date.fromisoformat(pack.name.split("/", 1)[0])
                 words = "vanished from the disk before they were filed; asked for again"
@@ -553,8 +564,11 @@ class Store(Catalogue):
                     place.size,
                 ),
             )
-            if ask.path == INTRADAY and record.whole and unread is None:
-                self._hold(record, found.rows)
+            if ask.path == INTRADAY and unread is None:
+                new = self._note_given(item, key_of(item), ask.first, found.rows)
+                self._write_again(item, new)
+                if record.whole:
+                    self._hold(record, found.rows)
         if unread is not None and strict:
             raise unread
         return found
@@ -594,6 +608,16 @@ class Store(Catalogue):
                 "DELETE FROM failure WHERE segment = ? AND security = ? AND expiry = ?", key
             )
         self._fill_in(key, ask, rows)
+
+    def _write_again(self, item: Instrument, new: set[date]) -> None:
+        """Days this job may have written a file for before Dhan gave the future's candles."""
+        upto, first = self.held(item).to, self.first_list()
+        if upto is None or first is None:
+            return
+        self._db.executemany(
+            "INSERT OR IGNORE INTO changed VALUES (?, ?, ?, ?)",
+            [(*key_of(item), day.isoformat()) for day in new if first <= day <= upto],
+        )
 
     def _fill_in(self, key: Key, ask: Ask, rows: np.ndarray) -> None:
         """Files that were written without this instrument are written again with it."""

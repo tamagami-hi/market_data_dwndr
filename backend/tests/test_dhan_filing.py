@@ -261,9 +261,10 @@ def test_a_futures_candles_that_fyers_left_out_are_kept_and_named(evenings, tmp_
 
     report = job.on(MON)
 
-    assert path.read_bytes() == before  # a day of FYERS' is never written again
+    # In the invented market that file holds another day's minutes, so nothing joins it.
+    assert path.read_bytes() == before
     assert _work(tmp_path) == ["NSE_FNO.jsonl.zst"]
-    [note] = [n for n in report.notes if "futures" in n]
+    [note] = [n for n in report.notes if "leave out" in n]
     assert "2 futures" in note and str(market.BEFORE) in note
     [january] = [
         i

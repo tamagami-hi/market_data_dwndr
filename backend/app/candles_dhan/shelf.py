@@ -18,6 +18,7 @@ from app.candles_dhan.dayfile import (
     TIMEFRAME,
     DayFileError,
     HeaderInstrument,
+    candles_header,
     place_new,
     place_own,
     read_candles_file,
@@ -55,8 +56,7 @@ class Shelf:
 
     def put(self, path: Path, data: bytes) -> bool:
         """Place a file under a free name, or over one of our own. False: it is another's."""
-        self._read.pop(path, None)
-        self._names.pop(path, None)
+        self.forget(path)
         return place_new(path, data) or place_own(path, data, self.source)
 
     def read(self, path: Path) -> tuple[str | None, Contents]:
@@ -81,12 +81,17 @@ class Shelf:
         return found
 
     def names(self, path: Path) -> tuple[str | None, frozenset[str]]:
-        """Who wrote a ``candles`` file and which instruments are in it, as ``read`` does."""
+        """Who wrote a ``candles`` file and which instruments are in it, as ``read`` does, but
+        from its header alone: FYERS' wide files are large, and an evening looks at thousands."""
         if path in self._names:
             self._names.move_to_end(path)
             return self._names[path]
-        source, found = self.read(path)
-        self._names[path] = source, frozenset(found)
+        if path.is_file():
+            header = candles_header(path)
+            listed = frozenset(entry.symbol for entry in header.instruments)
+            self._names[path] = header.source, listed
+        else:
+            self._names[path] = None, frozenset()
         if len(self._names) > _NAMES_REMEMBERED:
             self._names.popitem(last=False)
         return self._names[path]
@@ -95,6 +100,11 @@ class Shelf:
         """What a file of our own holds; nothing when it is missing or another's."""
         source, found = self.read(path)
         return found if source == self.source else {}
+
+    def forget(self, path: Path) -> None:
+        """The file was written past this shelf."""
+        self._read.pop(path, None)
+        self._names.pop(path, None)
 
     def look_again(self) -> None:
         """Forget what was read, so that the next look is at the disk."""

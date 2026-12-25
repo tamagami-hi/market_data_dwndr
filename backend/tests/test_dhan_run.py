@@ -118,6 +118,12 @@ class Bench:
     def settle(self, session, mcx_day):
         self.built.append("settled")
 
+    def is_saved(self, item, day):
+        return False
+
+    def add_missing(self, session, live, lacking, *, until=None):
+        return []
+
     def held(self, segment, security):
         items = [i for d in (MON, TUE) for i in self.store.instruments(d)]
         item = next(i for i in items if (i.segment, i.security_id) == (segment, security))
@@ -145,7 +151,8 @@ def test_a_night_asks_everything_once_in_order_and_holds_it(bench):
     ids = b.dhan.ids()
     assert ids[:3] == [13, 21, 50]  # NIFTY first of all, then the future that expires
     assert set(ids[3:11]) == set(CALLS.values())
-    assert ids[11:] == [300, 51, 2885, 200, 300]
+    # MCX's future once more before its evening: was it listed longer than one window?
+    assert ids[11:] == [300, 51, 2885, 200, 300, 300]
     assert b.held("NSE_FNO", 104) == TUE
     assert report.stopped is None
     assert report.asked == len(ids)

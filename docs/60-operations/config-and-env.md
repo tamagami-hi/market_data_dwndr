@@ -36,7 +36,7 @@ Configuration is via **pydantic-settings** reading a `.env` file (typed, validat
 | `DHAN_TOKEN_BROKER_TOTP_SEED` | with the client ID | `••••` | That account's token API seed (base32), shown once by the broker login dashboard. Not Dhan's login seed |
 | `DHAN_TOKEN_BROKER_CF_CLIENT_ID` | with the client ID | `••••.access` | Cloudflare Access service token Client ID for this account's requests |
 | `DHAN_TOKEN_BROKER_CF_CLIENT_SECRET` | with the client ID | `••••` | That service token's Client Secret |
-| `DHAN_CANDLES_FROM` | – | `2027-01-02` | The first day the candle job writes files for: the day after FYERS' last. Empty: it asks and keeps the answers, and writes no file |
+| `DHAN_CANDLES_FROM` | – | `2027-01-02` | The first day the candle job writes files for: the day after FYERS' last. Empty: it asks and keeps the answers, and writes no file. From that day on it also adds to FYERS' files the days of live futures that they lack |
 | `DHAN_CANDLES_PATH` | – | `/srv/data/DATA_DOWNLOADER/OHLC` | The candle folder StrategySpace reads (the default). For a run outside the container; on the VPS the compose file sets it |
 | `MARKET_SPECIAL_SESSIONS` | – | `2027-01-31` | Weekends or holidays on which the exchange trades all the same, comma-separated. Read by the candle job alone: it then asks nothing from 08:55 to 16:00 on that day. Those entered on the dashboard reach the job by themselves; this is for a day the dashboard no longer takes, one that has passed |
 | `MARKET_CALENDAR_FILE` | – | `/calendar/market_calendar.json` | The backend's copy of the dashboard's holidays and special sessions, for the candle job to read. The compose file sets it; it does not belong in `.env` |

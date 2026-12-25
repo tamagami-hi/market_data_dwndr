@@ -13,7 +13,7 @@ from __future__ import annotations
 import os
 import struct
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import pairwise
 from pathlib import Path
 
@@ -24,6 +24,8 @@ from app.candles_dhan.files import sync_folder, write_beside
 
 TIMEFRAME = "1MIN"
 SOURCE = "dhan"
+# A file of FYERS that gained futures of Dhan's (``with_more``).
+MIXED = "fyers+dhan"
 SUFFIX = ".bin.zst"
 ZSTD_LEVEL = 17
 # The wide files and MCX's: 17 takes fifteen times as long there and saves 6 to 9%.
@@ -53,6 +55,7 @@ CANDLE = np.dtype(
 )
 NO_CANDLES = np.empty(0, CANDLE)
 _COLUMNS = (("flags", "u1"), *((p, "<i8") for p in PRICES), ("volume", "<u8"), ("oi", "<u8"))
+_CANDLE_COLUMNS = (*(name for name, _ in _COLUMNS), *_GREEKS)
 
 _U32, _U64, _I64 = struct.Struct("<I"), struct.Struct("<Q"), struct.Struct("<q")
 _HEAD_BYTES = 4_096
@@ -109,8 +112,53 @@ def candles_file(header: CandleHeader, rows: Sequence[np.ndarray]) -> bytes:
     frame = _candles_frame(len(rows))
     body, frames = _body(_candles_header(header), frame, stamps)
     _fill(frames, "", rows, stamps)
-    is_wide = header.segment == WIDE or header.exchange == MCX
-    return _compress(body, WIDE_LEVEL if is_wide else ZSTD_LEVEL)
+    return _compress(body, _level(header))
+
+
+def with_more(
+    data: bytes, more: Sequence[tuple[HeaderInstrument, np.ndarray]], source: str = MIXED
+) -> bytes:
+    """A ``candles`` file with further instruments in it.
+
+    What it held is copied column by column, never read and written again: every flag, IV and
+    the Greeks. ``holds_all`` can tell.
+    """
+    header, old = _raw(data)
+    count = len(header.instruments)
+    listed = [*header.instruments, *(entry for entry, _ in more)]
+    if len({entry.symbol for entry in listed}) != len(listed):
+        raise DayFileError("the file holds that contract already")
+    order = _order(header, listed)
+    place = {index: at for at, index in enumerate(order)}
+    was = (old["stamp"] // 1_000).astype("<i8")
+    stamps = np.unique(np.concatenate([was, *(rows["stamp"] for _, rows in more)]))
+    wide = replace(header, source=source, instruments=tuple(listed[index] for index in order))
+    body, frames = _body(_candles_header(wide), _candles_frame(len(order)), stamps)
+    cells = np.ix_(np.searchsorted(stamps, was), [place[index] for index in range(count)])
+    for name in _CANDLE_COLUMNS:
+        frames[f"{name}_n"] = len(order)
+        frames[name][cells] = old[name]
+    for index, (_, rows) in enumerate(more, start=count):
+        at = np.searchsorted(stamps, rows["stamp"])
+        for name, _ in _COLUMNS:
+            frames[name][at, place[index]] = rows[name]
+    return _compress(body, _level(wide))
+
+
+def holds_all(after: bytes, before: bytes) -> bool:
+    """Whether every value of the older ``candles`` file is in the newer one, at its minute
+    and under its symbol, and nothing was added to what it said of its instruments."""
+    (new_header, new), (old_header, old) = _raw(after), _raw(before)
+    places = {entry: place for place, entry in enumerate(new_header.instruments)}
+    if any(entry not in places for entry in old_header.instruments):
+        return False
+    is_old = np.isin(new["stamp"], old["stamp"])
+    if np.count_nonzero(is_old) != len(old):
+        return False
+    kept = [places[entry] for entry in old_header.instruments]
+    return not new["flags"][~is_old][:, kept].any() and all(
+        new[name][is_old][:, kept].tobytes() == old[name].tobytes() for name in _CANDLE_COLUMNS
+    )
 
 
 def chain_file(
@@ -138,15 +186,20 @@ def chain_file(
 
 def read_candles_file(data: bytes) -> tuple[CandleHeader, list[np.ndarray]]:
     """The header and each instrument's candles. IV and the Greeks are not read."""
-    body, head = _opened(data, CANDLES_SCHEMA, CANDLES_VERSION)
-    texts = [head.text() for _ in range(6)]
-    listed = tuple(
-        HeaderInstrument(head.text(), head.text(), head.text(), head.integer(_I64), head.text())
-        for _ in range(head.integer(_U64))
-    )
-    header = CandleHeader(*texts[1:], instruments=listed)
-    frames = _frames(body, head.end, _candles_frame(len(listed)))
-    return header, _instrument_rows(frames, "", len(listed))
+    header, frames = _raw(data)
+    return header, _instrument_rows(frames, "", len(header.instruments))
+
+
+def candles_header(path: Path) -> CandleHeader:
+    """What a ``candles`` file lists, without its candles: a wide file has millions."""
+    try:
+        with path.open("rb") as handle:
+            reader = zstandard.ZstdDecompressor().stream_reader(handle)
+            size = reader.read(_U32.size)
+            body = size + reader.read(*_U32.unpack(size))
+    except (OSError, struct.error, zstandard.ZstdError) as exc:
+        raise DayFileError(f"unreadable: {exc}") from exc
+    return _listed(_checked(body, CANDLES_SCHEMA, CANDLES_VERSION))
 
 
 def read_chain_file(data: bytes) -> ChainFile:
@@ -208,6 +261,18 @@ def place_new(path: Path, data: bytes) -> bool:
     return True
 
 
+def place_over(path: Path, data: bytes, seen: os.stat_result) -> bool:
+    """Replace ``path`` unless it changed since it was ``seen``: another writer comes first."""
+    partial = write_beside(path, data, f".{SOURCE}")
+    now = path.stat()
+    if (now.st_ino, now.st_mtime_ns, now.st_size) != (seen.st_ino, seen.st_mtime_ns, seen.st_size):
+        partial.unlink()
+        return False
+    os.replace(partial, path)
+    sync_folder(path.parent)
+    return True
+
+
 def place_own(path: Path, data: bytes, source: str = SOURCE) -> bool:
     """Replace ``path`` only if its own header says ``source`` wrote it."""
     if source_of(path) != source:
@@ -251,11 +316,48 @@ def _opened(data: bytes, schema: str, version: int) -> tuple[bytes, _Head]:
             body = reader.read()
     except zstandard.ZstdError as exc:
         raise DayFileError(f"unreadable: {exc}") from exc
+    return body, _checked(body, schema, version)
+
+
+def _checked(body: bytes, schema: str, version: int) -> _Head:
     head = _Head(body)
     found = (head.integer(_U32), head.integer(_U32), head.text())
     if found != (TAG_HEADER, version, schema):
         raise DayFileError(f"not a {schema} file of version {version}")
-    return body, head
+    return head
+
+
+def _listed(head: _Head) -> CandleHeader:
+    texts = [head.text() for _ in range(6)]
+    listed = tuple(
+        HeaderInstrument(head.text(), head.text(), head.text(), head.integer(_I64), head.text())
+        for _ in range(head.integer(_U64))
+    )
+    return CandleHeader(*texts[1:], instruments=listed)
+
+
+def _raw(data: bytes) -> tuple[CandleHeader, np.ndarray]:
+    """A ``candles`` file's header, and its frames with all that is in them."""
+    body, head = _opened(data, CANDLES_SCHEMA, CANDLES_VERSION)
+    header = _listed(head)
+    return header, _frames(body, head.end, _candles_frame(len(header.instruments)))
+
+
+def _order(header: CandleHeader, listed: Sequence[HeaderInstrument]) -> list[int]:
+    """Where each instrument goes: wide files are in the order of their symbols, the others
+    in that of the expiries. A file in no such order keeps the one it has."""
+
+    def key(index: int) -> str:
+        return listed[index].symbol if header.segment == WIDE else listed[index].expiry
+
+    held = list(range(len(header.instruments)))
+    every = list(range(len(listed)))
+    return sorted(every, key=key) if held == sorted(held, key=key) else every
+
+
+def _level(header: CandleHeader) -> int:
+    is_wide = header.segment == WIDE or header.exchange == MCX
+    return WIDE_LEVEL if is_wide else ZSTD_LEVEL
 
 
 def _frames(body: bytes, start: int, frame: np.dtype) -> np.ndarray:
@@ -348,7 +450,7 @@ def _body(header: bytes, frame: np.dtype, stamps: np.ndarray) -> tuple[bytearray
 
 
 def _fill(frames: np.ndarray, prefix: str, rows: Sequence[np.ndarray], stamps: np.ndarray) -> None:
-    for name in (*(name for name, _ in _COLUMNS), *_GREEKS):
+    for name in _CANDLE_COLUMNS:
         frames[f"{prefix}{name}_n"] = len(rows)
     for place, item in enumerate(rows):
         at = np.searchsorted(stamps, item["stamp"])

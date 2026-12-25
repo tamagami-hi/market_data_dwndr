@@ -143,3 +143,23 @@ The containers `market-data-dwndr-backend` and `-frontend` were not touched: sam
 6. **Switch on:** `COMPOSE_PROFILES=candles`, then the start command from the same page. In time for Monday 28 December, 16:00, so that the monthly expiries of the 29th and 31st are held from both brokers. At the latest by 4 January.
 7. **The next morning:** the `status` command.
 8. **After FYERS' last day,** and only if the trial did not say "BY PLACE IN THE ROW" or "BEFORE A CONTRACT WAS LISTED": `DHAN_CANDLES_FROM` is the day after it; start the job again. The README on the server gets the lines from the plan, section 3.
+
+## 9. The futures' missing days, on real files (25 December, afternoon)
+
+The version after v0.4.1 adds the days that live futures lack to FYERS' files. It was tried with the trial's answers (nine names, 44 futures) on copies of FYERS' real `FUTURES` and `FNO` files from 1 October to 24 December, in throwaway containers on the server that could only read the real folder.
+
+| What | Result |
+| --- | --- |
+| Files that gained a future | 712, all now marked `fyers+dhan` |
+| Of these, files that lost or changed a value | 0, every column looked up, IV and the Greeks too |
+| Size | 1% more |
+| January 2027 on NSE (NIFTY, BANKNIFTY, RELIANCE, M&M, BOSCHLTD) | all 19 days from 28 October to 23 November |
+| January 2027, TECHM | 18 of them: Dhan has no candle for 28 October. The nightly question asks for it |
+| January 2027, SENSEX | 18 days from 2 to 26 November; Dhan has none for 30 October |
+| Days that looked like another contract's | none |
+| Not added | 24 December, where FYERS had not written the stocks' and MCX's files yet |
+| Time | 0.1 to 0.4 seconds a file on one core. All underlyings and MCX: some evenings of 20 minutes |
+
+- **The first try showed a mistake.** For 24 December it made new files for four stocks that FYERS had simply not written yet; FYERS' own file could not have replaced them later. A file is now made only a week after its day.
+- **Joined equals written whole:** two futures taken out of an invented `FNO` file and added again give the same bytes.
+- **Not proven:** StrategySpace's own reader was read, not run, on a `fyers+dhan` file. It takes the source as any text (`crates/ssp-core/src/candles/header.rs`), and all else in the file is as FYERS writes it.

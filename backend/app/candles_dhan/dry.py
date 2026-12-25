@@ -8,6 +8,7 @@ from datetime import datetime, time, timedelta
 
 from app.candles_dhan.catalogue import Key, key_of
 from app.candles_dhan.due import due_works
+from app.candles_dhan.gaps import jobs_back, jobs_for, lacking, live_futures
 from app.candles_dhan.ist import DAY, IST
 from app.candles_dhan.order import Phase, Work, first_day, windows
 from app.candles_dhan.pace import EVENING_SHARE, PER_DAY, PER_SECOND
@@ -62,6 +63,9 @@ def dry_run(store: Store, sessions: Sessions, now: datetime, *, per_day: int = P
     needs = Counter()
     for work in works:
         needs[work.phase] += _requests(work, held)
+    futures = live_futures(store, session, sessions.last_mcx_closed(begins))
+    gaps = [*jobs_for(store, lacking(store, futures)), *jobs_back(store, [i for i, _ in futures])]
+    needs[Phase.GAPS] = sum(len(job.asks) for job in gaps)
     needs[Phase.MCX] = sum(_requests(w, held) for w in night if w.phase is Phase.MCX)
 
     clock = _Clock(begins, sessions, per_day, store.requests(begins.date()))

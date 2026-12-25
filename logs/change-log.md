@@ -35,6 +35,8 @@ Design decisions and notable changes. Newest first.
   leaves a copy of them in `MARKET_DATA/_calendar`, which the job's container has to read only.
 - It asks 2.5 requests a second, not 2.7: Dhan refused it after about 9,340 within an hour.
   The refusals of one hour slow it once, no longer each time.
+- Every evening it asks each live future for the days that are in no file yet. From
+  `DHAN_CANDLES_FROM` on it adds them to FYERS' files, whose header then says `fyers+dhan`.
 - Its test of whose candles a live future holds no longer takes a thin contract for a copy.
 - Four unused items were removed ([[cleanup-candidates-2026-12-25]]).
 

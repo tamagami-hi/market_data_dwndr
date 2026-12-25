@@ -10,18 +10,19 @@ import logging
 import shutil
 import time
 from collections import Counter
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
 import numpy as np
 
 from app.candles_dhan.answers import AnswerError
-from app.candles_dhan.asker import BLOCKED_SECONDS, WORKERS, Asker, Halt, Job, Outcome
+from app.candles_dhan.asker import BLOCKED_SECONDS, WORKERS, Answered, Asker, Halt, Job, Outcome
 from app.candles_dhan.blockwatch import BlockWatch
 from app.candles_dhan.client import INTRADAY
 from app.candles_dhan.due import due_works, lost_contracts
 from app.candles_dhan.fallback import ask_unserved
+from app.candles_dhan.gaps import ask_gaps, live_futures
 from app.candles_dhan.instruments import (
     CASH_SEGMENT,
     INDEX,
@@ -51,6 +52,8 @@ _FIRST_MINUTE, _SECOND_MINUTE = (9, 15), (9, 16)
 # The day files are written after these, and once more at the end.
 _BEFORE_THE_FALLBACK = frozenset({Phase.SPOTS, Phase.EXPIRING, Phase.MCX_EARLY, Phase.LATE})
 _BUILD_AFTER = frozenset({Phase.CASH, Phase.LATER})
+# What no day file of the evening waits for: the futures' missing days come before it.
+_AFTER_THE_GAPS = frozenset({Phase.MCX, Phase.REST})
 
 
 @dataclass
@@ -119,6 +122,8 @@ class Run:
         self._failed: list[Job] = []
         self._first_waits: Counter[date] = Counter()
         self._early_done: date | None = None
+        # The session whose evening has asked for the days that futures lack.
+        self._gaps_done: date | None = None
         self._spots: dict[date, dict[tuple[str, str], Instrument]] = {}
         self._stamps_shifted = False
         self._free_bytes: Callable[[], int] = lambda: shutil.disk_usage(store.root).free
@@ -154,11 +159,14 @@ class Run:
                 if not fallen_back and work.phase not in _BEFORE_THE_FALLBACK:
                     ask_unserved(self)
                     fallen_back = True
+                if work.phase in _AFTER_THE_GAPS:
+                    self._fill_gaps(session, mcx_day)
                 self._do(work if whole or work.through != session else _partly(work))
                 if work.phase in _BUILD_AFTER:
                     self._write_days(session, mcx_day)
             if not fallen_back:
                 ask_unserved(self)
+            self._fill_gaps(session, mcx_day)
             self._try_failed_again()
         except Halt as halt:
             self.report.stopped, self.report.resume_at = halt.reason, halt.resume_at
@@ -180,6 +188,16 @@ class Run:
                 counts["asked"] += 1
                 counts["with candles"] += bool(len(rows))
         return found
+
+    def outcomes(self, jobs: Iterable[Job]) -> Iterator[Outcome]:
+        """Every job's outcome, its requests counted. Nothing of it is kept yet."""
+        for outcome in self._asker.outcomes(jobs):
+            self._count_sent(outcome)
+            yield outcome
+
+    def narrowed(self, work: Work) -> Work | None:
+        """What a small trial leaves of a work."""
+        return self._only(work)
 
     def note(self, text: str) -> None:
         if text not in self.report.notes:
@@ -383,13 +401,25 @@ class Run:
         listed = self.store.first_listed(item)
         return Job.of(item, self.store.held(item), through, listed, whole=whole)
 
-    def _keep(self, outcome: Outcome) -> np.ndarray | None:
+    def _count_sent(self, outcome: Outcome) -> None:
         for day, sent in outcome.sent.items():
             self.store.count_requests(day, sent)
             self.report.asked += sent
-        job, rows = outcome.job, None
-        trouble = outcome.trouble
-        for answered in outcome.answers:
+
+    def _keep(self, outcome: Outcome) -> np.ndarray | None:
+        self._count_sent(outcome)
+        rows, trouble = self.keep_each(outcome.job, outcome.answers)
+        if trouble is not None or outcome.trouble is not None:
+            self._failed.append(outcome.job)
+            return None
+        return rows
+
+    def keep_each(
+        self, job: Job, answers: Iterable[Answered]
+    ) -> tuple[np.ndarray | None, str | None]:
+        """Keep the answers. Their candles, and what was wrong if one could not be read."""
+        rows, trouble = None, None
+        for answered in answers:
             try:
                 found = self.store.keep(
                     answered.ask,
@@ -403,10 +433,25 @@ class Run:
                 continue
             self.report.odd.update(found.odd)
             rows = found.rows if rows is None else np.concatenate([rows, found.rows])
-        if trouble is not None:
-            self._failed.append(job)
-            return None
-        return rows
+        return rows, trouble
+
+    def _fill_gaps(self, session: date, mcx_day: date) -> None:
+        """Once an evening: the days that live futures lack are asked for, and from the first
+        day on added to the files. A fault in the second is said and stops nothing."""
+        if self._gaps_done == session:
+            return
+        lacking = ask_gaps(self, session, mcx_day, self._files.is_saved)
+        self._gaps_done = session
+        if self._stamps_shifted:
+            return
+        live = [item for item, _ in live_futures(self.store, session, mcx_day)]
+        try:
+            notes = self._files.add_missing(session, live, lacking, until=self.deadline)
+        except Exception as exc:  # noqa: BLE001 - as for the day files
+            logger.exception("the futures' missing days could not be added")
+            notes = [f"the futures' missing days could not be added ({type(exc).__name__}: {exc})"]
+        for text in notes:
+            self.note(text)
 
     # --- the end ----------------------------------------------------------------------------
 

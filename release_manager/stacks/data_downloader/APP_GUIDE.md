@@ -93,6 +93,16 @@ docker exec market-data-dwndr-candles python -m app.candles_dhan status
 docker logs --tail 60 market-data-dwndr-candles
 ```
 
+**Which futures' days are missing,** and which were added to FYERS' files (from `DHAN_CANDLES_FROM` on):
+
+```bash
+jq '{session, not_given, not_added, never_given, no_candle_at_all: (.no_candle_at_all | length)}' /srv/data/DATA_DOWNLOADER/OHLC/_state/dhan/futures-not-in-files.json
+```
+
+```bash
+jq 'map_values(length)' /srv/data/DATA_DOWNLOADER/OHLC/_state/dhan/futures-from-dhan.json
+```
+
 **What it would ask next** (nothing is asked; from 08:55 to 16:00 on a trading day it counts with the job's own list, since nothing is downloaded then):
 
 ```bash

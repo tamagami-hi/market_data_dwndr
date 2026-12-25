@@ -45,6 +45,7 @@ class Phase(StrEnum):
     FUTURES = "futures"
     CASH = "cash stocks"
     LATER = "later expiries of NIFTY and SENSEX"
+    GAPS = "days that futures still lack"
     MCX = "MCX"
     REST = "all other expiries"
 

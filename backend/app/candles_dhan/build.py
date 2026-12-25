@@ -19,6 +19,7 @@ from pathlib import Path
 
 import numpy as np
 
+from app.candles_dhan.added import Added, Adding
 from app.candles_dhan.book import Book
 from app.candles_dhan.catalogue import Key, key_of
 from app.candles_dhan.chain import Axis, Leg, axis_of
@@ -33,8 +34,11 @@ from app.candles_dhan.dayfile import (
 )
 from app.candles_dhan.files import write_json
 from app.candles_dhan.filing import Filing
+from app.candles_dhan.gaps import Lacking, stretches
 from app.candles_dhan.instruments import CASH_SEGMENT, INDEX_SEGMENT, MCX_SEGMENT, Instrument
 from app.candles_dhan.ist import days_between
+from app.candles_dhan.listing import listing_days
+from app.candles_dhan.missing import notes_of, write_missing
 from app.candles_dhan.names import VIX, cash_symbol, index_names, spot_index
 from app.candles_dhan.order import EVERY_EXPIRY, is_nightly
 from app.candles_dhan.shelf import CHAIN, EQUITY, EXPIRY, FUTURES, INDEX_FOLDER, Shelf
@@ -106,6 +110,8 @@ class DayBuilder:
         self._complete: set[tuple[str, date]] = set()
         # A file still missing for this day or an earlier one is told as lost.
         self._overdue = date.min
+        # Whether the futures' missing days are not all added yet, as far as is known.
+        self._is_adding = True
         self.placed: list[Placed] = []
         # Files that wait for an answer or cannot be made, in the operator's words.
         self.waiting: list[str] = []
@@ -145,8 +151,52 @@ class DayBuilder:
         filing.widen()
         self._say(f"{filing.written} FNO files written")
         if not self._keep_answers:
-            filing.clear(max(session, mcx_day))
+            filing.clear(max(session, mcx_day), is_adding=self._is_adding)
         return filing.notes
+
+    def is_saved(self, item: Instrument, day: date) -> bool:
+        """Whether the file that keeps the contract's candles of the day has them."""
+        try:
+            names = self._shelf.names(self._book.home(item, day))[1]
+        except DayFileError:
+            return False
+        return self._book.entry(item).symbol in names
+
+    def add_missing(
+        self,
+        session: date,
+        live: Sequence[Instrument],
+        lacking: Lacking,
+        *,
+        until: float | None = None,
+    ) -> list[str]:
+        """From the first day on, add to FYERS' files the days of futures that they lack and
+        Dhan gave. What is missing after that is named, on the disk and in the notes."""
+        if self._keep_answers:
+            return []
+        self._book.begin()
+        self._shelf.look_again()  # FYERS may have written since the last evening
+        added = Added()
+        if self.since is not None and session >= self.since:
+            adding = Adding(self._store, self._shelf, self._book, self.since)
+            added = adding.add(session, clock=self._clock, until=until)
+            self._is_adding = added.is_cut_short
+            self.placed = [Placed(*one) for one in added.files]
+            self._mark()
+        markets = {s: self._store.market_days(s) for s in {item.segment for item in lacking}}
+        silent = [item for item in lacking if not self._store.given(key_of(item))]
+        not_given = {
+            self._book.entry(item).symbol: [
+                f"{first}" if first == last else f"{first} to {last}"
+                for first, last in stretches(days, markets[item.segment])
+            ]
+            for item, days in lacking.items()
+            if item not in silent
+        }
+        names = [self._book.entry(item).symbol for item in silent]
+        symbols = [self._book.entry(item).symbol for item in live]
+        write_missing(self._store.root, session, symbols, not_given, names, added)
+        return notes_of(lacking, len(silent), added)
 
     def rows(self, item: Instrument, day: date) -> np.ndarray:
         """An instrument's candles of a day, still an answer or filed."""
@@ -394,24 +444,3 @@ class DayBuilder:
 
 def _by_expiry(items: Iterable[Instrument]) -> list[Instrument]:
     return sorted(items, key=lambda i: i.expiry)
-
-
-def listing_days(expiries: Iterable[date]) -> dict[date, date]:
-    """For the last expiry of each month, the day after which its future is its own.
-
-    A future is listed three months ahead, when the month before the first of them expires.
-    FYERS' rule (``tools/fyers/chain.listings``): older candles under it are another's.
-    """
-    monthly = {(day.year, day.month): day for day in sorted(expiries)}
-    found = {}
-    for expiry in monthly.values():
-        before = [_month_back(expiry, count) for count in (3, 2, 1)]
-        gaps = [month for month in before if month not in monthly]
-        opened = date(*gaps[-1], 1) - timedelta(days=1) if gaps else None
-        found[expiry] = opened or monthly[before[0]]
-    return found
-
-
-def _month_back(day: date, count: int) -> tuple[int, int]:
-    index = day.year * 12 + day.month - 1 - count
-    return index // 12, index % 12 + 1

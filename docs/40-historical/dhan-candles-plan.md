@@ -65,7 +65,7 @@ A value Dhan did not give has its flag off and is written as 0, as in every file
 - **A file gains later contracts only by a merge that loses nothing.** A minute already in the file stays; a later answer may correct its values, never take it away.
 - **What could not be read or was odd is not removed.** Its answer stays and the report says so. If Dhan changed its format on an expiry evening, the raw text would be the only copy there is.
 - **Nor is what has no place to go:** candles for which FYERS' file, or a damaged one, sits under the name, and days before `DHAN_CANDLES_FROM` for which FYERS has written no file of that underlying yet.
-- **Nor is a future that FYERS' files leave out.** Of a live future FYERS' `FNO` files lack the days up to the last expiry (section 6). Dhan's candles of those days may be the only ones there are, so the answer that first brought them stays, and the report names them.
+- **Nor is a future that FYERS' files leave out,** until it has been added to them (section 6, "The days a live future lacks"). Dhan's candles of those days may be the only ones there are.
 - **An option or stock that FYERS' file of an earlier day does not hold** gets no file from this job, since a day of FYERS is never written again. All of them are named, with their days, in `_state/dhan/not-in-fyers-files.json`.
 - **After a fortnight** such answers are moved to `_state/dhan/aside/` and told in the report. Nothing in there is ever removed by the job.
 
@@ -103,6 +103,7 @@ Two things stay in `_state/dhan/` for good, both small: Dhan's public list of ea
 | 4 | Futures of NSE and BSE | 1,300 |
 | 5 | NSE cash stocks | 3,284 |
 | 6 | Every other expiry of NIFTY and SENSEX | 6,000 |
+| – | The days live futures still lack (section 6) | up to 1,500 |
 | 7 | MCX, after 23:56: what expires today, futures, nearest options | 3,700 |
 | 8 | All other expiries, the longest unasked first | about 106,000 a week |
 
@@ -279,7 +280,7 @@ FYERS keeps a live future's history by its place in the row, not by contract (fo
 
 | It says | What follows |
 | --- | --- |
-| "its own candles, which FYERS cannot" | Dhan can fill what FYERS lacks: **January's futures from 28 October to 23 November** (BSE from 30 October to 26 November). December's too, from 30 September; FYERS can give those itself once they have expired, if they are asked before its plan ends. The answers are kept until the operator decides (Q-4) |
+| "its own candles, which FYERS cannot" | Dhan fills what FYERS lacks: see "The days a live future lacks" |
 | "BY PLACE IN THE ROW" or "BEFORE A CONTRACT WAS LISTED" | **`DHAN_CANDLES_FROM` stays empty.** After each expiry the job would take another contract's candles for the day before; it has to leave them out first |
 | "tells nothing yet" | too few minutes, or no expired contract in FYERS' files; the command `futures` can be run again later |
 
@@ -288,6 +289,28 @@ FYERS keeps a live future's history by its place in the row, not by contract (fo
 - **First a proof that the comparison works:** on days after the last expiry both must have the same contract's candles. The trial says on how many of those days they agree. An underlying with fewer than nine in ten is named as not told, and does not speak for the others.
 - **Only the nearest month proves it.** January's place in November was December's, which still lives, so no file can show that copy.
 - **MCX** can be compared once `fno --exchange MCX` has written its futures.
+
+### The days a live future lacks
+
+The operator, 25 December 2026: "there is no need to worry. Just make it as a feature that for upcoming futures there will be a retry every day so that the prices can be fetched and saved in the archives." (SRC-32 in StrategySpace; it answers Q-4.)
+
+**Asked every evening, from now on.** Once what the day files wait for is in, the job looks at every live future of NSE, BSE and MCX, and asks for each market day since its listing for which Dhan has given no candle and no file has one.
+
+- **January 2027's futures** came whole with the first evening: one question reaches back 88 days, and they were listed on 28 October (BSE 30 October).
+- **MCX lists some futures a year ahead.** Those are asked further back, 88 days at a time, until a window is empty. That is done once.
+- **An answer that brings no new day is not kept.** A question that fails holds nothing up; the next evening asks again.
+- **`_state/dhan/futures-not-in-files.json`** names what is missing: days not given yet, futures without any candle, days not added with the reason, and what a contract still lacked when it expired.
+
+**Added to the files only from `DHAN_CANDLES_FROM` on,** at most 20 minutes an evening, NSE and BSE first. Until then FYERS' writers still make these files anew and would drop what was added; the answers wait in `_state/dhan/work/`.
+
+- **Only a contract the file does not hold.** What is in a file, FYERS' or ours, is never touched. The old columns are copied as they are, IV and the Greeks among them; before the file is replaced, every value of the old one is looked up in the new one.
+- **Only a day whose candles are its own.** Each day is compared with every other future of that day by the trial's rule. Refused and named are: a copy, a day that is not clearly other (over 20% of its minutes the same), a day that ends at the same price with the same volume and open interest, and one from before the listing. With fewer than ten common minutes it is refused only if the match and the turnover are both the same.
+- **A day for which FYERS has no file of that underlying** gets one with Dhan's futures alone, but only a week after the day and only if FYERS wrote the day for others. Made earlier it could stand in the way of FYERS' own.
+- **How a file of both is marked:** its header's `source` says `fyers+dhan` in place of `fyers`. StrategySpace 1.9.0 reads that field as free text and checks nothing about it, but refuses a header with anything added to it, so there is no room for more. A file that is Dhan's alone says `dhan`.
+- **Which days are Dhan's** is in `_state/dhan/futures-from-dhan.json`: each contract's symbol with its days. It is written before the files.
+- **Tried on real files** on 25 December: the trial's nine names, copies of FYERS' files, see [[dhan-candles-tests-2026-12-25]], section 9.
+
+> **Open (Q-5), not built:** the operator also said "for the future expiries, after they have expired, only then fetch the data". FYERS works that way; Dhan does not. By its pages the candle call serves active instruments, the call for expired data serves options alone, and an expired contract leaves the list. Waiting for the expiry could lose the days for good, so the job asks while the contract lives. What both agree on is built: a day goes into the files only once the broker has really given it.
 
 **The dates.** The first expiry FYERS can no longer give is NIFTY's on **Tuesday 5 January**, so the job has to be on by Monday the 4th. The aim is earlier: the trial between 25 and 27 December, while the market is closed, and the job from Monday the 28th, so that the monthly expiries of the 29th (NSE) and the 31st (BSE) are held from both sides and can be compared.
 
@@ -319,7 +342,7 @@ The trial settles these; each has a check that names it. It ran on 25 December a
 | Is a stamp the candle's start? | the job sees NIFTY open at 09:16, writes no day file and says so |
 | Are prices whole paise? | the candles are counted and left out, and their answers are not removed |
 | Does Dhan adjust for splits (TECHM 30 November, BOSCHLTD 23 December)? | `compare` shows the ratio of the two sources |
-| Does a live future hold its own candles before the last expiry? | the trial says so, and `DHAN_CANDLES_FROM` waits (section 6) |
+| Does a live future hold its own candles before the last expiry? | **Answered on 25 December: yes** (section 6) |
 | Does Dhan give a minute without a trade? | FYERS does, with a volume of 0; `compare` counts the minutes on one side only |
 
 ## 9. Not in this version

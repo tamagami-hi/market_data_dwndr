@@ -75,7 +75,7 @@ TRIAL_NAMES = (
     "GOLD",
 )
 TRIAL_SESSIONS_BACK = 2
-_NOT_IN_A_SMALL_TRIAL = frozenset({Phase.LATER, Phase.REST})
+_NOT_IN_A_SMALL_TRIAL = frozenset({Phase.LATER, Phase.GAPS, Phase.REST})
 # A trial is watched: it does not sit waiting for longer than this.
 MOST_TRIAL_WAIT_SECONDS = 20 * 60.0
 OK, NOT_DONE, REFUSED = 0, 1, 2

@@ -134,9 +134,11 @@ class Filing:
 
     # --- out of the work folder -------------------------------------------------------------
 
-    def clear(self, session: date) -> None:
+    def clear(self, session: date, *, is_adding: bool = False) -> None:
         """Remove every answer that is wholly in the files. What stays is said, and is set
-        aside after a fortnight, so that the work of a session does not grow for ever."""
+        aside after a fortnight, so that the work of a session does not grow for ever.
+        ``is_adding``: the futures' days are still being added to FYERS' files, evening after
+        evening, so the answers that hold them wait for as long as that takes."""
         self._shelf.look_again()
         kept: set[str] = set()
         missing: Counter[str] = Counter()
@@ -166,7 +168,8 @@ class Filing:
                     "to look into"
                 )
             asked = date.fromisoformat(pack.name.split("/", 1)[0])
-            if asked < session - timedelta(days=ASIDE_AFTER_DAYS):
+            is_waiting = is_spared and is_adding
+            if asked < session - timedelta(days=ASIDE_AFTER_DAYS) and not is_waiting:
                 self._store.set_aside(pack.name)
                 where = f"set aside in {ASIDE.as_posix()}"
                 if pack.name in kept or pack.odd:
