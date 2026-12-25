@@ -11,17 +11,22 @@ from datetime import date
 
 from app.candles_dhan.nightly.against import Group
 from app.candles_dhan.nightly.numbers import day_of, is_complete
-from app.candles_dhan.nightly.words import percent, share, some
+from app.candles_dhan.nightly.words import has_volume, percent, share, some, volume_share
 
 # The first monthly expiry both sources hold. Whether Dhan still serves a contract on its
 # last evening shows then.
 FIRST_EXPIRY = date(2026, 12, 29)
-# So many closes, and as many of the days' last prices, may be far apart (``against.FAR``).
+# So many closes, and as many of the days' highs, lows and last prices, may be far apart
+# (``against.FAR``).
 MOST_FAR = 0.01
 # So much of the minutes with a trade may be missing at Dhan.
 MOST_MINUTES_MISSING = 0.001
-# So many contracts may have another high or low of the day.
+# So many contracts may have another high or low of the day. Of a few contracts one tick would
+# be a large share, so there only what is far apart counts.
 LEAST_SAME_DAYS = 0.95
+ENOUGH_FOR_A_SHARE = 20
+# By so much the volume may be another one.
+MOST_VOLUME_APART = 0.02
 _SHOWN = 6
 # No measurement settles these: the operator and StrategySpace do.
 KNOWN = (
@@ -29,7 +34,7 @@ KNOWN = (
     "To decide: the open of a minute means something else at Dhan",
 )
 
-_Check = Callable[[dict, dict], str | None]
+_Check = Callable[[dict], str | None]
 
 
 def standing(days: Sequence[dict]) -> list[str]:
@@ -104,20 +109,24 @@ def _not_answered(kept: dict) -> int:
 
 def _of_the_parts(ordered: Sequence[dict]) -> Iterator[str]:
     """One line for each kind of trouble, with the days and groups that have it."""
+    parts = [
+        (f"{_when(kept)} {name} {part}", one, has_volume(name, part))
+        for kept in ordered
+        for name, group in kept["groups"].items()
+        for part, one in group["parts"].items()
+    ]
     for title, check in _CHECKS:
         found = [
-            f"{_when(kept)} {name} {part}: {words}"
-            for kept in ordered
-            for name, group in kept["groups"].items()
-            for part, one in group["parts"].items()
-            if (words := check(one, kept)) is not None
+            f"{where}: {words}"
+            for where, one, is_traded in parts
+            if (is_traded or check is not _volume) and (words := check(one)) is not None
         ]
         if found:
             more = f" and {len(found) - _SHOWN} more" if len(found) > _SHOWN else ""
             yield f"{title}: {'; '.join(found[:_SHOWN])}{more}"
 
 
-def _alone(one: dict, kept: dict) -> str | None:
+def _alone(one: dict) -> str | None:
     """Those that traded much, and those Dhan does not list."""
     found = [one["lacking_busy"], one["not_listed"]]
     count = sum(each["count"] for each in found)
@@ -125,32 +134,48 @@ def _alone(one: dict, kept: dict) -> str | None:
     return f"{count:,} ({some(names, count)})" if count else None
 
 
-def _missing(one: dict, kept: dict) -> str | None:
+def _missing(one: dict) -> str | None:
     count = one["only_theirs"] + one["lacking_minutes"]
     return f"{count:,}" if count > MOST_MINUTES_MISSING * one["minutes"] else None
 
 
-def _far(one: dict, kept: dict) -> str | None:
+def _far(one: dict) -> str | None:
     is_many = one["far_closes"] > MOST_FAR * one["minutes"]
     return percent(100 * one["far_closes"] / one["minutes"]) if is_many else None
 
 
-def _last_far(one: dict, kept: dict) -> str | None:
-    is_many = one["far_lasts"] > MOST_FAR * one["days"]
-    return f"{one['far_lasts']:,} of {one['days']:,}" if is_many else None
+def _last_far(one: dict) -> str | None:
+    """Where Dhan's last minute holds more trades, its last price is the later one. The report
+    counts these; they are no gap of Dhan's."""
+    count = one["far_lasts"] - one["fuller_lasts"]
+    return f"{count:,} of {one['days']:,}" if count > MOST_FAR * one["days"] else None
 
 
-def _high_low(one: dict, kept: dict) -> str | None:
-    least = min(one["same_high"], one["same_low"])
-    return share(least, one["days"]) if least < LEAST_SAME_DAYS * one["days"] else None
+def _high_low_far(one: dict) -> str | None:
+    is_many = one["far_highs_lows"] > MOST_FAR * one["days"]
+    return f"{one['far_highs_lows']:,} of {one['days']:,}" if is_many else None
+
+
+def _high_low(one: dict) -> str | None:
+    least, days = min(one["same_high"], one["same_low"]), one["days"]
+    is_low = days >= ENOUGH_FOR_A_SHARE and least < LEAST_SAME_DAYS * days
+    return share(least, days) if is_low else None
+
+
+def _volume(one: dict) -> str | None:
+    ours, theirs = one["volume_ours"], one["volume_theirs"]
+    is_apart = abs(ours - theirs) > MOST_VOLUME_APART * theirs
+    return f"{volume_share(ours, theirs)} of FYERS'" if theirs and is_apart else None
 
 
 _CHECKS: tuple[tuple[str, _Check], ...] = (
     ("Dhan has nothing of these, and they traded", _alone),
     ("Minutes with a trade that Dhan lacks", _missing),
     ("Closes that are far apart, over 1 in 100", _far),
-    ("Last prices of the day that are far apart, over 1 in 100", _last_far),
+    ("Last prices of the day that are far apart, over 1 in 100, though not later", _last_far),
+    ("The day's high or low is far apart, over 1 in 100", _high_low_far),
     ("The day's high or low is the same in only", _high_low),
+    ("Volume over 2 in 100 apart", _volume),
 )
 
 

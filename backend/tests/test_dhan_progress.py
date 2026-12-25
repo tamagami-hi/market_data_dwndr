@@ -13,6 +13,7 @@ from test_dhan_run import Bench as RunBench
 from app.api.candles import Progress as Known
 from app.candles_dhan import progress as module
 from app.candles_dhan.client import Reply
+from app.candles_dhan.due import done_already
 from app.candles_dhan.order import Phase
 from app.candles_dhan.progress import Progress, State
 from app.candles_dhan.week import Week
@@ -300,6 +301,22 @@ def test_mcx_of_the_day_before_is_not_counted_for_this_evening(tmp_path):
     run.once()
     bench.store.close()
     assert _steps(run.progress)["MCX"] == (1, 1, 1)
+
+
+def test_what_a_small_trial_leaves_out_is_not_counted_either(tmp_path):
+    bench = _run(tmp_path)
+    bench.run.once()
+
+    def without_shares(work):
+        return None if work.phase is Phase.CASH else work
+
+    now = bench.run._now()
+    everything = done_already(bench.store, bench.sessions, now)
+    narrowed = done_already(bench.store, bench.sessions, now, without_shares)
+    bench.store.close()
+
+    assert everything.pop(Phase.CASH) == (1, 1)
+    assert narrowed == everything
 
 
 def test_a_count_that_fails_costs_the_count_alone(tmp_path, monkeypatch, caplog):

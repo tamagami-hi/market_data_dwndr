@@ -12,7 +12,7 @@ from app.candles_dhan.nightly.against import Compared, DayAgainst, Group
 from app.candles_dhan.nightly.measure import Gap, Measure
 from app.candles_dhan.nightly.night import Night
 
-SCHEMA = 1
+SCHEMA = 2
 # Of each kind so many are named; the number says how many there are.
 MOST_NAMES = 40
 _COUNTS = tuple(one.name for one in fields(Measure) if one.type == "int")
@@ -47,6 +47,7 @@ def as_numbers(found: DayAgainst, night: Night, *, look: int, looked_at: float) 
             "awaited": expiring.awaited,
             "listed": night.expired,
             "unserved": _named(night.unserved),
+            "before_lists": night.is_before_the_lists,
         },
         "not_listed": _named(found.not_listed),
         "not_at_fyers": _named(found.not_at_fyers),

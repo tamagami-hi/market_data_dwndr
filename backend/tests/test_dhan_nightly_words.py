@@ -62,7 +62,8 @@ def _clean(day: dict) -> dict:
                 one[name] = {"count": 0, "names": []}
             for name in ("only_theirs", "lacking_minutes", "not_answered"):
                 one[name] = 0
-            one["far_closes"] = one["far_lasts"] = 0
+            one["far_closes"] = one["far_lasts"] = one["fuller_lasts"] = 0
+            one["far_highs_lows"], one["volume_ours"] = 0, one["volume_theirs"]
             one["same_high"] = one["same_low"] = one["days"]
     return clean
 
@@ -135,7 +136,17 @@ def test_before_the_first_expiry_evening_that_is_still_to_come(day):
         ({"lacking_minutes": 9_999_999}, "Minutes with a trade that Dhan lacks"),
         ({"minutes": 1_000, "far_closes": 11}, "Closes that are far apart, over 1 in 100"),
         ({"days": 100, "far_lasts": 2, "same_high": 100, "same_low": 100}, "options: 2 of 100"),
-        ({"same_low": 1}, "The day's high or low is the same in only"),
+        (
+            {"days": 100, "far_highs_lows": 2, "same_high": 98, "same_low": 98},
+            "The day's high or low is far apart, over 1 in 100",
+        ),
+        ({"days": 3, "far_highs_lows": 1, "same_high": 2, "same_low": 3}, "options: 1 of 3"),
+        (
+            {"days": 100, "same_high": 94, "same_low": 99},
+            "The day's high or low is the same in only",
+        ),
+        ({"volume_ours": 10_300, "volume_theirs": 10_000}, "options: 103.00%"),
+        ({"volume_ours": 9_700, "volume_theirs": 10_000}, "Volume over 2 in 100 apart"),
     ],
 )
 def test_each_trouble_in_the_numbers_is_said_with_its_day_and_group(day, change, words):
@@ -203,6 +214,10 @@ def test_the_running_table_has_a_column_for_each_day_and_marks_what_is_not_finis
         {"minutes": 1_000, "far_closes": 10},
         {"minutes": 10_000, "only_theirs": 6, "lacking_minutes": 4},
         {"alone_theirs": {"count": 4, "names": ["NSE:X"]}},  # a lot in the day's last minutes
+        {"days": 100, "far_lasts": 9, "fuller_lasts": 8, "same_high": 100, "same_low": 100},
+        {"days": 3, "same_high": 3, "same_low": 2},  # a tick, in one of three futures
+        {"volume_ours": 10_190, "volume_theirs": 10_000},
+        {"volume_ours": 5, "volume_theirs": 0},
     ],
 )
 def test_what_is_small_stays_in_the_report_and_out_of_the_way(day, change):
@@ -210,6 +225,40 @@ def test_what_is_small_stays_in_the_report_and_out_of_the_way(day, change):
     kept["groups"]["NIFTY"]["parts"]["options"] |= change
 
     assert standing([kept])[0] == "Nothing in the numbers"
+
+
+def test_an_index_has_no_volume_to_compare(day):
+    kept = _on(_clean(day), "2026-12-30")
+    kept["groups"]["NIFTY"]["parts"]["price"] |= {"volume_ours": 35, "volume_theirs": 1}
+    assert standing([kept])[0] == "Nothing in the numbers"
+
+    kept["groups"]["Cash stocks"]["parts"]["price"] |= {"volume_ours": 35, "volume_theirs": 1}
+    assert "Cash stocks price: 3500.00%" in standing([kept])[0]
+
+
+def test_the_report_says_where_dhan_counted_later_trades(day):
+    kept = _clean(day)
+    assert "The last price of the day: none is far apart" in report(kept, [], "")
+
+    cash = kept["groups"]["Cash stocks"]["parts"]["price"]
+    cash |= {"days": 2_894, "far_lasts": 49, "fuller_lasts": 47}
+
+    text = report(kept, [], "")
+
+    assert "The last price of the day: far apart for 49 instruments" in text
+    assert "In 47 of them Dhan counted more trades in the last minute" in text
+
+
+def test_of_a_day_before_the_first_list_nothing_is_said_about_an_expiry(day):
+    kept = _clean(day)
+    kept["expiring"] |= {"both": 0, "only_ours": 0, "listed": 0}
+    assert "Expiry: nothing expired that day" in report(kept, [], "")
+
+    kept["expiring"]["before_lists"] = True
+
+    text = report(kept, [], "")
+    assert "Expiry: not known, for the job had no list of that day" in text
+    assert "nothing expired" not in text
 
 
 def test_what_dhan_is_asked_once_a_week_is_said_to_be_not_compared(day):

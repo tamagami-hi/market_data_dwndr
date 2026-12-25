@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Callable, Collection
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, time
 from enum import StrEnum
 from pathlib import Path
@@ -119,8 +119,9 @@ class DayAgainst:
     unfinished: dict[Group, list[str]] = field(default_factory=_by_group(list))
     # Finished at FYERS, and no file of ours: not written yet, or Dhan does not list it.
     not_ours: dict[Group, list[str]] = field(default_factory=_by_group(list))
+    # Indices Dhan does not list, and the chains that need one of them for their spot.
     not_listed: list[str] = field(default_factory=list)
-    # Dhan has candles of these, and FYERS no file.
+    # Dhan has these, and FYERS no file: it writes none for an underlying without a trade.
     not_at_fyers: list[str] = field(default_factory=list)
     expiring: Expiring = field(default_factory=Expiring)
     # Shares, indices and futures that are far apart in half of their minutes, by the median gap
@@ -322,11 +323,12 @@ class _Comparison:
         self, group: Group, part: Part, mine: Rows, others: Rows, session: Window | None
     ) -> None:
         one = self.found.parts[(group, part)]
-        one.measure += measure(mine, others, session, FAR[part])
-        if part is not Part.OPTIONS:
-            self._find_levels(mine, others, FAR[part])
         # An index has no volume at all; for the rest a candle without one is no trade.
         is_index = part is Part.PRICE and group not in (Group.STOCKS, Group.CASH)
+        found = measure(mine, others, session, FAR[part])
+        one.measure += replace(found, fuller_lasts=0) if is_index else found
+        if part is not Part.OPTIONS:
+            self._find_levels(mine, others, FAR[part])
         for symbol in sorted(mine.keys() - others.keys()):
             if is_index or _is_traded(mine[symbol]):
                 one.only_ours.append(symbol)
@@ -365,14 +367,30 @@ class _Comparison:
         if not is_awaited:
             for folder, same in ((FUTURES, self._same_contracts), (CHAIN, self._same_chain)):
                 paths = [side.path(folder, line) for side in (self._ours, self._theirs)]
-                if self._ours.title(paths[0]) not in self._awaited:
-                    same(f"{folder} {title}", *(p if p.is_file() else None for p in paths))
+                if self._ours.title(paths[0]) in self._awaited:
+                    continue
+                if folder == CHAIN and self._is_explained(line, *paths):
+                    continue
+                same(f"{folder} {title}", *(p if p.is_file() else None for p in paths))
         mine, others = (side.expiries(line) for side in (self._ours, self._theirs))
         for expiry in sorted(mine.keys() | others.keys()):
             expected = self._ours.title(self._ours.expiry_path(line, expiry))
             if expected not in self._awaited:
                 name = f"{EXPIRY} {title} {expiry}"
                 self._same_chain(name, mine.get(expiry), others.get(expiry))
+
+    def _is_explained(self, line: Line, mine: Path, other: Path) -> bool:
+        """Whether one side has no chain for a reason that is told elsewhere: Dhan does not list
+        the index itself, or FYERS wrote nothing at all of the underlying."""
+        title = " ".join(line)
+        has_mine, has_other = mine.is_file(), other.is_file()
+        if has_other and not has_mine and title in self.found.not_listed:
+            self.found.not_listed.append(f"{CHAIN} {title}")
+            return True
+        if has_mine and not has_other and not self._theirs.has(WIDE, line):
+            self.found.not_at_fyers.append(f"{CHAIN} {title}")
+            return True
+        return False
 
     def _same_contracts(self, title: str, mine: Path | None, other: Path | None) -> None:
         if self._is_one_missing(title, mine, other):

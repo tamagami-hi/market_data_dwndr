@@ -68,9 +68,14 @@ class Measure:
     same_last: int = 0
     volume_ours: int = 0
     volume_theirs: int = 0
-    # Closes, and last prices of the day, that are far apart.
+    # Closes, and last prices of the day, that are far apart; and of those last prices the ones
+    # where our side of the same last minute holds more volume: it ends with trades the other
+    # side lacks.
     far_closes: int = 0
     far_lasts: int = 0
+    fuller_lasts: int = 0
+    # Contracts whose high or low of the day is far apart.
+    far_highs_lows: int = 0
     # Minutes that one side alone has, with a trade and without one.
     only_ours: int = 0
     only_ours_quiet: int = 0
@@ -223,10 +228,16 @@ def _days(left: _Side, right: _Side, far: Far) -> dict[str, int]:
     same = [_count(one[a] == other[b]) for one, other in zip(mine[:3], others[:3], strict=True)]
     volumes = [int(one[at].sum()) for one, at in ((mine[3], a), (others[3], b))]
     names = ("same_high", "same_low", "same_last", "volume_ours", "volume_theirs")
+    is_high_far, is_low_far, is_last_far = (
+        _are_far(one[a], other[b], far) for one, other in zip(mine[:3], others[:3], strict=True)
+    )
+    is_fuller = (mine[5][a] == others[5][b]) & (mine[4][a] > others[4][b])
     return {
         "days": len(a),
         **dict(zip(names, (*same, *volumes), strict=True)),
-        "far_lasts": _count(_are_far(mine[2][a], others[2][b], far)),
+        "far_lasts": _count(is_last_far),
+        "fuller_lasts": _count(is_last_far & is_fuller),
+        "far_highs_lows": _count(is_high_far | is_low_far),
     }
 
 
@@ -240,10 +251,12 @@ def _percent(ours: np.ndarray, theirs: np.ndarray) -> np.ndarray:
 
 
 def _day_values(side: _Side) -> tuple[np.ndarray, ...]:
+    """Whose, and of each: the high, the low, the last price, the volume of the day, that of
+    its last minute, and when that was."""
     starts, rows = side.starts(), side.rows
     if not len(starts):
         nothing = np.empty(0, "<i8")
-        return (nothing,) * 5
+        return (nothing,) * 7
     ends = np.append(starts[1:], len(rows)) - 1
     return (
         side.of[starts],
@@ -251,6 +264,8 @@ def _day_values(side: _Side) -> tuple[np.ndarray, ...]:
         np.minimum.reduceat(rows["low"], starts),
         rows["close"][ends],
         np.add.reduceat(rows["volume"].astype("<i8"), starts),
+        rows["volume"][ends],
+        rows["stamp"][ends],
     )
 
 
@@ -286,7 +301,8 @@ def _late(left: _Side, right: _Side, window: Window) -> dict[str, object]:
     whose = np.unique(others.of)
     in_day = _inside(right, window)
     in_day = in_day.where(np.isin(in_day.of, whose))
-    (of, _, _, last, traded), (late_of, _, _, late_last, _) = map(_day_values, (in_day, others))
+    of, _, _, last, traded, *_ = _day_values(in_day)
+    late_of, _, _, late_last, *_ = _day_values(others)
     _, a, b = np.intersect1d(of, late_of, assume_unique=True, return_indices=True)
     late_volume = int(others.rows["volume"].sum())
     return {

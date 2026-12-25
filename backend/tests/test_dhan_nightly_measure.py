@@ -77,6 +77,41 @@ def test_the_days_high_low_and_last_price_are_each_contracts_own():
     assert (found.days, found.same_high, found.same_low, found.same_last) == (2, 1, 2, 1)
 
 
+def test_a_last_price_far_off_is_told_apart_where_dhan_counted_later_trades():
+    def day(close, volume, before=5):
+        return _rows((0, *FLAT[:4], before, 0), (1, *FLAT[:3], close, volume, 0))
+
+    ours = {"A": day(200, 9), "B": day(200, 5), "C": day(200, 4, before=99), "D": day(101, 9)}
+    theirs = {name: day(100, 5) for name in ours}
+
+    found = measure(ours, theirs, far=Far(percent=5, paise=10))
+
+    assert (found.far_lasts, found.fuller_lasts) == (3, 1)
+
+
+def test_a_last_minute_that_dhan_lacks_is_not_excused_by_the_volume_of_the_one_before():
+    ours = {"A": _rows((0, *FLAT[:4], 500, 0))}
+    theirs = {"A": _rows((0, *FLAT[:4], 500, 0), (1, 100, 150, 100, 150, 5, 0))}
+
+    found = measure(ours, theirs, far=Far(percent=5, paise=10))
+
+    assert (found.far_lasts, found.fuller_lasts) == (1, 0)
+
+
+def test_a_high_or_low_counts_as_far_once_for_each_contract():
+    ours = {
+        "BOTH": _rows((0, 100, 200, 50, 100, 1, 0)),
+        "LOW": _rows((0, 100, 100, 50, 100, 1, 0)),
+        "HIGH": _rows((0, 100, 200, 100, 100, 1, 0)),
+        "TICK": _rows((0, 100, 101, 99, 100, 1, 0)),
+    }
+    theirs = {name: _rows((0, *FLAT)) for name in ours}
+
+    found = measure(ours, theirs, far=Far(percent=5, paise=10))
+
+    assert (found.same_high, found.same_low, found.far_highs_lows) == (1, 1, 3)
+
+
 def test_minutes_of_one_side_are_counted_with_and_without_a_trade():
     ours = {"A": _rows((0, *FLAT), (1, *FLAT), (2, 100, 100, 100, 100, 0, 9))}
     theirs = {"A": _rows((0, *FLAT), (5, 100, 100, 100, 100, 0, 9))}

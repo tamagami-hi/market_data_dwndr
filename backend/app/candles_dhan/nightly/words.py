@@ -85,10 +85,10 @@ def _together(parts: dict[str, dict], what: str) -> str:
 
 def _volume(name: str, parts: dict[str, dict]) -> list[str]:
     """An index has no volume of its own, and a share has no open interest."""
-    traded = [one for part, one in parts.items() if part != _PRICE or name in _SHARES]
+    traded = [one for part, one in parts.items() if has_volume(name, part)]
     ours, theirs = (sum(one[side] for one in traded) for side in ("volume_ours", "volume_theirs"))
     with_oi = sum(one["with_oi"] for one in parts.values())
-    words = [f"Volume: {100 * ours / theirs:.2f}% of FYERS'"] if theirs else []
+    words = [f"Volume: {volume_share(ours, theirs)} of FYERS'"] if theirs else []
     if with_oi:
         same = sum(one["same_oi"] for one in parts.values())
         words.append(f"Open interest the same: {share(same, with_oi)} of the minutes")
@@ -144,7 +144,7 @@ def _unfinished(kept: dict) -> str:
 
 
 def _known(kept: dict) -> list[str]:
-    return [_late(kept), _opens(kept), _expiry(kept)]
+    return [_late(kept), _lasts(kept), _opens(kept), _expiry(kept)]
 
 
 def _late(kept: dict) -> str:
@@ -170,6 +170,18 @@ def _late(kept: dict) -> str:
     )
 
 
+def _lasts(kept: dict) -> str:
+    """Before 15:30. FYERS' last minute often ends before the day's very last trades."""
+    parts = [one for group in kept["groups"].values() for one in group["parts"].values()]
+    far, fuller = (sum(one[what] for one in parts) for what in ("far_lasts", "fuller_lasts"))
+    if not far:
+        return "The last price of the day: none is far apart"
+    return (
+        f"The last price of the day: far apart for {_many(far, 'instrument')}. In {fuller:,} of "
+        "them Dhan counted more trades in the last minute"
+    )
+
+
 def _opens(kept: dict) -> str:
     parts = [one for group in kept["groups"].values() for one in group["parts"].values()]
     minutes, other, carried = (
@@ -185,6 +197,8 @@ def _expiry(kept: dict) -> str:
     """What the evening of an expiry has to show: did Dhan serve its contracts to the end?"""
     found = kept["expiring"]
     traded, lacking = found["both"] + found["only_ours"], found["only_theirs"]["count"]
+    if found["before_lists"]:
+        return "Expiry: not known, for the job had no list of that day"
     if not (found["listed"] or traded or lacking):
         return "Expiry: nothing expired that day"
     unserved = found["unserved"]["count"]
@@ -213,8 +227,8 @@ def _others(kept: dict) -> list[str]:
         ("Files that cannot be read", kept["unreadable"]),
         ("Files not written yet, for want of an answer", night["waiting"]),
         ("Files written without someone who did not answer", night["lacking"]),
-        ("Indices that Dhan does not list", kept["not_listed"]),
-        ("Dhan has candles of these, FYERS no file", kept["not_at_fyers"]),
+        ("Indices that Dhan does not list, and their chains", kept["not_listed"]),
+        ("Dhan has these, FYERS no file", kept["not_at_fyers"]),
     ):
         if found["count"]:
             shown = "; ".join(found["names"][:_SHOWN])
@@ -237,6 +251,15 @@ def share(count: int, of: int) -> str:
     if not of:
         return "-"
     return "100%" if count == of else f"{1_000 * count // of / 10:.1f}%"
+
+
+def has_volume(name: str, part: str) -> bool:
+    """An index is not traded: what the sources call its volume is not one."""
+    return part != _PRICE or name in _SHARES
+
+
+def volume_share(ours: int, theirs: int) -> str:
+    return f"{100 * ours / theirs:.2f}%"
 
 
 def rupees(paise: float) -> str:

@@ -18,8 +18,8 @@ from app.candles_dhan.build import DayBuilder
 from app.candles_dhan.client import Reply, ServerTrouble
 from app.candles_dhan.dayfile import read_candles_file, source_of
 from app.candles_dhan.nightly import looks
-from app.candles_dhan.nightly.against import Group, Part, compare_day
-from app.candles_dhan.nightly.numbers import is_complete
+from app.candles_dhan.nightly.against import Asked, Group, Part, compare_day
+from app.candles_dhan.nightly.numbers import SCHEMA, is_complete
 from app.candles_dhan.nightly.view import DayView
 from app.candles_dhan.sessions import Sessions
 from app.candles_dhan.store import StoreError
@@ -311,7 +311,7 @@ def test_two_looks_are_never_under_way_at_once(nights):
 def _kept(into, day, looked_at, *, complete=True):
     unfinished = [] if complete else ["IDEA"]
     kept = {
-        "schema": 1,
+        "schema": SCHEMA,
         "day": f"{day}",
         "looked_at": looked_at,
         "groups": {"F&O stocks": {"unfinished": unfinished, "not_ours": []}},
@@ -372,7 +372,7 @@ def test_the_newest_day_comes_first_and_none_before_the_first_list_or_after_fyer
 def test_numbers_of_another_version_are_made_anew(tmp_path):
     _kept(tmp_path, MON, at(TUE, "07:00"))
     path = tmp_path / "days" / f"{MON}.json"
-    path.write_text(path.read_text().replace('"schema": 1', '"schema": 0'))
+    path.write_text(path.read_text().replace(f'"schema": {SCHEMA}', '"schema": 0'))
 
     assert looks.read_day(tmp_path, MON) is None
     assert looks.all_days(tmp_path) == []
@@ -397,7 +397,70 @@ def test_an_underlying_without_one_candle_on_either_side_is_not_waited_for(night
     found = compare_day(nights.into, nights.root, MON)
 
     assert found.unfinished == {}
-    assert "CHAIN NSE IDEA: only from Dhan" in found.findings
+    # A file more than FYERS has is told, and is no fault.
+    assert found.not_at_fyers == ["CHAIN NSE IDEA"] and found.findings == []
+
+
+def test_a_chain_dhan_cannot_have_is_told_with_the_index_it_does_not_list(nights):
+    """NIFTYFPI: Dhan has its contracts and not its spot, and a chain needs the spot."""
+    nights.night(MON)
+    nights.fyers_writes(MON)
+    nights.look(MON)
+    for folder in ("INDEX", "CHAIN"):
+        (nights.into / f"1MIN/{folder}/NSE/NIFTY/2026/{MON}.bin.zst").unlink()
+
+    def asked(symbol):
+        return Asked.NOT_LISTED if symbol == "NSE:NIFTY50-INDEX" else Asked.ANSWERED
+
+    found = compare_day(nights.into, nights.root, MON, asked)
+
+    assert found.findings == []
+    assert found.not_listed == ["NSE NIFTY", "CHAIN NSE NIFTY"]
+    # Were the index listed, a chain that is not there would be a fault.
+    faults = compare_day(nights.into, nights.root, MON).findings
+    assert faults == ["CHAIN NSE NIFTY: only from FYERS"]
+
+
+def test_an_indexs_so_called_volume_excuses_no_last_price(nights):
+    nights.night(MON)
+    nights.fyers_writes(MON)
+    nights.look(MON)
+
+    def end_elsewhere(symbol, rows):
+        if symbol in ("NSE:NIFTY50-INDEX", "NSE:M&M-EQ"):
+            last = rows["stamp"] == at(MON, "15:29")
+            rows["close"][last] += rows["close"][last] // 100
+            rows["volume"][last] += 1
+        return rows
+
+    for name in ("INDEX/NSE/NIFTY", "EQUITY/NSE"):
+        _change(nights.into, f"1MIN/{name}/2026/{MON}.bin.zst", end_elsewhere)
+
+    parts = compare_day(nights.into, nights.root, MON).parts
+
+    index, shares = (parts[(g, Part.PRICE)].measure for g in (Group.NIFTY, Group.STOCKS))
+    assert (index.far_lasts, index.fuller_lasts) == (1, 0)
+    assert (shares.far_lasts, shares.fuller_lasts) == (1, 1)
+
+
+def test_a_chain_that_fyers_lacks_is_a_fault_if_it_has_the_contracts(nights):
+    nights.night(MON)
+    nights.fyers_writes(MON)
+    nights.look(MON)
+    (nights.root / f"1MIN/CHAIN/BSE/SENSEX/2026/{MON}.bin.zst").unlink()
+
+    found = compare_day(nights.into, nights.root, MON)
+
+    assert found.not_at_fyers == []
+    assert found.unfinished == {Group.SENSEX: ["SENSEX"]}
+
+
+def test_of_a_day_before_the_first_list_the_numbers_say_so(nights):
+    nights.night(TUE)
+    nights.fyers_writes(MON, TUE)
+
+    assert nights.look(MON, "23:58")["expiring"]["before_lists"] is True
+    assert nights.look(TUE)["expiring"]["before_lists"] is False
 
 
 def test_an_underlying_dhan_has_no_candle_of_is_told_by_its_contracts(nights):
