@@ -146,3 +146,22 @@ def test_a_price_of_nothing_divides_nothing():
     found = measure({"A": ours}, {"A": theirs})
 
     assert found.widest.paise == 5 and found.widest.percent == 0
+
+
+def test_an_open_both_sides_carry_over_is_not_dhans_habit():
+    """Both opens are their own last close, and those differ: nothing is said of Dhan's way."""
+    ours = {"A": _rows((0, 100, 100, 100, 102, 1, 0), (1, 102, 105, 102, 105, 1, 0))}
+    theirs = {"A": _rows((0, 100, 103, 100, 103, 1, 0), (1, 103, 105, 103, 105, 1, 0))}
+
+    found = measure(ours, theirs)
+
+    assert (found.other_open, found.carried_open) == (1, 0)
+
+
+def test_open_interest_one_side_does_not_know_is_not_compared():
+    ours, theirs = _rows((0, *FLAT[:5], 0)), _rows((0, *FLAT[:5], 0))
+    theirs["flags"] = FLAG_PRESENT | FLAG_VOLUME
+
+    found = measure({"A": ours}, {"A": theirs})
+
+    assert (found.minutes, found.with_oi, found.same_oi) == (1, 0, 0)

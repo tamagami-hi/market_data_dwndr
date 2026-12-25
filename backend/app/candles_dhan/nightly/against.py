@@ -37,6 +37,10 @@ _CASH_TITLE = "all shares"
 # An instrument that one side lacks matters if it traded in so many minutes. One lot in the
 # day's last minutes, which Dhan leaves out at times, does not.
 BUSY_MINUTES = 30
+# FYERS writes no file for an underlying nothing of which it saw traded. Once so much of a
+# group is there, one without a file is taken for that, and not for one that is still to come.
+# If that is wrong, the next look puts it right; till then it is Dhan's alone, no gap of Dhan's.
+MOSTLY_THERE = 0.75
 
 
 class Group(StrEnum):
@@ -116,6 +120,8 @@ class DayAgainst:
     # Finished at FYERS, and no file of ours: not written yet, or Dhan does not list it.
     not_ours: dict[Group, list[str]] = field(default_factory=_by_group(list))
     not_listed: list[str] = field(default_factory=list)
+    # Dhan has candles of these, and FYERS no file.
+    not_at_fyers: list[str] = field(default_factory=list)
     expiring: Expiring = field(default_factory=Expiring)
     # Shares, indices and futures that are far apart in half of their minutes, by the median gap
     # in per cent: a split, or a wrong name. Among thousands no share of closes would show one.
@@ -161,6 +167,9 @@ class _Comparison:
         self._session = None if is_special else (at(day, first), at(day, end))
         self._indices = self._both(INDEX_FOLDER)
         self.found = DayAgainst(day)
+        # By group and folder: the names FYERS has no file of, and how many it has.
+        self._absent: dict[tuple[Group, str], list[str]] = defaultdict(list)
+        self._there: dict[tuple[Group, str], int] = defaultdict(int)
 
     def run(self) -> DayAgainst:
         for line in sorted(self._indices):
@@ -170,6 +179,7 @@ class _Comparison:
             if self._with_mcx or line[0] != MCX:
                 self._contracts(line)
         self._cash({name for exchange, name in lines if exchange == _CASH[0]})
+        self._settle_absent()
         return self.found
 
     def _both(self, folder: str) -> set[Line]:
@@ -246,8 +256,9 @@ class _Comparison:
     ) -> tuple[Listed, Listed] | None:
         """What both files hold. If one of them is not there, that is noted."""
         if not self._theirs.has(folder, line):
-            self.found.unfinished[group].append(name)
+            self._absent[(group, folder)].append(name)
             return None
+        self._there[(group, folder)] += 1
         if not self._ours.has(folder, line):
             self.found.not_ours[group].append(name)
             return None
@@ -262,6 +273,15 @@ class _Comparison:
             self.found.unreadable.append(f"{folder} {' '.join(line)} of {whose}: {exc}")
             return None
         return list(zip(header.instruments, rows, strict=True))
+
+    def _settle_absent(self) -> None:
+        """What FYERS has no file of: still to come, or never."""
+        for (group, folder), names in self._absent.items():
+            there = self._there[(group, folder)]
+            if there >= MOSTLY_THERE * (there + len(names)):
+                self.found.not_at_fyers += [f"{folder} {name}" for name in names]
+            else:
+                self.found.unfinished[group] += names
 
     def _without_ours(self, line: Line) -> tuple[Listed, Listed] | None:
         """No contract of it has a candle at Dhan: each is asked about by itself."""

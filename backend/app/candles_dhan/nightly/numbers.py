@@ -49,6 +49,7 @@ def as_numbers(found: DayAgainst, night: Night, *, look: int, looked_at: float) 
             "unserved": _named(night.unserved),
         },
         "not_listed": _named(found.not_listed),
+        "not_at_fyers": _named(found.not_at_fyers),
         "levels": dict(sorted(found.levels.items())),
         "same_files": found.same_files,
         "findings": _named(found.findings),

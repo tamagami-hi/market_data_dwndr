@@ -443,6 +443,11 @@ def test_a_contract_that_traded_busily_and_dhan_lacks_is_named(nights, monkeypat
     assert futures.only_theirs == futures.lacking_busy == [gone]
     assert futures.lacking_minutes >= 3
 
+    # One that traded a little is counted, and not called busy.
+    monkeypatch.setattr("app.candles_dhan.nightly.against.BUSY_MINUTES", 300)
+    futures = compare_day(nights.into, nights.root, MON).parts[(Group.NIFTY, Part.FUTURES)]
+    assert (futures.only_theirs, futures.lacking_busy) == ([gone], [])
+
 
 def test_contracts_dhan_drops_on_their_last_evening_are_missing_and_not_merely_late(nights):
     """The question of Tuesday 29 December. Not answered would sound as if there were time."""
@@ -615,3 +620,27 @@ def test_a_look_that_was_given_up_does_not_hold_up_an_older_day(tmp_path):
     assert newest[0] == TUE
 
     assert looks.due(tmp_path, now, SESSIONS, **given, given_up={newest})[0] == MON
+
+
+def test_an_underlying_fyers_never_wrote_is_not_waited_for_once_the_rest_is_there(tmp_path):
+    """SENSEX50 on 23 December: Dhan has a few candles of its options, FYERS has no file."""
+    names = [f"STOCK{n}" for n in range(8)]
+    ours, theirs = tmp_path / "ours", tmp_path / "theirs"
+    sample = _fyers_tree()[f"1MIN/FNO/NSE/M_M/2026/{MON}.bin.zst"]
+
+    def write(root, some):
+        for name in some:
+            path = root / f"1MIN/FNO/NSE/{name}/2026/{MON}.bin.zst"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(sample)
+
+    write(ours, names)
+    write(theirs, names[:5])
+    early = compare_day(ours, theirs, MON)
+    assert early.unfinished[Group.STOCKS] == names[5:]
+    assert early.not_at_fyers == []
+
+    write(theirs, names[:7])
+    late = compare_day(ours, theirs, MON)
+    assert late.unfinished == {Group.CASH: ["all shares"]}
+    assert late.not_at_fyers == ["FNO STOCK7"]

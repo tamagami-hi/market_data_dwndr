@@ -20,6 +20,7 @@ def report(kept: dict, standing: Sequence[str], table: str) -> str:
     lines = [
         f"**Dhan against FYERS: {_long(day_of(kept))}**",
         f"Look {kept['look']}, {_moment(ist_time(kept['looked_at']))}. {_unfinished(kept)}",
+        f"In the way of 4 January: {_many(len(standing), 'point')}, listed at the end.",
     ]
     for group in Group:
         lines += _group(group.value, kept["groups"][group.value])
@@ -213,6 +214,7 @@ def _others(kept: dict) -> list[str]:
         ("Files not written yet, for want of an answer", night["waiting"]),
         ("Files written without someone who did not answer", night["lacking"]),
         ("Indices that Dhan does not list", kept["not_listed"]),
+        ("Dhan has candles of these, FYERS no file", kept["not_at_fyers"]),
     ):
         if found["count"]:
             shown = "; ".join(found["names"][:_SHOWN])
