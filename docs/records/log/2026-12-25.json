@@ -656,6 +656,13 @@
       "agent": "Claude Opus 5.6",
       "verb": "question_answer",
       "target": "Q-4: DEC-10"
+    },
+    {
+      "at": "2026-12-25T09:35:06.446Z",
+      "session": "79518b45-5f49-40cd-a0a7-94dd9ed9231f",
+      "track": "main",
+      "agent": "Claude Opus 5.6",
+      "verb": "session_close"
     }
   ]
 }
