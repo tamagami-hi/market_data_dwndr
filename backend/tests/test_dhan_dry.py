@@ -77,9 +77,9 @@ def test_after_midnight_the_rest_leaves_the_evening_its_share(tmp_path):
 
     [before, after] = [line.split() for line in text.splitlines() if line.startswith("all other")]
     assert before[-2:] == ["23:50", "23:56"]
-    assert int(before[-3]) == pytest.approx(6 * 60 * 2.7, abs=10)
+    assert int(before[-3]) == pytest.approx(6 * 60 * 2.5, abs=10)
     # Four minutes to midnight, and then 100: all that Wednesday can spare.
-    assert int(after[-3]) == pytest.approx(4 * 60 * 2.7 + 100, abs=10)
+    assert int(after[-3]) == pytest.approx(4 * 60 * 2.5 + 100, abs=10)
 
 
 def test_in_the_small_hours_mcx_is_due_at_once_and_nothing_runs_into_the_market(tmp_path):

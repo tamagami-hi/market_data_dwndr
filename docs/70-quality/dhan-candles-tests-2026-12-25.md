@@ -123,7 +123,7 @@ The containers `market-data-dwndr-backend` and `-frontend` were not touched: sam
 | Is a contract still served on the evening it expires? | the first expiry evening: the job says "Not served on its last evening" if not |
 | Does a stamp name the candle's start, are prices whole paise, are splits worked in, is a minute without a trade given? | the trial's comparison with FYERS |
 | Does a live future hold its own candles before the last expiry, or another contract's, as with FYERS? | the trial's last lines |
-| Does 2.7 requests a second hold? | the first long night; the job slows down by itself |
+| Does 2.7 requests a second hold? | the first long night; the job slows down by itself. **Answered on 25 December: no,** see [[dhan-candles-trial-2026-12-25]], section 6 |
 | When does Dhan's daily count start again? | the same |
 | Dhan's profile answer in reality | the first run; an answer it does not understand is noted and stops nothing |
 

@@ -65,4 +65,18 @@ related: ["[[dhan-candles-plan]]", "[[dhan-candles-tests-2026-12-25]]", "[[chang
 
 `CHAIN/BSE/SENSEX/2026/2026-12-24` holds no option candle, and `FNO/BSE/SENSEX` of that day has none of the contracts that expired on it. The file was written that evening at 20:44. Dhan no longer lists them. FYERS can serve expired contracts for as long as its plan runs, until about 1 January 2027.
 
+## 6. The first long run: the pace was too high
+
+The job began at 12:26:17 at 2.7 requests a second. At 13:24:04, after about 9,340 requests, Dhan answered "too many requests", again a minute later and a minute after that; then it accepted again. So Dhan has a limit for an hour, near that number. The trial was too short to meet it.
+
+**Each of the three refusals slowed the job by a third,** which left 0.8 a second for the rest of the day. On an ordinary evening that would have cost only time. On a monthly expiry it would have lost contracts. A simulated evening of seven hours against that limit:
+
+| | Requests answered | Refusals |
+| --- | --- | --- |
+| v0.4.1 | 26,590 | 3 |
+| corrected: 2.5 a second, and one slowdown for the refusals of one hour | 63,001 | 0 |
+| corrected, with 2,000 an hour taken by another program | 40,242 | 5 |
+
+A monthly expiry needs about 55,000 that evening. The next one is Tuesday 29 December, so the corrected version has to run before 16:00 on that day.
+
 The scripts and logs are in `.temp/dhan-candles/evidence` of the worktree, which git ignores.

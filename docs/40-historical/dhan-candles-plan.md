@@ -89,7 +89,7 @@ Two things stay in `_state/dhan/` for good, both small: Dhan's public list of ea
 - **How it reaches the job:** the backend leaves a copy of its calendar in `MARKET_DATA/_calendar/`, a folder with nothing else in it, at each start and each save. The job's container has that folder to read only. It cannot be given the original: that file is closed to other users, lies beside the broker's session, and is replaced at each save, so a mounted file would stay the old one. Without the copy, or with a damaged one, both the job and the live capture go on; `status` says what has come from the dashboard.
 - **MCX** trades on some of NSE's holidays, often in the evening alone. The job takes every weekday for a day of MCX; one without candles gives no file.
 
-**Pace: 2.7 requests a second, at most 80,000 a day.** Dhan allows 5 and 100,000, and names no limit for a minute or an hour. The limits are per user, all data endpoints together (Dhan's staff), so **a trading engine on the same account shares them**. A user measured refusals above about 10,000 an hour in April 2026; 2.7 a second is 9,720. The day's 80,000 take 8.2 hours. When the daily count starts again is not documented; the job counts by the calendar day in India.
+**Pace: 2.5 requests a second, at most 80,000 a day.** Dhan allows 5 and 100,000, and names no limit for a minute or an hour. The limits are per user, all data endpoints together (Dhan's staff), so **a trading engine on the same account shares them**. There is one for the hour all the same: a user measured refusals above about 10,000 in April 2026, and on 25 December 2026 Dhan refused this job after about 9,340 within its first hour, at 2.7 a second. 2.5 a second is 9,000. The day's 80,000 take 8.9 hours. When the daily count starts again is not documented; the job counts by the calendar day in India.
 
 **Before a night starts** the job asks Dhan's profile call whether the data plan is active. "Deactive" stops it with those words. Any answer it does not understand is noted and stops nothing: a lost expiry costs more than an hour of refusals.
 
@@ -106,7 +106,7 @@ Two things stay in `_state/dhan/` for good, both small: Dhan's public list of ea
 | 7 | MCX, after 23:56: what expires today, futures, nearest options | 3,700 |
 | 8 | All other expiries, the longest unasked first | about 106,000 a week |
 
-By the job's own dry run on that list, everything a day file waits for is asked by about 21:00. Row 8 fills the time around MCX, and the weekend.
+By the job's own dry run on that list, everything a day file waits for is asked by about 21:15. Row 8 fills the time around MCX, and the weekend.
 
 - **The day's share is kept for its evening.** After midnight row 8 stops at 20,000 requests on a trading day: a monthly expiry needs about 55,000 that same evening.
 - **A long night plans afresh at 23:56,** so that MCX's expiring contracts come before the rest of row 8.
@@ -133,7 +133,7 @@ By the job's own dry run on that list, everything a day file waits for is asked 
 
 It also says how many of the contracts that expire within a week are not held to the last session. **That number should be 0 each evening:** then a missed night costs one day of a contract and not its whole life.
 
-**The weekend** asks from Friday 16:00 to Monday 08:55 without a break but for the token, up to 80,000 requests on each of the two days. That is 160,000, so even a week in which nothing was asked fits, by a little. Each time Dhan refuses for pace, the job goes on at two thirds of the pace; after two refusals a day's share still fits into a day.
+**The weekend** asks from Friday 16:00 to Monday 08:55 without a break but for the token, up to 80,000 requests on each of the two days. That is 160,000, so even a week in which nothing was asked fits, by a little. When Dhan refuses for pace, the job goes on at two thirds of the pace, once for the refusals of one hour: a full hour stays full for some minutes and refuses each try. After refusals in two different hours a day's share still fits into a day.
 
 **What a weekend cannot repair:** a contract that expired in the week. Dhan serves it no longer, and `rollingoption` gives only the strikes near the money, of NSE's and BSE's options alone. NIFTY's weekly expiry is a Tuesday and SENSEX's a Thursday. That is why what expires today comes first each evening, and what expires within a week comes first in row 8.
 

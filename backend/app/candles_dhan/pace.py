@@ -1,7 +1,8 @@
 """How fast the job asks, shared by its workers.
 
 Dhan allows a user 5 requests a second and 100,000 a day, everything on the account
-together. A user measured refusals above about 10,000 an hour, so the pace stays below it.
+together. It does not name its limit for an hour. On 25 December 2026 it refused this job
+after about 9,340 requests within one, so the pace stays at 9,000.
 """
 
 from __future__ import annotations
@@ -13,15 +14,16 @@ from datetime import date
 
 from app.candles_dhan.ist import ist_day
 
-PER_SECOND = 2.7
+PER_SECOND = 2.5
 PER_DAY = 80_000
 # Kept back for a trading day's evening: a monthly expiry needs about 55,000.
 EVENING_SHARE = 60_000
 REFUSED_WAIT_SECONDS = 60.0
+HOUR_SECONDS = 3_600.0
 SLOWER = 1.5
 MUCH_SLOWER = 4.0
 # After a warning of a block, midnight alone does not bring the full pace back.
-SLOW_FOR_SECONDS = 12 * 3_600.0
+SLOW_FOR_SECONDS = 12 * HOUR_SECONDS
 
 
 class DayIsFull(Exception):
@@ -54,8 +56,10 @@ class Pace:
         self._next = 0.0
         self._refusals = 0
         self._waiting_until = 0.0
-        # How much the refusals of one moment have slowed it: the strongest counts.
+        # How much the refusals of one hour have slowed it: the strongest counts. The hour that
+        # was full stays full for some minutes, and says the same thing each time it is asked.
         self._slowed = 1.0
+        self._slowed_until = 0.0
         self._slow_until = 0.0
 
     def take(self, *, leave: int = 0) -> None:
@@ -69,6 +73,7 @@ class Pace:
                 self._refusals = 0
                 if now >= self._slow_until:
                     self._gap = self._first_gap
+                    self._slowed_until = 0.0
             if self._asked >= self._per_day:
                 raise DayIsFull(f"{self._per_day:,} requests were asked on {today}")
             if leave and self._asked >= self._per_day - leave:
@@ -86,7 +91,9 @@ class Pace:
             # The workers' refusals of one moment are one refusal.
             if now >= self._waiting_until:
                 self._refusals += 1
-                self._slowed = 1.0
+                if now >= self._slowed_until:
+                    self._slowed = 1.0
+                    self._slowed_until = now + HOUR_SECONDS
                 self._waiting_until = now + REFUSED_WAIT_SECONDS
                 self._next = self._waiting_until
             if by >= MUCH_SLOWER:
