@@ -29,7 +29,8 @@ from app.candles_dhan.store import Store
 # With fewer minutes in which both traded, a day tells nothing.
 LEAST_MINUTES = 10
 # The share of a day's minutes that are the same but for a constant factor (a split). Measured
-# on FYERS' files of October and November 2026: copies 0.73 to 1, other contracts 0 to 0.07.
+# on 25 December 2026: 8,017 days that FYERS' older files had copied 0.51 to 1; 8,491 days of
+# two different contracts, MCX's thin ones among them, 0 to 0.22.
 SAME, OTHER = 0.5, 0.2
 # Of the days on which both have the same contract, so many have to be the same.
 LEAST_AGREED = 0.9
@@ -44,17 +45,18 @@ _MOST_EXAMPLES = 6
 
 @dataclass
 class Ranks:
-    # By the contract's month, then by verdict: how many days.
-    days: dict[date, Counter[str]] = field(default_factory=lambda: defaultdict(Counter))
+    # By underlying and the contract's month, then by verdict: how many days.
+    days: dict[tuple[str, date], Counter[str]] = field(default_factory=lambda: defaultdict(Counter))
     examples: list[str] = field(default_factory=list)
     contracts: set[tuple[str, str, date]] = field(default_factory=set)
     # Underlyings of which FYERS' files hold no contract that has expired.
     without: list[str] = field(default_factory=list)
     has_looked: bool = False
     # Days after the last expiry, on which FYERS has the same contract's own candles: how many
-    # were compared, and how many were the same. Without them no copy would be recognised.
-    compared: int = 0
-    agreed: int = 0
+    # were compared, and how many were the same, by underlying. Where those are not the same,
+    # a copy would not be recognised either.
+    compared: Counter[str] = field(default_factory=Counter)
+    agreed: Counter[str] = field(default_factory=Counter)
 
     def count(self, verdict: str) -> int:
         return sum(found[verdict] for found in self.days.values())
@@ -67,13 +69,16 @@ class Ranks:
                 "does Dhan give? Counted in days of a contract.",
                 f"{'':8}" + "".join(f"{name:>22}" for name in _VERDICTS),
             ]
-            for month in sorted(self.days):
-                cells = "".join(f"{self.days[month][name]:>22,}" for name in _VERDICTS)
+            by_month: dict[date, Counter[str]] = defaultdict(Counter)
+            for (_, month), found in self.days.items():
+                by_month[month] += found
+            for month, found in sorted(by_month.items()):
+                cells = "".join(f"{found[name]:>22,}" for name in _VERDICTS)
                 lines.append(f"{month:%b %Y}{cells}")
             lines += [
                 *(f"  {line}" for line in self.examples),
-                f"After the last expiry, where both must be the same, they agree on {self.agreed:,}"
-                f" of {self.compared:,} days.",
+                f"After the last expiry, where both must be the same, they agree on "
+                f"{self.agreed.total():,} of {self.compared.total():,} days.",
                 self._verdict(),
             ]
         elif self.has_looked or not self.without:
@@ -99,17 +104,33 @@ class Ranks:
             )
         if not self.compared:
             return "This tells nothing yet: no day after the last expiry could be compared."
-        if self.agreed < LEAST_AGREED * self.compared:
+        telling = {
+            line for line, days in self.compared.items() if self.agreed[line] >= LEAST_AGREED * days
+        }
+        if not telling:
             return (
                 "This tells nothing: Dhan and FYERS do not count the trades of one contract alike, "
                 "so a copy would not be recognised either."
             )
-        # Only the nearest month was preceded by contracts that have all expired; a later one
-        # may hold the candles of a contract that still lives, which no file can show.
-        nearest = self.days[min(self.days)]
-        if nearest[NO_COPY] > nearest[UNCLEAR]:
-            return "Dhan gives each contract its own candles, which FYERS cannot for a live one."
-        return "This tells nothing yet: no day could be compared."
+        seen = sorted(line for line in telling if self._has_its_own(line))
+        if not seen:
+            return "This tells nothing yet: no day could be compared."
+        rest = sorted({line for line, _ in self.days} - set(seen))
+        return (
+            "Dhan gives each contract its own candles, which FYERS cannot for a live one. "
+            f"Seen on {', '.join(seen)}."
+        ) + (
+            f" Not told for {', '.join(rest)}: too few of their trades are in the same minutes."
+            if rest
+            else ""
+        )
+
+    def _has_its_own(self, line: str) -> bool:
+        """Only the nearest month was preceded by contracts that have all expired; a later one
+        may hold the candles of a contract that still lives, which no file can show."""
+        months = [month for its, month in self.days if its == line]
+        nearest = self.days[line, min(months)] if months else Counter()
+        return nearest[NO_COPY] > nearest[UNCLEAR]
 
 
 def whose_candles(store: Store, theirs: Path) -> Ranks:
@@ -164,7 +185,7 @@ def _judge_line(
             verdict, whose = _verdict(found[day], others)
             if verdict != COPIED and item.expiry in born and day <= born[item.expiry]:
                 verdict = UNBORN
-            result.days[item.expiry.replace(day=1)][verdict] += 1
+            result.days[" ".join(line), item.expiry.replace(day=1)][verdict] += 1
             if verdict == COPIED and not is_shown and len(result.examples) < _MOST_EXAMPLES:
                 is_shown = True
                 result.examples.append(f"{line[0]} {line[1]} {item.expiry} holds {whose} on {day}")
@@ -184,8 +205,9 @@ def _check_alike(
                 continue
             share = _same_share(found[day], theirs)
             if share is not None:
-                result.compared += 1
-                result.agreed += share >= SAME
+                name = f"{item.exchange} {item.name}"
+                result.compared[name] += 1
+                result.agreed[name] += share >= SAME
 
 
 def _verdict(
@@ -213,11 +235,16 @@ def _same_share(ours: np.ndarray, theirs: np.ndarray) -> float | None:
     traded = (a["volume"] > 0) & (b["volume"] > 0) & (a["close"] > 0) & (b["close"] > 0)
     if np.count_nonzero(traded) < LEAST_MINUTES:
         return None
-    alike = np.ones(len(a), dtype=bool)
+    # A minute in which only one of them traded speaks against it, however few lots it had.
+    alike = traded.copy()
     for name, tolerance in (("close", _PRICE_TOLERANCE), ("volume", _VOLUME_TOLERANCE)):
         x, y = a[name].astype(float), b[name].astype(float)
-        y = y * np.median(x[traded] / y[traded])
-        alike &= np.abs(x - y) <= np.maximum(tolerance * np.maximum(x, y), 1)
+        factor = np.median(x[traded] / y[traded])
+        # Both are whole numbers, so after a factor each can be off by half a unit of its own.
+        rounding = (1 + factor) / 2
+        alike &= np.abs(x - y * factor) <= np.maximum(
+            tolerance * np.maximum(x, y * factor), rounding
+        )
     # A minute without a trade on either side is no sign of anything.
     return float(np.mean(alike[(a["volume"] > 0) | (b["volume"] > 0)]))
 

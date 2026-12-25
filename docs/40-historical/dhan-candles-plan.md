@@ -283,8 +283,9 @@ FYERS keeps a live future's history by its place in the row, not by contract (fo
 | "BY PLACE IN THE ROW" or "BEFORE A CONTRACT WAS LISTED" | **`DHAN_CANDLES_FROM` stays empty.** After each expiry the job would take another contract's candles for the day before; it has to leave them out first |
 | "tells nothing yet" | too few minutes, or no expired contract in FYERS' files; the command `futures` can be run again later |
 
-- **The rule was measured, not guessed.** On FYERS' real files of October and November (NIFTY, SENSEX, RELIANCE, M&M, TECHM) a copy is the same in 73 to 100% of its minutes, and a different contract in 0 to 7%. The limit is half. TECHM's December future holds October's candles with the split of 30 November worked in, and is recognised as well.
-- **First a proof that the comparison works:** on days after the last expiry both must have the same contract's candles. The trial says on how many of those days they agree; below nine in ten it says that nothing is proven.
+- **What the trial said** (25 December 2026, with the rule corrected that day): its own candles, on NIFTY, BANKNIFTY, M&M, SENSEX, CRUDEOIL and GOLD ([[dhan-candles-trial-2026-12-25]], section 4).
+- **The rule was measured, not guessed.** On 8,017 days that FYERS' older files had copied, 51 to 100% of the minutes are the same; on 8,491 days of two different contracts, 0 to 22%. The limit is half. A minute counts only if both contracts traded in it. TECHM's December future holds October's candles with the split of 30 November worked in, and is recognised as well.
+- **First a proof that the comparison works:** on days after the last expiry both must have the same contract's candles. The trial says on how many of those days they agree. An underlying with fewer than nine in ten is named as not told, and does not speak for the others.
 - **Only the nearest month proves it.** January's place in November was December's, which still lives, so no file can show that copy.
 - **MCX** can be compared once `fno --exchange MCX` has written its futures.
 
