@@ -538,6 +538,25 @@
           "landedAt": "2026-12-25T14:58:39.086Z"
         },
         {
+          "id": "23 a restart by itself is told",
+          "track": "dhan-candles",
+          "status": "landed",
+          "commit": "54b6d19",
+          "also": [],
+          "brief": "The operator's yes of 25 December: Downloader and Dhan Candles say when the candle job restarted by itself; a stop that was asked for is not told",
+          "paths": [
+            "backend/app/candles_dhan/restarts.py",
+            "backend/app/candles_dhan/cli.py",
+            "frontend/lib/candles",
+            "frontend/components/candles"
+          ],
+          "checked": "tip",
+          "accept": [
+            "a real container: killed and short of memory are told, docker restart is not"
+          ],
+          "landedAt": "2026-12-25T16:02:37.141Z"
+        },
+        {
           "id": "11 the close",
           "track": "dhan-candles",
           "status": "planned",
@@ -695,6 +714,10 @@
     {
       "commit": "e718185",
       "note": "The release commit of v0.6.0: the version number alone."
+    },
+    {
+      "commit": "813cda5",
+      "note": "the release commit of v0.6.1"
     }
   ]
 }

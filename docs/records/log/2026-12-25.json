@@ -1115,6 +1115,121 @@
       "track": "main",
       "agent": "claude-opus-5-6",
       "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T15:11:33.153Z",
+      "session": "b5242c0d-4f71-470a-820b-de35654f3aea",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "session_open"
+    },
+    {
+      "at": "2026-12-25T15:11:33.531Z",
+      "session": "14b19b79-31b8-4aa1-b452-833e9175a8e5",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "session_open"
+    },
+    {
+      "at": "2026-12-25T15:11:55.954Z",
+      "session": "b5242c0d-4f71-470a-820b-de35654f3aea",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "release_mark"
+    },
+    {
+      "at": "2026-12-25T15:11:56.273Z",
+      "session": "b5242c0d-4f71-470a-820b-de35654f3aea",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "task_other"
+    },
+    {
+      "at": "2026-12-25T15:11:56.631Z",
+      "session": "14b19b79-31b8-4aa1-b452-833e9175a8e5",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "handoff_write"
+    },
+    {
+      "at": "2026-12-25T15:11:56.975Z",
+      "session": "14b19b79-31b8-4aa1-b452-833e9175a8e5",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T15:11:57.324Z",
+      "session": "b5242c0d-4f71-470a-820b-de35654f3aea",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T15:57:44.585Z",
+      "session": "00918d9c-29b1-4161-814d-78f827503de8",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "session_open"
+    },
+    {
+      "at": "2026-12-25T15:57:53.991Z",
+      "session": "00918d9c-29b1-4161-814d-78f827503de8",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "task_plan",
+      "target": "C1"
+    },
+    {
+      "at": "2026-12-25T15:58:11.198Z",
+      "session": "00918d9c-29b1-4161-814d-78f827503de8",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "review_record",
+      "target": "C1 / 23 a restart by itself is told"
+    },
+    {
+      "at": "2026-12-25T15:58:11.536Z",
+      "session": "00918d9c-29b1-4161-814d-78f827503de8",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T15:59:10.174Z",
+      "session": "236b8e3c-f713-45c8-99ed-b9a8e55a64a3",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "session_open"
+    },
+    {
+      "at": "2026-12-25T15:59:14.338Z",
+      "session": "236b8e3c-f713-45c8-99ed-b9a8e55a64a3",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "land_start"
+    },
+    {
+      "at": "2026-12-25T16:02:37.141Z",
+      "session": "commits",
+      "track": "main",
+      "agent": "tally",
+      "verb": "task_land",
+      "target": "C1 / 23 a restart by itself is told, 54b6d19"
+    },
+    {
+      "at": "2026-12-25T16:02:41.804Z",
+      "session": "236b8e3c-f713-45c8-99ed-b9a8e55a64a3",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T16:02:42.644Z",
+      "session": "e091ee03-2e98-4f18-870f-1eab7e0f19f2",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "session_open"
     }
   ]
 }

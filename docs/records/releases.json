@@ -44,6 +44,17 @@
         "agent": "Claude Opus 5.6"
       },
       "notes": "Live on beonedge since 25 December 2026, 16:23, on the operator's word (\"Yes, tonight\", then \"you can do it now if possible.\"). The operator's new download hours, the Dhan token and hours on both pages, even layouts, the day the candles are for, and the nightly comparison with FYERS. The comparison's full rehearsal had not run yet at that time."
+    },
+    {
+      "version": "0.6.1",
+      "commit": "813cda5",
+      "at": "2026-12-25T15:11:55.930Z",
+      "by": {
+        "session": "b5242c0d-4f71-470a-820b-de35654f3aea",
+        "track": "main",
+        "agent": "claude-opus-5-6"
+      },
+      "notes": "Candle job only: the evening's percentage survives a restart, a long step no longer fills the memory (the kernel had ended the live job at 17:54 and 18:02 on 25 December), and the nightly comparison corrected after its rehearsal. Live on beonedge since 25 December 2026, 20:39."
     }
   ]
 }

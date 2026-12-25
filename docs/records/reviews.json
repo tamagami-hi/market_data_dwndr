@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "nextId": 15,
+  "nextId": 16,
   "reviews": [
     {
       "id": "review-1",
@@ -276,6 +276,22 @@
         "agent": "claude-opus-5-6"
       },
       "at": "2026-12-25T15:00:55.937Z"
+    },
+    {
+      "id": "review-15",
+      "milestone": "C1",
+      "task": "23 a restart by itself is told",
+      "track": "dhan-candles",
+      "commit": "1e6c179",
+      "reviewer": "ecc:python-reviewer (subagent)",
+      "verdict": "land",
+      "blocking": 0,
+      "summary": "First round: the week vanished for ten minutes after a start, a stop in the first second was a false alarm, and \"gone since\" could be untrue. All three fixed, each with a test that failed before; second round: land. Read before the commit; after it only the server guide was added. Left: a crash followed by a deliberate stop within the fraction of a second in which the store opens is not told.",
+      "by": {
+        "track": "dhan-candles",
+        "agent": "claude-opus-5-6"
+      },
+      "at": "2026-12-25T15:58:11.173Z"
     }
   ]
 }

@@ -2,16 +2,17 @@
   "schema": 1,
   "track": "dhan-candles",
   "current": {
-    "from": "Claude Opus 5.6",
+    "from": "claude-opus-5-6",
     "track": "dhan-candles",
-    "at": "2026-12-25T11:01:57.082Z",
+    "at": "2026-12-25T15:11:56.611Z",
     "lines": [
-      "v0.6.0 (e718185) is live on beonedge since 25 December 2026, 16:23, and on GitHub: the new hours (DEC-11), the Dhan token on the Downloader and Dhan Candles pages, the nightly comparison. 0.5.0 is kept for a rollback. The track is level with main but for the release and records commits.",
+      "v0.6.1 (813cda5) is live on beonedge since 25 December 2026, 20:39, and on GitHub: the evening's percentage survives a restart (C1:20), a long step no longer fills the memory (C1:22), the comparison corrected after its rehearsal (C1:21). 0.6.0 is kept for a rollback. The track is level with main but for the release and records commits.",
+      "Memory: the kernel ended the live job at 17:54 and 18:02 on 25 December at its limit of 1,536 MB, in the share step of the first fill (90 days each). Nothing was lost. Nothing on the dashboard told of it: only `docker inspect` (RestartCount) and the server's journal did.",
       "Hours: token 08:31:37, download to 09:00 (door shuts 08:59), pause to 16:00, on to 06:00; a day without a market has no pause at all (Q-6: also not from 06:00 to the token). First trading day with them: Monday 28 December.",
-      "The nightly comparison (app/candles_dhan/nightly) looks by itself for the first time on Monday 28 December at 22:00; reports in OHLC/_trial/dhan-nightly/reports, or nightly --show in the candles container.",
-      "Its full rehearsal of 23 and 24 December: .temp/dhan-candles/rehearsal/evening.sh, started 25 December 16:04, waits for the download (about 19:15); results in look-2026-12-23.log and look-2026-12-24.log there. The first report goes to the operator and to the session that asked (Repository context and worktrees analysis).",
-      "What counts as far apart (nightly/against.py FAR, nightly/standing.py) is a proposal of the builder's. Look at it again with the full rehearsal.",
-      "Seen live: after a restart the page counts the evening's steps from zero again, so 'For the files of 24 Dec' fell from about 40% to 0.2%. Nothing is lost; the week's number is right. Not fixed.",
+      "The nightly comparison looks by itself for the first time on Monday 28 December at 22:00; reports in OHLC/_trial/dhan-nightly/reports, or nightly --show in the candles container. A look takes about 11 minutes and 540 MB beside the job.",
+      "The rehearsal of 23 and 24 December with the final code: .temp/dhan-candles/rehearsal/look3-<day>.log; copies in .temp/dhan-candles/reports. Expected only on days before the job's first list of 25 December: SENSEX's chain of a later expiry, contracts expired before the list, BOSCHLTD's and other strikes no longer listed.",
+      "Open after the rehearsal, for the operator before 4 January: Dhan counts 3 to 4% more volume in commodities and open interest is the same in only two minutes of three there (half in SENSEX); 8 of 672 commodity options have another high or low, not looked into. Nobody has judged which side is right: FYERS keeps no daily candles of commodities.",
+      "The limits of far apart (nightly/against.py FAR, nightly/standing.py) were looked at with the full rehearsal; they stay the builder's proposal.",
       "DHAN_CANDLES_FROM is the operator's to set, only after the last look on Sunday 3 January 07:00: afterwards the job removes answers.",
       "Tuesday 29 December: the report's line Expiry says how many contracts Dhan served to their last day. Keep other programs off the Dhan account that evening. Afterwards compare December's futures with FYERS' answers.",
       "Before a push or a release: records_commit in the main checkout.",
@@ -148,6 +149,24 @@
         "DHAN_CANDLES_FROM is the operator's to set, only after the last look on Sunday 3 January 07:00: afterwards the job removes answers.",
         "Tuesday 29 December: the report's line Expiry says how many contracts Dhan served to their last day. Keep other programs off the Dhan account that evening. Afterwards compare December's futures with FYERS' answers.",
         "Before a push or a release: records_commit in the main checkout (six or more record files wait).",
+        "Three layout tests of the Capture Monitor in frontend/e2e/responsive.e2e.mjs and three visual baselines fail; they did before.",
+        "Waiting for the operator: which old release folders on the laptop may go (release_manager/rollback, recent_builds, DATA_DOWNLOADER; 1.3 GB, with copies of .env). None is deleted."
+      ]
+    },
+    {
+      "from": "Claude Opus 5.6",
+      "track": "dhan-candles",
+      "at": "2026-12-25T11:01:57.082Z",
+      "lines": [
+        "v0.6.0 (e718185) is live on beonedge since 25 December 2026, 16:23, and on GitHub: the new hours (DEC-11), the Dhan token on the Downloader and Dhan Candles pages, the nightly comparison. 0.5.0 is kept for a rollback. The track is level with main but for the release and records commits.",
+        "Hours: token 08:31:37, download to 09:00 (door shuts 08:59), pause to 16:00, on to 06:00; a day without a market has no pause at all (Q-6: also not from 06:00 to the token). First trading day with them: Monday 28 December.",
+        "The nightly comparison (app/candles_dhan/nightly) looks by itself for the first time on Monday 28 December at 22:00; reports in OHLC/_trial/dhan-nightly/reports, or nightly --show in the candles container.",
+        "Its full rehearsal of 23 and 24 December: .temp/dhan-candles/rehearsal/evening.sh, started 25 December 16:04, waits for the download (about 19:15); results in look-2026-12-23.log and look-2026-12-24.log there. The first report goes to the operator and to the session that asked (Repository context and worktrees analysis).",
+        "What counts as far apart (nightly/against.py FAR, nightly/standing.py) is a proposal of the builder's. Look at it again with the full rehearsal.",
+        "Seen live: after a restart the page counts the evening's steps from zero again, so 'For the files of 24 Dec' fell from about 40% to 0.2%. Nothing is lost; the week's number is right. Not fixed.",
+        "DHAN_CANDLES_FROM is the operator's to set, only after the last look on Sunday 3 January 07:00: afterwards the job removes answers.",
+        "Tuesday 29 December: the report's line Expiry says how many contracts Dhan served to their last day. Keep other programs off the Dhan account that evening. Afterwards compare December's futures with FYERS' answers.",
+        "Before a push or a release: records_commit in the main checkout.",
         "Three layout tests of the Capture Monitor in frontend/e2e/responsive.e2e.mjs and three visual baselines fail; they did before.",
         "Waiting for the operator: which old release folders on the laptop may go (release_manager/rollback, recent_builds, DATA_DOWNLOADER; 1.3 GB, with copies of .env). None is deleted."
       ]
