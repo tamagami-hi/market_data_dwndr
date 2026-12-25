@@ -9,6 +9,7 @@ import pytest
 from dhan_world import at
 
 from app.candles_dhan.asker import MOST_PACE_REFUSALS
+from app.candles_dhan.ist import OFFSET_SECONDS
 from app.candles_dhan.pace import DayIsFull, Pace
 
 MON, TUE = date(2026, 12, 28), date(2026, 12, 29)
@@ -158,7 +159,7 @@ def _evening(limit: int, hours: int) -> tuple[int, int]:
         if len(last_hour) >= limit:
             refused = pace.slow_down()
             if refused >= MOST_PACE_REFUSALS:  # the asker then waits for the next full hour
-                clock.now += 3_600 - clock.now % 3_600 + 60
+                clock.now += 3_600 - (clock.now + OFFSET_SECONDS) % 3_600 + 60
         else:
             last_hour.append(clock.now)
             answered += 1

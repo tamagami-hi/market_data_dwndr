@@ -120,8 +120,8 @@ class Ranks:
             "Dhan gives each contract its own candles, which FYERS cannot for a live one. "
             f"Seen on {', '.join(map(self._with_days, seen))}."
         ) + (
-            f" Not told for {', '.join(map(self._with_days, rest))}: on the days on which both "
-            "must be the same, too few of their minutes are."
+            f" Not told for {', '.join(map(self._with_days, rest))}: too few days could be "
+            "compared, or too few of their minutes are the same."
             if rest
             else ""
         )

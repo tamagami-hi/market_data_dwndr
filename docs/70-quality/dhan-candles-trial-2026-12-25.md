@@ -75,8 +75,10 @@ The job began at 12:26:17 at 2.7 requests a second. At 13:24:04, after about 9,3
 | --- | --- | --- |
 | v0.4.1 | 26,590 | 3 |
 | corrected: 2.5 a second, and one slowdown for the refusals of one hour | 63,001 | 0 |
-| corrected, with 2,000 an hour taken by another program | 40,242 | 5 |
+| corrected, with 2,000 an hour taken by another program | 43,242 | 5 |
 
-A monthly expiry needs about 55,000 that evening. The next one is Tuesday 29 December, so the corrected version has to run before 16:00 on that day.
+A monthly expiry needs about 55,000 that evening. The next one is Tuesday 29 December, so the corrected version has to run before 16:00 on that day. **With another program on the same Dhan account it does not fit** (the last row): what expires is asked first, about 35,000 requests, and the rest would wait for the next days.
+
+The job's dry run of that evening, with Dhan's list of 25 December and nothing held yet: what expires is asked from 16:01 to 19:56, all that a day file waits for by 21:22, MCX from 23:56.
 
 The scripts and logs are in `.temp/dhan-candles/evidence` of the worktree, which git ignores.

@@ -105,7 +105,7 @@ docker exec market-data-dwndr-candles python -m app.candles_dhan plan
 docker stop market-data-dwndr-candles
 ```
 
-**A trial** writes to `OHLC/_trial/dhan` and compares with FYERS' files of the same day. The job and a trial never ask at the same time, so stop the job first if it runs. After 16:00 on a trading day, at any hour on a holiday or a weekend, about half an hour:
+**A trial** writes to `OHLC/_trial/dhan` and compares with FYERS' files of the same day. The job and a trial never ask at the same time, so stop the job first if it runs. Not between the upload of a release and its deploy either. After 16:00 on a trading day, at any hour on a holiday or a weekend, about half an hour:
 
 ```bash
 cd /srv/dev_stack/DATA_DOWNLOADER && DD_VERSION=$(jq -r .version version.json) docker compose -p data-downloader run --rm --no-deps candles python -m app.candles_dhan trial
