@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "nextId": 12,
+  "nextId": 15,
   "reviews": [
     {
       "id": "review-1",
@@ -222,6 +222,60 @@
         "agent": "Claude Opus 5.6"
       },
       "at": "2026-12-25T09:31:10.584Z"
+    },
+    {
+      "id": "review-12",
+      "milestone": "C1",
+      "task": "21 the comparison after its rehearsal",
+      "track": "dhan-candles",
+      "commit": "82818dd",
+      "reviewer": "ecc:python-reviewer (subagent)",
+      "verdict": "fix",
+      "blocking": 2,
+      "findings": {
+        "high": 2,
+        "minor": 1,
+        "untested": 3
+      },
+      "summary": "Read 82818dd and the uncommitted change on it. Blocking: a last minute that Dhan lacks was excused by the volume of the minute before; an index's so-called volume could excuse a last price. Minor, left: MCX's far expiries leave the dashboard's count until MCX's day closes. Three behaviours without a test. All but the minor one fixed in 48c3090, each with a test that fails without it.",
+      "by": {
+        "track": "dhan-candles",
+        "agent": "claude-opus-5-6"
+      },
+      "at": "2026-12-25T14:55:23.152Z"
+    },
+    {
+      "id": "review-13",
+      "milestone": "C1",
+      "task": "21 the comparison after its rehearsal",
+      "track": "dhan-candles",
+      "commit": "48c3090",
+      "reviewer": "ecc:python-reviewer (subagent)",
+      "verdict": "land",
+      "blocking": 0,
+      "summary": "Both holes are closed; taking out either fix fails a test; no new one found. One earlier finding withdrawn: a chain FYERS lacks was named as unfinished all along.",
+      "follows": "review-12",
+      "by": {
+        "track": "dhan-candles",
+        "agent": "claude-opus-5-6"
+      },
+      "at": "2026-12-25T15:00:55.624Z"
+    },
+    {
+      "id": "review-14",
+      "milestone": "C1",
+      "task": "22 a long work does not fill the memory",
+      "track": "dhan-candles",
+      "commit": "48c3090",
+      "reviewer": "ecc:python-reviewer (subagent)",
+      "verdict": "land",
+      "blocking": 0,
+      "summary": "No caller of Run.ask needs the candles, and no other place in a run keeps every answer. The reviewer measured no memory; the builder did: 1,000 shares with 90 days each peak at 94 MB, before 1,353 MB.",
+      "by": {
+        "track": "dhan-candles",
+        "agent": "claude-opus-5-6"
+      },
+      "at": "2026-12-25T15:00:55.937Z"
     }
   ]
 }

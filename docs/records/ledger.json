@@ -482,6 +482,62 @@
           "landedAt": "2026-12-25T10:49:39.997Z"
         },
         {
+          "id": "20 the count survives a restart",
+          "track": "dhan-candles",
+          "status": "landed",
+          "commit": "82818dd",
+          "also": [],
+          "brief": "The operator, 25 December: 'fix the percentage so it survives a restart'. How far the evening is was counted in the job's process alone, so the deploy of v0.6.0 sent 'For the files of 24 Dec' back to near zero. It is counted from the job's store now.",
+          "paths": [
+            "backend/app/candles_dhan/due.py",
+            "backend/app/candles_dhan/run.py",
+            "backend/app/candles_dhan/progress.py"
+          ],
+          "covers": [
+            "job"
+          ],
+          "checked": "tip",
+          "accept": [
+            "after a restart in the middle of an evening the page goes on from what is held",
+            "a count that fails costs the picture alone, never the download"
+          ],
+          "landedAt": "2026-12-25T14:58:39.086Z"
+        },
+        {
+          "id": "21 the comparison after its rehearsal",
+          "track": "dhan-candles",
+          "status": "landed",
+          "commit": "48c3090",
+          "also": [],
+          "brief": "Correct what the rehearsal on 23 and 24 December showed: volume, last prices, highs and lows, chains one side cannot have, expiry before the first list",
+          "paths": [
+            "backend/app/candles_dhan/nightly",
+            "backend/tests"
+          ],
+          "checked": "tip",
+          "accept": [
+            "both days looked at again on the real store with the corrected code"
+          ],
+          "landedAt": "2026-12-25T14:58:39.086Z"
+        },
+        {
+          "id": "22 a long work does not fill the memory",
+          "track": "dhan-candles",
+          "status": "landed",
+          "commit": "d1c5a81",
+          "also": [],
+          "brief": "The live job was ended by the kernel at 17:54 and 18:02 on 25 December at its 1536 MB limit: Run.ask kept the candles of every share until the work ended",
+          "paths": [
+            "backend/app/candles_dhan/run.py",
+            "backend/tests/test_dhan_run.py"
+          ],
+          "checked": "tip",
+          "accept": [
+            "peak memory does not grow with the number of shares"
+          ],
+          "landedAt": "2026-12-25T14:58:39.086Z"
+        },
+        {
           "id": "11 the close",
           "track": "dhan-candles",
           "status": "planned",
@@ -635,6 +691,10 @@
     {
       "commit": "ae61567",
       "note": "the release commit of v0.5.0"
+    },
+    {
+      "commit": "e718185",
+      "note": "The release commit of v0.6.0: the version number alone."
     }
   ]
 }

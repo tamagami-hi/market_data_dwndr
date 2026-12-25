@@ -915,6 +915,199 @@
       "track": "main",
       "agent": "Claude Opus 5.6",
       "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T11:01:45.027Z",
+      "session": "5014081c-0242-46be-9400-5ede713c7d4b",
+      "track": "main",
+      "agent": "Claude Opus 5.6",
+      "verb": "session_open"
+    },
+    {
+      "at": "2026-12-25T11:01:45.472Z",
+      "session": "e1597e13-9850-4a45-8b26-1d8fcda9ba6a",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "session_open"
+    },
+    {
+      "at": "2026-12-25T11:01:56.751Z",
+      "session": "5014081c-0242-46be-9400-5ede713c7d4b",
+      "track": "main",
+      "agent": "Claude Opus 5.6",
+      "verb": "release_mark"
+    },
+    {
+      "at": "2026-12-25T11:01:57.099Z",
+      "session": "e1597e13-9850-4a45-8b26-1d8fcda9ba6a",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "handoff_write"
+    },
+    {
+      "at": "2026-12-25T11:01:57.399Z",
+      "session": "e1597e13-9850-4a45-8b26-1d8fcda9ba6a",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T11:02:01.323Z",
+      "session": "5014081c-0242-46be-9400-5ede713c7d4b",
+      "track": "main",
+      "agent": "Claude Opus 5.6",
+      "verb": "task_other"
+    },
+    {
+      "at": "2026-12-25T11:02:01.637Z",
+      "session": "5014081c-0242-46be-9400-5ede713c7d4b",
+      "track": "main",
+      "agent": "Claude Opus 5.6",
+      "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T11:07:41.869Z",
+      "session": "bae2fbc3-5db6-4f8f-9b6e-4bbac9e7ec7b",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "session_open"
+    },
+    {
+      "at": "2026-12-25T11:07:52.353Z",
+      "session": "bae2fbc3-5db6-4f8f-9b6e-4bbac9e7ec7b",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "task_plan",
+      "target": "C1"
+    },
+    {
+      "at": "2026-12-25T11:07:53.056Z",
+      "session": "bae2fbc3-5db6-4f8f-9b6e-4bbac9e7ec7b",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T14:44:28.959Z",
+      "session": "46f5c343-2016-4cf0-9fb1-af7aab3629bd",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "session_open"
+    },
+    {
+      "at": "2026-12-25T14:47:23.274Z",
+      "session": "46f5c343-2016-4cf0-9fb1-af7aab3629bd",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "task_plan",
+      "target": "C1"
+    },
+    {
+      "at": "2026-12-25T14:47:23.636Z",
+      "session": "46f5c343-2016-4cf0-9fb1-af7aab3629bd",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "task_claim",
+      "target": "C1 / 21 the comparison after its rehearsal"
+    },
+    {
+      "at": "2026-12-25T14:50:42.310Z",
+      "session": "46f5c343-2016-4cf0-9fb1-af7aab3629bd",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "task_plan",
+      "target": "C1"
+    },
+    {
+      "at": "2026-12-25T14:55:23.181Z",
+      "session": "46f5c343-2016-4cf0-9fb1-af7aab3629bd",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "review_record",
+      "target": "C1 / 21 the comparison after its rehearsal"
+    },
+    {
+      "at": "2026-12-25T14:55:23.700Z",
+      "session": "46f5c343-2016-4cf0-9fb1-af7aab3629bd",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "land_start"
+    },
+    {
+      "at": "2026-12-25T14:58:39.086Z",
+      "session": "commits",
+      "track": "main",
+      "agent": "tally",
+      "verb": "task_land",
+      "target": "C1 / 20 the count survives a restart, 82818dd"
+    },
+    {
+      "at": "2026-12-25T14:58:39.086Z",
+      "session": "commits",
+      "track": "main",
+      "agent": "tally",
+      "verb": "task_land",
+      "target": "C1 / 22 a long work does not fill the memory, d1c5a81"
+    },
+    {
+      "at": "2026-12-25T14:58:39.086Z",
+      "session": "commits",
+      "track": "main",
+      "agent": "tally",
+      "verb": "task_land",
+      "target": "C1 / 21 the comparison after its rehearsal, 48c3090"
+    },
+    {
+      "at": "2026-12-25T14:58:52.758Z",
+      "session": "46f5c343-2016-4cf0-9fb1-af7aab3629bd",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T15:00:43.018Z",
+      "session": "f241e177-1d82-4843-8f0e-eba00bb167cc",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "session_open"
+    },
+    {
+      "at": "2026-12-25T15:00:55.646Z",
+      "session": "f241e177-1d82-4843-8f0e-eba00bb167cc",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "review_record",
+      "target": "C1 / 21 the comparison after its rehearsal"
+    },
+    {
+      "at": "2026-12-25T15:00:55.961Z",
+      "session": "f241e177-1d82-4843-8f0e-eba00bb167cc",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "review_record",
+      "target": "C1 / 22 a long work does not fill the memory"
+    },
+    {
+      "at": "2026-12-25T15:00:56.286Z",
+      "session": "f241e177-1d82-4843-8f0e-eba00bb167cc",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "evidence_record",
+      "target": "C1 / 22 a long work does not fill the memory, evidence"
+    },
+    {
+      "at": "2026-12-25T15:00:56.654Z",
+      "session": "f241e177-1d82-4843-8f0e-eba00bb167cc",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T15:01:01.986Z",
+      "session": "33f194c4-87ff-4ef9-a597-b1b996f2dfff",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "session_open"
     }
   ]
 }

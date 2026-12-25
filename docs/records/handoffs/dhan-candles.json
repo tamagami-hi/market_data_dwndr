@@ -4,17 +4,17 @@
   "current": {
     "from": "Claude Opus 5.6",
     "track": "dhan-candles",
-    "at": "2026-12-25T10:36:56.747Z",
+    "at": "2026-12-25T11:01:57.082Z",
     "lines": [
-      "v0.5.0 (ae61567) is live on beonedge since 25 December 2026, 15:07. Not on main and not released: seven commits of this track, 49356be to 6e5c7ec. They wait for the operator's word to land, release and deploy.",
-      "C1:18, the operator's hours (DEC-11): token 08:31:37, download to 09:00 (door shuts 08:59), pause to 16:00, on to 06:00; a day without a market has no pause at all (Q-6: also not from 06:00 to the token).",
-      "C1:19: the Downloader page and Dhan Candles show the Dhan token, the hours and the day the candles are for; both pages on one grid.",
-      "C1:17: app/candles_dhan/nightly makes each night's files in OHLC/_trial/dhan-nightly and compares them with FYERS' at 22:00, 01:00, 07:00 and 20:30, once more at 07:00 if something was not finished. Command: nightly [--day] [--show]. It has to be deployed by Monday 28 December, evening.",
-      "The full rehearsal of 23 and 24 December: .temp/dhan-candles/rehearsal/evening.sh, started 25 December about 16:10, waits for the download (MCX by about 19:15); results in look-2026-12-23.log and look-2026-12-24.log there. The first report goes to the session that asked (Repository context and worktrees analysis).",
+      "v0.6.0 (e718185) is live on beonedge since 25 December 2026, 16:23, and on GitHub: the new hours (DEC-11), the Dhan token on the Downloader and Dhan Candles pages, the nightly comparison. 0.5.0 is kept for a rollback. The track is level with main but for the release and records commits.",
+      "Hours: token 08:31:37, download to 09:00 (door shuts 08:59), pause to 16:00, on to 06:00; a day without a market has no pause at all (Q-6: also not from 06:00 to the token). First trading day with them: Monday 28 December.",
+      "The nightly comparison (app/candles_dhan/nightly) looks by itself for the first time on Monday 28 December at 22:00; reports in OHLC/_trial/dhan-nightly/reports, or nightly --show in the candles container.",
+      "Its full rehearsal of 23 and 24 December: .temp/dhan-candles/rehearsal/evening.sh, started 25 December 16:04, waits for the download (about 19:15); results in look-2026-12-23.log and look-2026-12-24.log there. The first report goes to the operator and to the session that asked (Repository context and worktrees analysis).",
       "What counts as far apart (nightly/against.py FAR, nightly/standing.py) is a proposal of the builder's. Look at it again with the full rehearsal.",
+      "Seen live: after a restart the page counts the evening's steps from zero again, so 'For the files of 24 Dec' fell from about 40% to 0.2%. Nothing is lost; the week's number is right. Not fixed.",
       "DHAN_CANDLES_FROM is the operator's to set, only after the last look on Sunday 3 January 07:00: afterwards the job removes answers.",
       "Tuesday 29 December: the report's line Expiry says how many contracts Dhan served to their last day. Keep other programs off the Dhan account that evening. Afterwards compare December's futures with FYERS' answers.",
-      "Before a push or a release: records_commit in the main checkout (six or more record files wait).",
+      "Before a push or a release: records_commit in the main checkout.",
       "Three layout tests of the Capture Monitor in frontend/e2e/responsive.e2e.mjs and three visual baselines fail; they did before.",
       "Waiting for the operator: which old release folders on the laptop may go (release_manager/rollback, recent_builds, DATA_DOWNLOADER; 1.3 GB, with copies of .env). None is deleted."
     ]
@@ -132,6 +132,24 @@
         "Four browser tests of the monitor's layout in frontend/e2e/responsive.e2e.mjs fail; at least three did on v0.4.1 too. Not looked into. The visual baselines are older than the menu's sixth entry.",
         "Waiting for the operator: which old release folders on the laptop may go (release_manager/rollback, recent_builds, DATA_DOWNLOADER; 1.3 GB, with copies of .env). None is deleted.",
         "Left in the worktree's .temp, ignored by git: evidence, compose-check/live (belongs to user 10001), base-e2e, preview."
+      ]
+    },
+    {
+      "from": "Claude Opus 5.6",
+      "track": "dhan-candles",
+      "at": "2026-12-25T10:36:56.747Z",
+      "lines": [
+        "v0.5.0 (ae61567) is live on beonedge since 25 December 2026, 15:07. Not on main and not released: seven commits of this track, 49356be to 6e5c7ec. They wait for the operator's word to land, release and deploy.",
+        "C1:18, the operator's hours (DEC-11): token 08:31:37, download to 09:00 (door shuts 08:59), pause to 16:00, on to 06:00; a day without a market has no pause at all (Q-6: also not from 06:00 to the token).",
+        "C1:19: the Downloader page and Dhan Candles show the Dhan token, the hours and the day the candles are for; both pages on one grid.",
+        "C1:17: app/candles_dhan/nightly makes each night's files in OHLC/_trial/dhan-nightly and compares them with FYERS' at 22:00, 01:00, 07:00 and 20:30, once more at 07:00 if something was not finished. Command: nightly [--day] [--show]. It has to be deployed by Monday 28 December, evening.",
+        "The full rehearsal of 23 and 24 December: .temp/dhan-candles/rehearsal/evening.sh, started 25 December about 16:10, waits for the download (MCX by about 19:15); results in look-2026-12-23.log and look-2026-12-24.log there. The first report goes to the session that asked (Repository context and worktrees analysis).",
+        "What counts as far apart (nightly/against.py FAR, nightly/standing.py) is a proposal of the builder's. Look at it again with the full rehearsal.",
+        "DHAN_CANDLES_FROM is the operator's to set, only after the last look on Sunday 3 January 07:00: afterwards the job removes answers.",
+        "Tuesday 29 December: the report's line Expiry says how many contracts Dhan served to their last day. Keep other programs off the Dhan account that evening. Afterwards compare December's futures with FYERS' answers.",
+        "Before a push or a release: records_commit in the main checkout (six or more record files wait).",
+        "Three layout tests of the Capture Monitor in frontend/e2e/responsive.e2e.mjs and three visual baselines fail; they did before.",
+        "Waiting for the operator: which old release folders on the laptop may go (release_manager/rollback, recent_builds, DATA_DOWNLOADER; 1.3 GB, with copies of .env). None is deleted."
       ]
     }
   ]

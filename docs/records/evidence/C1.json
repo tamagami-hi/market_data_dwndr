@@ -440,6 +440,28 @@
         "release_tests_passed": 94
       },
       "note": "The whole backend suite at 6c2e8dc, the last commit of the version, in four parts side by side, and the release tests. The frontend is unchanged and was not run."
+    },
+    {
+      "id": "511f1054-ce5d-4a19-b835-dce7f2df1276",
+      "task": "22 a long work does not fill the memory",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "kind": "evidence",
+      "command": [
+        "python",
+        ".temp/dhan-candles/memory/measure.py",
+        "backend",
+        "1000"
+      ],
+      "cwd": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/worktrees/dhan-candles",
+      "started": "2026-12-25T20:20:00+05:30",
+      "seconds": 22,
+      "exit": 0,
+      "summary": {
+        "shares": 1000,
+        "peak_mb": 94,
+        "peak_mb_before_the_fix": 1353
+      }
     }
   ]
 }

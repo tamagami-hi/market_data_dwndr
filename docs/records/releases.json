@@ -33,6 +33,17 @@
         "agent": "Claude Opus 5.6"
       },
       "notes": "Pushed to GitHub and deployed to beonedge on 25 December 2026, 15:07, on the operator's \"yes deploy.\" The candle job: the dashboard's holidays, the hour's limit, the days live futures lack, the futures rule. The dashboard: the page \"Dhan Candles\". Four unused items removed. 0.4.1 is kept for a rollback."
+    },
+    {
+      "version": "0.6.0",
+      "commit": "e718185",
+      "at": "2026-12-25T11:01:56.730Z",
+      "by": {
+        "session": "5014081c-0242-46be-9400-5ede713c7d4b",
+        "track": "main",
+        "agent": "Claude Opus 5.6"
+      },
+      "notes": "Live on beonedge since 25 December 2026, 16:23, on the operator's word (\"Yes, tonight\", then \"you can do it now if possible.\"). The operator's new download hours, the Dhan token and hours on both pages, even layouts, the day the candles are for, and the nightly comparison with FYERS. The comparison's full rehearsal had not run yet at that time."
     }
   ]
 }
