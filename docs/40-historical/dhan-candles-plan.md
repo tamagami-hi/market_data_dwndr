@@ -307,7 +307,7 @@ FYERS keeps a live future's history by its place in the row, not by contract (fo
 
 ## 8. Known only from real answers
 
-The trial settles these; each has a check that names it.
+The trial settles these; each has a check that names it. It ran on 25 December and passed: [[dhan-candles-trial-2026-12-25]], with what is still open.
 
 | Question | If the answer is no |
 | --- | --- |
