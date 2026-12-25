@@ -557,6 +557,26 @@
           "landedAt": "2026-12-25T16:02:37.141Z"
         },
         {
+          "id": "24 the operator sets the requests a day",
+          "track": "dhan-candles",
+          "status": "landed",
+          "commit": "d6852d3",
+          "also": [],
+          "brief": "The operator, 25 December: change the cap now and make it editable from the Downloader page; over 100,000 make only one call, carry on if it answers, stop at once if it is an error",
+          "paths": [
+            "backend/app/ops/candle_requests.py",
+            "backend/app/candles_dhan",
+            "backend/app/api/candles.py",
+            "frontend/components/candles"
+          ],
+          "checked": "tip",
+          "accept": [
+            "a job that waits for midnight goes on when the number is raised",
+            "exactly one request goes out over 100,000 before Dhan has answered it"
+          ],
+          "landedAt": "2026-12-25T16:45:14.845Z"
+        },
+        {
           "id": "11 the close",
           "track": "dhan-candles",
           "status": "planned",
@@ -718,6 +738,10 @@
     {
       "commit": "813cda5",
       "note": "the release commit of v0.6.1"
+    },
+    {
+      "commit": "9814bb1",
+      "note": "the release commit of v0.6.2"
     }
   ]
 }

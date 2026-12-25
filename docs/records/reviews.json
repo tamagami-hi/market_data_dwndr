@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "nextId": 16,
+  "nextId": 17,
   "reviews": [
     {
       "id": "review-1",
@@ -292,6 +292,22 @@
         "agent": "claude-opus-5-6"
       },
       "at": "2026-12-25T15:58:11.173Z"
+    },
+    {
+      "id": "review-16",
+      "milestone": "C1",
+      "task": "24 the operator sets the requests a day",
+      "track": "dhan-candles",
+      "commit": "d6852d3",
+      "reviewer": "ecc:python-reviewer (subagent)",
+      "verdict": "land",
+      "blocking": 0,
+      "summary": "Backend only, three rounds. First: a crash could let a second request out over 100,000, a late refusal could be taken for its answer, a raise during the run's end was missed, midnight. Second: a raised number in a pause made the service spin; an unforeseen exception left the state open. All fixed, each with a test; 15 mutations caught. The page was checked by its own tests and by eye.",
+      "by": {
+        "track": "dhan-candles",
+        "agent": "claude-opus-5-6"
+      },
+      "at": "2026-12-25T16:41:21.441Z"
     }
   ]
 }
