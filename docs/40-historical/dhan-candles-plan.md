@@ -311,7 +311,21 @@ The operator, 25 December 2026: "there is no need to worry. Just make it as a fe
 - **Which days are Dhan's** is in `_state/dhan/futures-from-dhan.json`: each contract's symbol with its days. It is written before the files.
 - **Tried on real files** on 25 December: the trial's nine names, copies of FYERS' files, see [[dhan-candles-tests-2026-12-25]], section 9.
 
-> **Open (Q-5), not built:** the operator also said "for the future expiries, after they have expired, only then fetch the data". FYERS works that way; Dhan does not. By its pages the candle call serves active instruments, the call for expired data serves options alone, and an expired contract leaves the list. Waiting for the expiry could lose the days for good, so the job asks while the contract lives. What both agree on is built: a day goes into the files only once the broker has really given it.
+**Checked against FYERS' own prices** (StrategySpace's session, 25 December). FYERS holds January's prices of these days under February's name, so they could be compared with the trial's answers, 09:15 to 15:29, on 18 or 19 days each:
+
+| January 2027 | All four prices equal | Close equal | Worst close |
+| --- | --- | --- | --- |
+| NIFTY | 83.9% of the minutes | 97.5% | 0.28% apart at most, over all five |
+| BANKNIFTY | 92.0% | 98.8% | |
+| RELIANCE | 88.5% | 98.6% | |
+| M&M | 98.0% | 99.7% | |
+| SENSEX | 98.8% | 99.9% | |
+
+By that session's report the day's high, low and last price are equal on every day, and the volume too. So RELIANCE's candles are its own as well: what the trial's rule could not tell there is only in which minute a trade is counted.
+
+**The operator's word on it:** "Yes, use Dhan" (25 December 2026, DEC-10), after seeing these numbers. With that the job asks while the contract lives; an earlier thought, to fetch a future only after its expiry, is closed (Q-5), since Dhan serves active contracts alone.
+
+**One more proof is due before 4 January:** December's futures expire on Tuesday 29 December. FYERS gives them whole after that, and the job keeps Dhan's answers for as long as `DHAN_CANDLES_FROM` is empty. Compare the two before that date is set: afterwards the job removes each answer whose day is in the files.
 
 **The dates.** The first expiry FYERS can no longer give is NIFTY's on **Tuesday 5 January**, so the job has to be on by Monday the 4th. The aim is earlier: the trial between 25 and 27 December, while the market is closed, and the job from Monday the 28th, so that the monthly expiries of the 29th (NSE) and the 31st (BSE) are held from both sides and can be compared.
 
