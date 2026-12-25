@@ -1345,6 +1345,131 @@
       "track": "main",
       "agent": "claude-opus-5-6",
       "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T16:49:47.656Z",
+      "session": "372c6c34-66fe-4a55-9166-6865fd1155e5",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "session_open"
+    },
+    {
+      "at": "2026-12-25T16:49:48.077Z",
+      "session": "181d1022-34ce-4a1d-a537-9b5b2e305dc1",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "session_open"
+    },
+    {
+      "at": "2026-12-25T16:50:08.234Z",
+      "session": "372c6c34-66fe-4a55-9166-6865fd1155e5",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "release_mark"
+    },
+    {
+      "at": "2026-12-25T16:50:08.677Z",
+      "session": "372c6c34-66fe-4a55-9166-6865fd1155e5",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "task_other"
+    },
+    {
+      "at": "2026-12-25T16:50:09.097Z",
+      "session": "181d1022-34ce-4a1d-a537-9b5b2e305dc1",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "handoff_write"
+    },
+    {
+      "at": "2026-12-25T16:50:17.067Z",
+      "session": "372c6c34-66fe-4a55-9166-6865fd1155e5",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "decision_add",
+      "target": "40-historical / DEC-12"
+    },
+    {
+      "at": "2026-12-25T16:50:17.679Z",
+      "session": "181d1022-34ce-4a1d-a537-9b5b2e305dc1",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T16:50:18.208Z",
+      "session": "372c6c34-66fe-4a55-9166-6865fd1155e5",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T17:31:31.045Z",
+      "session": "d9a58a93-2ff1-406d-9a40-ad6bf595f3f5",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "session_open"
+    },
+    {
+      "at": "2026-12-25T17:31:46.939Z",
+      "session": "d9a58a93-2ff1-406d-9a40-ad6bf595f3f5",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "task_plan",
+      "target": "C1"
+    },
+    {
+      "at": "2026-12-25T17:31:56.678Z",
+      "session": "d9a58a93-2ff1-406d-9a40-ad6bf595f3f5",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "land_start"
+    },
+    {
+      "at": "2026-12-25T17:36:04.407Z",
+      "session": "commits",
+      "track": "main",
+      "agent": "tally",
+      "verb": "task_land",
+      "target": "C1 / 25 a rest for the login on free days, 62ee10d"
+    },
+    {
+      "at": "2026-12-25T17:36:09.624Z",
+      "session": "d9a58a93-2ff1-406d-9a40-ad6bf595f3f5",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T17:36:10.707Z",
+      "session": "6213b41a-f364-45ec-860b-bc1ed763b966",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "session_open"
+    },
+    {
+      "at": "2026-12-25T17:36:16.851Z",
+      "session": "6213b41a-f364-45ec-860b-bc1ed763b966",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "decision_add",
+      "target": "40-historical / DEC-13"
+    },
+    {
+      "at": "2026-12-25T17:36:22.493Z",
+      "session": "6213b41a-f364-45ec-860b-bc1ed763b966",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "question_answer",
+      "target": "Q-6: DEC-13"
+    },
+    {
+      "at": "2026-12-25T17:37:42.515Z",
+      "session": "6213b41a-f364-45ec-860b-bc1ed763b966",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "review_record",
+      "target": "C1 / 25 a rest for the login on free days"
     }
   ]
 }

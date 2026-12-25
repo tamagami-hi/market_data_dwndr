@@ -577,6 +577,25 @@
           "landedAt": "2026-12-25T16:45:14.845Z"
         },
         {
+          "id": "25 a rest for the login on free days",
+          "track": "dhan-candles",
+          "status": "landed",
+          "commit": "62ee10d",
+          "also": [],
+          "brief": "The operator, 25 December: on days without a market the job rests from 07:30 to 08:31:37, for the login is between 07:45 and 08:15 every day",
+          "paths": [
+            "backend/app/candles_dhan/sessions.py",
+            "backend/app/candles_dhan/service.py",
+            "frontend/lib/candles/hours.ts"
+          ],
+          "checked": "tip",
+          "accept": [
+            "no token and no request between 07:30 and 08:31:37 on any day",
+            "a trading day's hours stay as they are"
+          ],
+          "landedAt": "2026-12-25T17:36:04.407Z"
+        },
+        {
           "id": "11 the close",
           "track": "dhan-candles",
           "status": "planned",
@@ -742,6 +761,10 @@
     {
       "commit": "9814bb1",
       "note": "the release commit of v0.6.2"
+    },
+    {
+      "commit": "623d4c1",
+      "note": "the release commit of v0.7.0"
     }
   ]
 }

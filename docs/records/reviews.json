@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "nextId": 17,
+  "nextId": 18,
   "reviews": [
     {
       "id": "review-1",
@@ -308,6 +308,25 @@
         "agent": "claude-opus-5-6"
       },
       "at": "2026-12-25T16:41:21.441Z"
+    },
+    {
+      "id": "review-17",
+      "milestone": "C1",
+      "task": "25 a rest for the login on free days",
+      "track": "dhan-candles",
+      "commit": "62ee10d",
+      "reviewer": "ecc:python-reviewer (subagent)",
+      "verdict": "land",
+      "blocking": 0,
+      "findings": {
+        "minor": 2
+      },
+      "summary": "Nothing reaches Dhan between 07:30 and 08:31:37 on free days, a start in that hour included; a run under way halts, writes its files and goes on with the token. Two display details, left: on a trading day before a free day the marked row reads 16:00 to 07:30 from midnight to six, though this night ends at six; a job that rests since before midnight shows yesterday's hours until 08:31:37.",
+      "by": {
+        "track": "main",
+        "agent": "claude-opus-5-6"
+      },
+      "at": "2026-12-25T17:37:42.471Z"
     }
   ]
 }

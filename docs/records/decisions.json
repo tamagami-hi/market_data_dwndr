@@ -301,6 +301,54 @@
         "agent": "Claude Opus 5.6",
         "at": "2026-12-25T10:50:27.651Z"
       }
+    },
+    {
+      "id": "DEC-12",
+      "group": "40-historical",
+      "text": "The operator sets the candle job's requests a day on the dashboard's Downloader page. Over Dhan's documented 100,000 the job sends one request first: if it is answered it carries on, if it is an error it stops at once for that day.",
+      "since": "2026-12-25",
+      "status": "built",
+      "state": "built",
+      "by": "operator",
+      "on": "2026-12-25T16:50:16.978Z",
+      "said": "\"change the cap settings now and make it editable from the downloader page, as we have reached near 80000 today i would like to test it, today.\" and \"for testing after 100000 i would like to make only one call after 100000 if it answers then carry on and if it answers with an error stop immediately.\"",
+      "via": {
+        "session": "372c6c34-66fe-4a55-9166-6865fd1155e5",
+        "track": "main",
+        "agent": "claude-opus-5-6"
+      },
+      "confirmed": {
+        "at": "2026-12-25T17:36:28.207Z"
+      },
+      "paths": [
+        "backend/app/ops/candle_requests.py",
+        "backend/app/candles_dhan/beyond.py",
+        "backend/app/candles_dhan/pace.py",
+        "frontend/components/candles/RequestsForm.tsx"
+      ]
+    },
+    {
+      "id": "DEC-13",
+      "group": "40-historical",
+      "text": "On a day without a market the candle job rests from 07:30 until the token at 08:31:37, for the operator's login between 07:45 and 08:15 and a quarter of an hour after it; the rest of the day it may use. The hours of a trading day (DEC-11) stay, since a week fits into them.",
+      "since": "2026-12-25",
+      "status": "built",
+      "state": "built",
+      "by": "operator",
+      "on": "2026-12-25T17:36:16.840Z",
+      "said": "\"the login happens between 7:45-8:15 every day and 15 mins from 8:15 if needed some extra attention, which is why i made the token fetch time at 8:31:37 every day\" and, asked whether the job shall rest from 07:30 to 08:31:37 on days without a market: \"Yes, rest then\"",
+      "via": {
+        "session": "6213b41a-f364-45ec-860b-bc1ed763b966",
+        "track": "main",
+        "agent": "claude-opus-5-6"
+      },
+      "confirmed": {
+        "at": "2026-12-25T17:36:29.173Z"
+      },
+      "paths": [
+        "backend/app/candles_dhan/sessions.py",
+        "frontend/lib/candles/hours.ts"
+      ]
     }
   ],
   "replaced": [

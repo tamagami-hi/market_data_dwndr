@@ -1,17 +1,7 @@
 {
   "schema": 1,
   "nextRow": 7,
-  "open": [
-    {
-      "row": 6,
-      "group": "40-historical",
-      "question": "On a day without a market the candle job may use the entire day: does that include 06:00 to 08:31:37, when on a trading day it stops until the new token is there?",
-      "meanwhile": "Yes: on holidays and weekends there is no pause at all. Only trading days stop at 06:00 and pause from 09:00 to 16:00.",
-      "asked": "2026-12-25T10:11:21.314Z",
-      "by": "Claude Opus 5.6",
-      "track": "dhan-candles"
-    }
-  ],
+  "open": [],
   "answered": [
     {
       "row": 1,
@@ -95,6 +85,23 @@
         "session": "655288ee-bb90-49cc-87d6-35ddf96b4291",
         "track": "main",
         "agent": "Claude Opus 5.6"
+      }
+    },
+    {
+      "row": 6,
+      "group": "40-historical",
+      "question": "On a day without a market the candle job may use the entire day: does that include 06:00 to 08:31:37, when on a trading day it stops until the new token is there?",
+      "meanwhile": "Yes: on holidays and weekends there is no pause at all. Only trading days stop at 06:00 and pause from 09:00 to 16:00.",
+      "asked": "2026-12-25T10:11:21.314Z",
+      "by": "Claude Opus 5.6",
+      "track": "dhan-candles",
+      "answeredAt": "2026-12-25T17:36:22.412Z",
+      "decision": "DEC-13",
+      "said": "\"Yes, rest then\"",
+      "via": {
+        "session": "6213b41a-f364-45ec-860b-bc1ed763b966",
+        "track": "main",
+        "agent": "claude-opus-5-6"
       }
     }
   ]
