@@ -147,7 +147,7 @@ By the job's own dry run on that list, everything a day file waits for is asked 
 
 It also says how many of the contracts that expire within a week are not held to the last session. **That number should be 0 each evening:** then a missed night costs one day of a contract and not its whole life.
 
-**The weekend** asks from Friday 16:00 to Monday 06:00, but for the rest from 07:30 until the token on Saturday and Sunday, up to 80,000 requests on each of the two days (100,000 since 25 December 2026). That is 160,000, so even a week in which nothing was asked fits, by a little. When Dhan refuses for pace, the job goes on at two thirds of the pace, once for the refusals of one hour: a full hour stays full for some minutes and refuses each try. After refusals in two different hours a day's share still fits into a day.
+**The weekend** asks from Friday 16:00 to Monday 06:00, but for the rest from 07:30 until the token on Saturday and Sunday, up to 80,000 requests on each of the two days (100,000 since 25 December 2026). That is 160,000, so even a week in which nothing was asked fits, by a little. When Dhan refuses for pace, the job goes on at two thirds of the pace, once for the refusals of one hour: a full hour stays full for some minutes and refuses each try. An hour without a refusal brings the full pace back. Without such an hour, refusals in two different hours slow it twice, and a day's share still fits into a day.
 
 **What a weekend cannot repair:** a contract that expired in the week. Dhan serves it no longer, and `rollingoption` gives only the strikes near the money, of NSE's and BSE's options alone. NIFTY's weekly expiry is a Tuesday and SENSEX's a Thursday. That is why what expires today comes first each evening, and what expires within a week comes first in row 8.
 
@@ -159,7 +159,7 @@ It also says how many of the contracts that expire within a week are not held to
 
 | Answer | What the job does |
 | --- | --- |
-| Too many requests (DH-904, 429) | waits a minute and asks more slowly, 1.67 a second. After an hour without a refusal it asks 2.5 a second again. From the fifth refusal of a day the limit is taken for a real one: it waits for the next full hour and stays slower until midnight |
+| Too many requests (DH-904, 429) | waits a minute and asks more slowly: 1.67 a second after the first. After an hour without a refusal it asks 2.5 a second again. From the fifth refusal of a day the limit is taken for a real one: it waits for the next full hour and stays slower until midnight |
 | Code 805, a warning that the account may be blocked | nothing more is sent for an hour, then at a quarter of the pace. A second warning the same day ends the day. Kept on the disk (`_state/dhan/block-warning.json`), so a restart does not forget it |
 | Token refused | fetches a token once more; the same token refused twice stops the session |
 | Data plan not active (profile, DH-902, 806) | stops, says so, and looks again an hour later |

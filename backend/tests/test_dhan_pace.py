@@ -247,6 +247,44 @@ def test_a_refusal_after_the_full_pace_came_back_slows_it_as_the_first_did():
     assert _gap(pace, clock) == pytest.approx(1.5 / 2.5)
 
 
+def test_a_late_refusal_after_a_quiet_hour_does_not_add_to_the_first():
+    """A request already under way may be refused before the next one takes its turn."""
+    clock = Clock(at(MON, "10:00"))
+    pace = _pace(clock)
+    _refused(pace, clock)
+
+    clock.now = at(MON, "12:00")
+    pace.slow_down()
+
+    assert pace.per_second == pytest.approx(2.5 / 1.5)
+
+
+def test_the_last_refusal_of_a_moment_begins_the_quiet_hour():
+    clock = Clock(at(MON, "16:00"))
+    pace = _pace(clock)
+    _refused(pace, clock)
+    clock.now += 50
+    pace.slow_down()  # another worker's, counted with the first
+
+    clock.now += HOUR - 20
+    assert pace.per_second == pytest.approx(2.5 / 1.5)
+    clock.now += 20
+    assert pace.per_second == pytest.approx(2.5)
+
+
+def test_a_warning_right_after_midnight_slows_in_full_after_a_refusal_right_before():
+    clock = Clock(at(MON, "23:59") + 50)
+    pace = _pace(clock)
+    _refused(pace, clock)
+
+    clock.now = at(TUE, "00:00")
+    pace.take()
+    clock.now = at(TUE, "00:00") + 10
+    pace.slow_down(by=4.0)
+
+    assert pace.per_second == pytest.approx(2.5 / 4)
+
+
 def test_from_the_fifth_refusal_of_a_day_it_stays_slower_until_midnight():
     """Then the limit is really lower, and asking up to it again only collects refusals."""
     clock = Clock(at(MON, "02:00"))
@@ -308,6 +346,18 @@ def test_at_a_lower_limit_an_evening_gets_no_less_than_by_staying_slow(limit, mo
 
     assert answered >= answered_slowly
     assert refused <= max(refused_slowly, MOST_PACE_REFUSALS)
+
+
+def test_the_hour_of_a_refusal_before_midnight_does_not_split_the_new_days():
+    clock = Clock(at(MON, "23:50"))
+    pace = _pace(clock)
+    _refused(pace, clock)
+
+    for moment in ("00:10", "00:55"):
+        clock.now = at(TUE, moment)
+        _refused(pace, clock)
+
+    assert pace.per_second == pytest.approx(2.5 / 1.5)
 
 
 def test_a_refusal_just_before_midnight_does_not_hide_the_first_of_the_new_day():

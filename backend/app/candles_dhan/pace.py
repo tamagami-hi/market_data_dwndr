@@ -176,4 +176,5 @@ class Pace:
 
     def _ask_at_full_pace(self) -> None:
         self._gap = self._first_gap
+        self._slowed = 1.0
         self._slowed_until = 0.0
