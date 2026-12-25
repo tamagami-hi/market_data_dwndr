@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import weakref
 from datetime import date, datetime
 
 import pytest
@@ -539,6 +540,25 @@ def test_a_job_of_several_windows_is_asked_oldest_first(bench):
     assert [ask.first for ask in job.asks] == sorted(ask.first for ask in job.asks)
     assert job.asks[0].first == TUE
     assert job.asks[-1].last == date(2027, 6, 30)
+
+
+def test_the_candles_of_a_long_work_are_let_go_one_by_one(bench):
+    """2,900 shares with 90 days each are nearly 4 GB: the job was ended for it twice."""
+    b = bench()
+    keep_each, kept, most_alive = b.run.keep_each, [], []
+
+    def watched(job, answers):
+        rows, trouble = keep_each(job, answers)
+        kept.append(weakref.ref(rows))
+        most_alive.append(sum(ref() is not None for ref in kept))
+        return rows, trouble
+
+    b.run.keep_each = watched
+    b.run.once()
+
+    assert len(kept) > 10
+    # The one just read, and the one before it, whose name is not given anew yet.
+    assert max(most_alive) <= 2
 
 
 def test_the_report_counts_by_phase(bench):

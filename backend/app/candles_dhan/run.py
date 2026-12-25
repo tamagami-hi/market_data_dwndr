@@ -202,16 +202,17 @@ class Run:
         self.report.ended = self._clock()
         return self.report
 
-    def ask(self, phase: Phase, jobs: Iterable[Job]) -> dict[Instrument, np.ndarray]:
-        """Ask, keep every answer, and return each instrument's candles."""
+    def ask(self, phase: Phase, jobs: Iterable[Job]) -> list[Instrument]:
+        """Ask, keep every answer, and return the instruments that were answered. Their candles
+        are in the store: a work's together, 90 days of 2,900 shares, would fill the memory."""
         counts = self.report.phases.setdefault(phase, Counter())
-        found: dict[Instrument, np.ndarray] = {}
+        found: list[Instrument] = []
         for outcome in self._asker.outcomes(jobs, can_wait=phase is Phase.REST):
             rows = self._keep(outcome)
             self.progress.still_here()
             if outcome.answers and rows is not None:
                 self.progress.count(phase, has_candles=bool(len(rows)))
-                found[outcome.job.item] = rows
+                found.append(outcome.job.item)
                 counts["asked"] += 1
                 counts["with candles"] += bool(len(rows))
         return found
@@ -344,7 +345,7 @@ class Run:
         if work.phase is Phase.MCX_EARLY:
             self._early_done = work.through
 
-    def _ask_work(self, work: Work, items: Sequence[Instrument]) -> dict[Instrument, np.ndarray]:
+    def _ask_work(self, work: Work, items: Sequence[Instrument]) -> list[Instrument]:
         found = self.ask(work.phase, self._jobs(items, work))
         if work.whole:
             self._name_silent(item for item in found if item.expiry == work.through)
