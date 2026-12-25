@@ -101,6 +101,18 @@ export function eveningSums(steps: CandleStep[]): { needed: Sum; rest: Sum } {
   };
 }
 
+/** What the time left is counted for: the day files, until the job has gone on to the rest. */
+export function sumAtWork(progress: CandleProgress): { sum: Sum; isNeeded: boolean } {
+  const { needed, rest } = eveningSums(progress.steps);
+  const isNeeded = progress.current?.step !== REST_STEP && needed.done < needed.of;
+  return { sum: isNeeded ? needed : rest, isNeeded };
+}
+
+/** Whether a picture was made on this very day, in India. */
+export function isSameDay(ms: number, nowMs: number): boolean {
+  return istDay.format(new Date(ms)) === istDay.format(new Date(nowMs));
+}
+
 /** How long the rest takes at the present speed, in milliseconds. */
 export function timeLeft(sum: Sum, perSecond: number): number | null {
   const left = sum.of - sum.done;
@@ -128,8 +140,22 @@ function sleeping(progress: CandleProgress, nowMs: number): string {
   return `It goes on at ${clockAt(progress.until_ms, nowMs)}.`;
 }
 
+/** Whether anything the evening's day files need is still missing, or something went wrong. */
+function hasLeftovers(progress: CandleProgress): boolean {
+  const { needed } = eveningSums(progress.steps);
+  return needed.done < needed.of || progress.troubles.some((one) => one.kind !== "notes");
+}
+
 function waitingLine(progress: CandleProgress, nowMs: number): Headline {
   const next = sleeping(progress, nowMs);
+  if (progress.why === null && hasLeftovers(progress)) {
+    return {
+      label: "run over",
+      severity: "warning",
+      title: "This run is over, and something is left",
+      detail: `What is left is named below. ${next}`,
+    };
+  }
   if (progress.why === null) {
     return {
       label: "up to date",

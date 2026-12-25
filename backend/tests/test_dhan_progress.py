@@ -14,6 +14,7 @@ from app.api.candles import Progress as Known
 from app.candles_dhan import progress as module
 from app.candles_dhan.order import Phase
 from app.candles_dhan.progress import Progress, State
+from app.candles_dhan.week import Week
 
 
 @pytest.fixture
@@ -159,3 +160,32 @@ def test_without_an_account_it_says_that(tmp_path, monkeypatch, seen):
     bench.run("serve")
 
     assert [picture["state"] for picture in seen] == ["no_account"]
+
+
+def test_a_long_word_is_cut_and_the_backend_still_understands(tmp_path):
+    progress = Progress(tmp_path / "p.json", clock=lambda: EVENING)
+    progress.troubles = lambda: {"notes": ["x" * 5_000]}
+    progress.state(State.WAITING, "y" * 5_000, until=EVENING)
+
+    picture = json.loads((tmp_path / "p.json").read_text())
+
+    Known.model_validate(picture)
+    assert len(picture["why"]) == len(picture["troubles"][0]["names"][0]) == module.MOST_LETTERS
+
+
+def test_what_was_lost_before_is_told_from_the_start_of_a_run(tmp_path, seen, monkeypatch):
+    monkeypatch.setattr(module, "EVERY_SECONDS", 0)
+    bench = _run(tmp_path)
+    bench.store.note_lost("NSE NIFTY 2026-12-22", MON, "no last day for 57 contracts")
+    bench.run.once()
+    bench.store.close()
+
+    assert seen[0]["troubles"][0]["names"] == ["NSE NIFTY 2026-12-22: no last day for 57 contracts"]
+
+
+def test_a_store_without_a_list_has_no_week(tmp_path):
+    progress = Progress(tmp_path / "p.json", clock=lambda: EVENING)
+    progress.week = lambda: Week(MON, MON, MON, due=0, held=0)
+    progress.state(State.WAITING)
+
+    assert json.loads((tmp_path / "p.json").read_text())["week"] is None

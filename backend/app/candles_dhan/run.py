@@ -49,7 +49,7 @@ LEAST_FREE_BYTES = 20 * 2**30
 FULL_SECONDS = 60 * 60.0
 LOSSES_SHOWN_DAYS = 14
 # Writing takes less than this, an evening's adding to FYERS' files included.
-WRITING_SECONDS = 30 * 60.0
+WRITING_SECONDS = 60 * 60.0
 _FIRST = ("NSE", "NIFTY")
 _FIRST_MINUTE, _SECOND_MINUTE = (9, 15), (9, 16)
 # The day files are written after these, and once more at the end.
@@ -155,6 +155,8 @@ class Run:
         session = self.sessions.last_closed(now)
         mcx_day = self.sessions.last_mcx_closed(now)
         self.report.session, self.report.mcx_day = session, mcx_day
+        # What is lost is counted at the end; until then the last count stands.
+        self._show_losses(session)
         self.progress.evening(session, mcx_day)
         self.progress.state(State.ASKING)
         try:
@@ -196,6 +198,7 @@ class Run:
         found: dict[Instrument, np.ndarray] = {}
         for outcome in self._asker.outcomes(jobs, can_wait=phase is Phase.REST):
             rows = self._keep(outcome)
+            self.progress.still_here()
             if outcome.answers and rows is not None:
                 self.progress.count(phase, has_candles=bool(len(rows)))
                 found[outcome.job.item] = rows
@@ -502,6 +505,9 @@ class Run:
         for (exchange, name, expiry), count in lost.items():
             what = f"{exchange} {name} {expiry}"
             self.store.note_lost(what, expiry, f"no last day for {count} contracts")
+        self._show_losses(session)
+
+    def _show_losses(self, session: date) -> None:
         self.report.lost = self.store.lost(session - timedelta(days=LOSSES_SHOWN_DAYS))
         self.report.lacking = self.store.lacking()
 

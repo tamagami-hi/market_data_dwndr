@@ -37,6 +37,9 @@ from app.candles_dhan.store import ASIDE, NOT_IN_FYERS, Line, Store, Unserved, m
 DAYS_AT_ONCE = 3
 # Answers that are still in no file after this are set aside.
 ASIDE_AFTER_DAYS = 14
+# Those with a day that may still join FYERS' files wait this long: FYERS' last files come
+# within days of its end. Every evening goes through all that waits, so it cannot be for ever.
+WAITING_AFTER_DAYS = 45
 _EXAMPLES = 8
 
 Entry = tuple[HeaderInstrument, np.ndarray]
@@ -141,7 +144,7 @@ class Filing:
         """Remove every answer that is wholly in the files. What stays is said, and is set
         aside after a fortnight, so that the work of a session does not grow for ever.
         ``refused``: by symbol, the days of futures that will never be added to FYERS' files.
-        Any other day that these lack waits for as long as the adding takes."""
+        Any other day that these lack waits longer, for the adding takes some evenings."""
         self._refused = refused or {}
         self._shelf.look_again()
         kept: set[str] = set()
@@ -173,10 +176,11 @@ class Filing:
                 )
             asked = date.fromisoformat(pack.name.split("/", 1)[0])
             is_waiting = pack.name in early.waiting
-            if asked < session - timedelta(days=ASIDE_AFTER_DAYS) and not is_waiting:
+            most = WAITING_AFTER_DAYS if is_waiting else ASIDE_AFTER_DAYS
+            if asked < session - timedelta(days=most):
                 self._store.set_aside(pack.name)
                 where = f"set aside in {ASIDE.as_posix()}"
-                if pack.name in kept or pack.odd:
+                if pack.name in kept or pack.odd or is_waiting:
                     words = f"not in the files; {where}"
                     self._store.note_lost(f"answers in {pack.name}", session, words)
                 else:

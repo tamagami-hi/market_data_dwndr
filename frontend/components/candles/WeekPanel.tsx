@@ -9,7 +9,7 @@ export function WeekPanel({ progress }: { progress: CandleProgress }) {
   return (
     <Panel title="The week" subtitle={week ? `from ${shortDay(week.monday, true)}` : undefined} className="panel-compact">
       {week === null ? (
-        <p className="p-3 text-xs text-muted">The week is counted when the next download begins.</p>
+        <p className="p-3 text-xs text-muted">The week is counted once the list of the day is read.</p>
       ) : (
         <div className="space-y-3 p-3">
           <div>

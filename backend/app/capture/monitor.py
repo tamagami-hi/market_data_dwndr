@@ -14,6 +14,7 @@ from __future__ import annotations
 import logging
 import os
 import shutil
+import stat
 import threading
 from collections import deque
 from pathlib import Path
@@ -48,7 +49,16 @@ def directory_bytes(root: str | os.PathLike[str]) -> int:
     root = Path(root)
     if not root.exists():
         return 0
-    return sum(p.stat().st_size for p in root.rglob("*") if p.is_file())
+    return sum(_file_bytes(path) for path in root.rglob("*"))
+
+
+def _file_bytes(path: Path) -> int:
+    """A file can go between the listing and the look: then it takes no room."""
+    try:
+        found = path.stat()
+    except FileNotFoundError:
+        return 0
+    return found.st_size if stat.S_ISREG(found.st_mode) else 0
 
 
 def disk_usage(path: str | os.PathLike[str] | None) -> tuple[int, int]:

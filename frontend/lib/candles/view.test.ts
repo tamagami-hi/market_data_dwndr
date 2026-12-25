@@ -7,9 +7,11 @@ import {
   headline,
   missingLines,
   percent,
+  isSameDay,
   roughly,
   shortDay,
   stepName,
+  sumAtWork,
   timeLeft,
   troubleName,
   workTitle,
@@ -94,6 +96,30 @@ test.each([
   expect(now.label).toBe(label);
   expect(now.severity).toBe(severity);
   expect(now.title).toMatch(title);
+});
+
+test("a run that left something is not called complete", () => {
+  const until_ms = NOW + 3_600_000;
+  const short = headline(status({ state: "waiting", until_ms, steps: [step("futures", 9, 10)] }));
+  const failed = headline(
+    status({ state: "waiting", until_ms, troubles: [{ kind: "failed", count: 1, names: ["x"] }] }),
+  );
+  const noted = headline(status({ state: "waiting", until_ms, troubles: [{ kind: "notes", count: 1, names: ["x"] }] }));
+  expect(short.label).toBe("run over");
+  expect(failed.severity).toBe("warning");
+  expect(noted.label).toBe("up to date");
+});
+
+test("one failed instrument does not make hours of other expiries look like a minute", () => {
+  const steps = [step("futures", 9, 10), step("all other expiries", 0, 100)];
+  const current = { ...step("all other expiries", 0, 5), title: "x", since_ms: NOW };
+  expect(sumAtWork(status({ steps, current }).progress!)).toEqual({ sum: { done: 0, of: 100 }, isNeeded: false });
+  expect(sumAtWork(status({ steps }).progress!).isNeeded).toBe(true);
+});
+
+test("days are counted in India", () => {
+  expect(isSameDay(NOW, NOW + 3 * 3_600_000)).toBe(true);
+  expect(isSameDay(NOW, NOW + 5 * 3_600_000)).toBe(false);
 });
 
 test("a wait names its reason and its end", () => {

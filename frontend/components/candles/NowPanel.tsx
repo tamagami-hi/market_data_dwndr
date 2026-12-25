@@ -2,7 +2,17 @@ import { Bar } from "@/components/candles/Bar";
 import { Metric } from "@/components/ui/Metric";
 import { Panel } from "@/components/ui/Panel";
 import type { CandlesStatus } from "@/lib/candles/api";
-import { clockAt, eveningSums, headline, percent, roughly, shortDay, timeLeft } from "@/lib/candles/view";
+import {
+  clockAt,
+  eveningSums,
+  headline,
+  isSameDay,
+  percent,
+  roughly,
+  shortDay,
+  sumAtWork,
+  timeLeft,
+} from "@/lib/candles/view";
 import { formatIndianNumber, formatIstClock } from "@/lib/numberFormat";
 
 const TITLE_CLASS = {
@@ -58,9 +68,10 @@ function Facts({ status }: { status: CandlesStatus }) {
   const progress = status.progress;
   if (progress === null) return null;
   const { requests } = progress;
-  const { needed, rest } = eveningSums(progress.steps);
+  const { needed } = eveningSums(progress.steps);
+  const atWork = sumAtWork(progress);
   const isAsking = status.is_alive && progress.state === "asking";
-  const left = isAsking ? timeLeft(needed.of > needed.done ? needed : rest, requests.per_second) : null;
+  const left = isAsking ? timeLeft(atWork.sum, requests.per_second) : null;
   const isSlowed = requests.per_second > 0 && requests.per_second < requests.fastest;
   return (
     <div className="grid grid-cols-2 gap-2 border-t border-border p-3 lg:grid-cols-4">
@@ -78,14 +89,14 @@ function Facts({ status }: { status: CandlesStatus }) {
         detail={
           left === null
             ? "shown while it downloads"
-            : needed.of > needed.done
+            : atWork.isNeeded
               ? "for the day files, at this speed"
               : "for the other expiries, at this speed"
         }
       />
       <Metric
         compact
-        label="Requests today"
+        label={isSameDay(progress.written_at_ms, status.now_ms) ? "Requests today" : "Requests the day before"}
         value={whole(requests.today)}
         detail={`of ${whole(requests.most)} a day`}
         severity={requests.most > 0 && requests.today >= requests.most ? "warning" : "neutral"}

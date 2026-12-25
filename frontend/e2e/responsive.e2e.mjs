@@ -160,7 +160,7 @@ describe("responsive workstation", () => {
     }
   }
 
-  it("mobile navigation has four equal 44px route targets", async () => {
+  it("mobile navigation has six equal 44px route targets", async () => {
     const page = await openPage("/", 375, 667);
     try {
       const targets = await page.evaluate(() =>
@@ -171,7 +171,7 @@ describe("responsive workstation", () => {
             return { label: link.getAttribute("aria-label"), width: rect.width, height: rect.height };
           }),
       );
-      assert.equal(targets.length, 4);
+      assert.equal(targets.length, 6);
       targets.forEach((target) => assert.ok(target.height >= 44, `${target.label} is ${target.height}px tall`));
       assert.ok(Math.max(...targets.map((target) => target.width)) - Math.min(...targets.map((target) => target.width)) <= 1);
     } finally {

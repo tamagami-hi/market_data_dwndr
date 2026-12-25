@@ -32,6 +32,20 @@ def _nifty_table():
     return IndexTable(chain, 0.0691, "2026-07-21")
 
 
+def test_directory_bytes_passes_over_a_file_that_goes_meanwhile(tmp_path, monkeypatch):
+    (tmp_path / "stays").write_bytes(b"1234")
+    (tmp_path / "goes").write_bytes(b"12345678")
+    look = type(tmp_path).stat
+
+    def gone(self, **given):
+        if self.name == "goes":
+            raise FileNotFoundError(self)
+        return look(self, **given)
+
+    monkeypatch.setattr(type(tmp_path), "stat", gone)
+    assert directory_bytes(tmp_path) == 4
+
+
 def test_directory_bytes(tmp_path):
     assert directory_bytes(tmp_path / "missing") == 0
     (tmp_path / "a.bin").write_bytes(b"12345")

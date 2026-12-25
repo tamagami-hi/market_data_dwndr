@@ -390,6 +390,17 @@ def test_a_day_refused_for_good_is_set_aside_in_time_and_stays_named(
     assert JAN not in named["not_added"]
 
 
+def test_even_a_day_that_never_comes_does_not_wait_for_ever(evenings, tmp_path, monkeypatch):
+    monkeypatch.setattr("app.candles_dhan.filing.WAITING_AFTER_DAYS", 0)
+    monkeypatch.setattr("app.candles_dhan.filing.ASIDE_AFTER_DAYS", 0)
+    job = evenings(since=TUE)  # FYERS never writes Monday
+    job.on(MON)
+    report = job.on(TUE)
+
+    assert list((tmp_path / "_state/dhan/aside").rglob("NSE_FNO*"))
+    assert any("NSE_FNO" in text and "set aside" in text for text in report.lost)
+
+
 def test_a_damaged_file_of_the_busiest_costs_its_own_day_alone(evenings, tmp_path):
     _fyers_wrote(tmp_path, MON, TUE)
     path = _path(tmp_path, "FUTURES", MON)

@@ -250,9 +250,9 @@ class Store(Catalogue, Given):
         return {pack for (pack,) in rows}
 
     def pin(self, key: Key, days: Iterable[date]) -> dict[date, set[str]]:
-        """By day, the packs that keep an instrument's candles of it. The first answers that
-        had them do, so that the same candles, answered again, hold nothing up; a later one
-        does only for minutes that none before it had."""
+        """By day, the packs that keep an instrument's candles of it: the first answers that
+        between them had all its minutes. That is settled once, so that the same candles,
+        answered again every evening, hold nothing up."""
         rows = self._db.execute(
             "SELECT day, pack FROM pinned WHERE segment = ? AND security = ? AND expiry = ?", key
         )
@@ -296,6 +296,7 @@ class Store(Catalogue, Given):
         """Remove answers whose candles are filed. What is held stays known."""
         with self._db:
             self._db.execute("DELETE FROM answer WHERE pack = ?", (pack,))
+            self._db.execute("DELETE FROM pinned WHERE pack = ?", (pack,))
         self._packs.remove(pack)
 
     def set_aside(self, pack: str) -> None:

@@ -32,6 +32,8 @@ WEEK_EVERY_SECONDS = 10 * 60.0
 MOST_RECENT = 30
 # Of each kind of trouble so many are named; the number says how many there are.
 MOST_NAMED = 40
+# An exception can say a lot. The backend refuses a picture with a text of over 2,000.
+MOST_LETTERS = 600
 
 
 class State(StrEnum):
@@ -136,6 +138,10 @@ class Progress:
             )
         self.write(is_urgent=False)
 
+    def still_here(self) -> None:
+        """An answer that brought nothing is a sign of life too."""
+        self.write(is_urgent=False)
+
     def end(self) -> None:
         """What was being asked is over, and goes to the list of the latest."""
         if self._current is not None and self._current.done:
@@ -172,7 +178,7 @@ class Progress:
             "version": __version__,
             "written_at_ms": int(now * 1_000),
             "state": self._state.value,
-            "why": self._why,
+            "why": _short(self._why) if self._why else None,
             "until_ms": int(self._until * 1_000) if self._until is not None else None,
             "session": f"{self._session}" if self._session else None,
             "mcx_day": f"{self._mcx_day}" if self._mcx_day else None,
@@ -187,7 +193,11 @@ class Progress:
             "requests": dict(self.requests()),
             "week": self._week,
             "troubles": [
-                {"kind": name, "count": len(some), "names": some[:MOST_NAMED]}
+                {
+                    "kind": name,
+                    "count": len(some),
+                    "names": [_short(one) for one in some[:MOST_NAMED]],
+                }
                 for name, some in troubles.items()
                 if some
             ],
@@ -199,7 +209,12 @@ class Progress:
         except Exception:  # noqa: BLE001 - the rest of the picture is still worth showing
             logger.warning("the week could not be counted for the dashboard", exc_info=True)
             return None
-        return week_json(week) if week is not None else None
+        # Before the first list there is nothing to count, and nothing is complete either.
+        return week_json(week) if week is not None and week.due else None
 
     def _now_ms(self) -> int:
         return int(self._clock() * 1_000)
+
+
+def _short(text: str) -> str:
+    return text if len(text) <= MOST_LETTERS else f"{text[: MOST_LETTERS - 1]}…"

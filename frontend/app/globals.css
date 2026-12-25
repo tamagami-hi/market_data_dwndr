@@ -987,9 +987,10 @@ a {
   .monitor-connection-popover {
     position: fixed;
     inset-inline: 12px;
-    top: 116px;
+    /* The menu has two rows below 1024px: 56px and 48px. */
+    top: 164px;
     width: auto;
-    max-height: calc(100dvh - 128px);
+    max-height: calc(100dvh - 176px);
   }
 
   .connection-detail + .connection-detail {
@@ -1020,8 +1021,15 @@ a {
   }
 
   .stocks-page-frame {
-    height: calc(100dvh - 5.5rem);
+    height: calc(100dvh - 8.5rem);
     overflow: hidden;
+  }
+}
+
+/* From here on the menu is one row (NavBar). */
+@media (min-width: 1024px) {
+  .stocks-page-frame {
+    height: calc(100dvh - 5.5rem);
   }
 }
 

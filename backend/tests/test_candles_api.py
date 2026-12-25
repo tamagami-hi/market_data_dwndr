@@ -66,12 +66,14 @@ def test_the_jobs_words_are_passed_on(backend):
     ("given", "alive"),
     [
         ({"written_at_ms": NOW_MS - 2 * MINUTE}, True),
-        ({"written_at_ms": NOW_MS - 4 * MINUTE}, False),
+        ({"written_at_ms": NOW_MS - 9 * MINUTE}, True),
+        ({"written_at_ms": NOW_MS - 11 * MINUTE}, False),
         # It said when it would go on, and that is still to come, or just past.
         ({"state": "waiting", "written_at_ms": 0, "until_ms": NOW_MS + MINUTE}, True),
         ({"state": "quiet", "written_at_ms": 0, "until_ms": NOW_MS - 2 * MINUTE}, True),
         ({"state": "waiting", "written_at_ms": 0, "until_ms": NOW_MS - 6 * MINUTE}, False),
         ({"state": "stopped"}, False),
+        ({"state": "no_account", "written_at_ms": 0}, True),
     ],
 )
 def test_a_job_that_should_have_written_and_did_not_is_not_alive(backend, given, alive):

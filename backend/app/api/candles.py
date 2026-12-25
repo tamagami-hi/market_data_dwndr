@@ -20,11 +20,14 @@ from app.ops.candle_progress import read_progress
 logger = logging.getLogger(__name__)
 
 SCHEMA = 1
-# While it asks the job writes every few seconds; Dhan's refusals make it wait a minute.
-SILENT_AFTER_MS = 3 * 60_000
+# While it asks the job writes every few seconds. When Dhan's servers or the token service do
+# not answer it can be silent for some minutes and still be at work.
+SILENT_AFTER_MS = 10 * 60_000
 # Past the moment at which it said it would go on.
 LATE_AFTER_MS = 5 * 60_000
 _STOPPED = "stopped"
+# It says so once and then has nothing to do.
+_NO_ACCOUNT = "no_account"
 
 Text = Annotated[str, Field(max_length=2_000)]
 Count = Annotated[int, Field(ge=0)]
@@ -111,6 +114,8 @@ class CandlesStatus(BaseModel):
 def is_alive(progress: Progress, now_ms: int) -> bool:
     if progress.state == _STOPPED:
         return False
+    if progress.state == _NO_ACCOUNT:
+        return True
     silent_from = progress.written_at_ms + SILENT_AFTER_MS
     if progress.until_ms is not None:
         silent_from = max(silent_from, progress.until_ms + LATE_AFTER_MS)

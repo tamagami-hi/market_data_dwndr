@@ -360,9 +360,10 @@ test("renders the application shell, route metadata layouts, and launchpad", () 
   expect(screen.getByRole("heading", { name: "TickVault" })).toBeInTheDocument();
   expect(home.container.firstElementChild).toHaveClass("page-frame");
   expect(screen.getByRole("link", { name: /Open Capture Monitor/ })).toHaveClass("lg:col-span-12");
-  expect(screen.getByRole("link", { name: /Open Option Chain/ })).toHaveClass("lg:col-span-4");
-  expect(screen.getByRole("link", { name: /Open Stocks Board/ })).toHaveClass("lg:col-span-4");
-  expect(screen.getByRole("link", { name: /Open Downloader/ })).toHaveClass("lg:col-span-4");
+  expect(screen.getByRole("link", { name: /Open Option Chain/ })).toHaveClass("lg:col-span-3");
+  expect(screen.getByRole("link", { name: /Open Stocks Board/ })).toHaveClass("lg:col-span-3");
+  expect(screen.getByRole("link", { name: /Open Dhan Candles/ })).toHaveClass("lg:col-span-3");
+  expect(screen.getByRole("link", { name: /Open Downloader/ })).toHaveClass("lg:col-span-3");
   expect(RootLayout({ children: <span>child</span> }).type).toBe("html");
   expect(MonitorLayout({ children: <span /> })).toBeTruthy();
   expect(OptionLayout({ children: <span /> })).toBeTruthy();
