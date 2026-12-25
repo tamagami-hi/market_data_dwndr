@@ -18,7 +18,15 @@ from app.candles_dhan.ist import DAY, at, ist_time
 from app.candles_dhan.progress import Progress, State
 from app.candles_dhan.report import as_json, as_text
 from app.candles_dhan.run import Report
-from app.candles_dhan.sessions import MCX_OVER, OPENS, TOKEN_AT, Sessions
+from app.candles_dhan.sessions import (
+    MCX_OVER,
+    NIGHT_ENDS,
+    OPENS,
+    PAUSES_AT,
+    QUIET_FROM,
+    TOKEN_AT,
+    Sessions,
+)
 from app.candles_dhan.token import NoToken
 from app.candles_dhan.week import Week
 
@@ -50,6 +58,7 @@ class Service:
         self._waiting = waiting
         self._week = week
         self._progress = progress or Progress()
+        self._progress.token, self._progress.hours = self._told_token, self._told_hours
         # Why the last run stopped before its end, if it did.
         self._stopped: str | None = None
         self._clock = clock
@@ -62,9 +71,9 @@ class Service:
     def forever(self, stopping: Callable[[], bool]) -> None:
         while not stopping():
             wake = self.step()
-            is_quiet = self._sessions.is_quiet(self._now())
-            state = State.QUIET if is_quiet else State.WAITING
-            self._progress.state(state, self._stopped, until=wake)
+            pause = self._sessions.pause(self._now())
+            state = State.WAITING if pause is None else State.QUIET
+            self._progress.state(state, self._stopped, until=wake, pause=pause)
             self._say(f"next at {ist_time(wake):%a %d %b %H:%M:%S}")
             self._sleep(max(wake - self._clock(), 0))
         self._progress.state(State.STOPPED)
@@ -75,7 +84,8 @@ class Service:
         now = self._now()
         if self._sessions.is_quiet(now):
             self._stopped = None
-            return self._first_of([self._sessions.may_ask_from(now).timestamp()])
+            opens = self._sessions.may_ask_from(now).timestamp()
+            return self._first_of([opens, self._next_token_time()])
         self._run.deadline = self._next_token_time()
         try:
             report = self._run.once()
@@ -85,7 +95,7 @@ class Service:
             stopped = f"the run failed ({type(exc).__name__}: {exc})"
             self._tell(Report(began=now.timestamp(), ended=self._clock(), stopped=stopped), again)
             self._stopped = stopped
-            return again
+            return self._first_of([again, self._next_token_time()])
         self._tell(report, report.resume_at)
         self._stopped = report.stopped
         moments = [self._next_token_time(), *self._closings()]
@@ -129,6 +139,33 @@ class Service:
             when = f"at {ist_time(exc.retry_at):%H:%M:%S}" if exc.retry_at else "when it is needed"
             self._say(f"no Dhan token ({exc}); asked for again {when}")
 
+    def _told_token(self) -> dict[str, object]:
+        """The token for the dashboard: when it came, until when it holds, when the next is
+        due. Never the token itself."""
+        found = self._keeper.status()
+        moments = [self._next_token_time(), self._token_again, found.again_at]
+        coming = [moment for moment in moments if moment is not None and moment > self._clock()]
+        return {
+            "state": found.state,
+            "fetched_at_ms": _ms(found.fetched_at),
+            "ends_at_ms": _ms(found.ends_at),
+            "next_at_ms": _ms(min(coming, default=None)),
+            "why": found.why,
+        }
+
+    def _told_hours(self) -> dict[str, object]:
+        """Today's hours. A special session has its own."""
+        today = self._now().date()
+        first, last = self._sessions.quiet_hours(today)
+        pauses = PAUSES_AT if first == QUIET_FROM else first
+        return {
+            "token_at": f"{TOKEN_AT:%H:%M:%S}",
+            "pause_from": f"{pauses:%H:%M}",
+            "pause_until": f"{last:%H:%M}",
+            "ends_at": f"{NIGHT_ENDS:%H:%M}",
+            "pauses_today": self._sessions.is_trading_day(today),
+        }
+
     def _last_token_day(self) -> date:
         now = self._now()
         return now.date() if now.time() >= TOKEN_AT else now.date() - DAY
@@ -145,3 +182,7 @@ class Service:
 
     def _now(self) -> datetime:
         return ist_time(self._clock())
+
+
+def _ms(moment: float | None) -> int | None:
+    return int(moment * 1_000) if moment is not None else None

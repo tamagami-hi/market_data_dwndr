@@ -11,8 +11,8 @@ from app.candles_dhan.due import due_works
 from app.candles_dhan.gaps import jobs_back, jobs_for, lacking, live_futures
 from app.candles_dhan.ist import DAY, IST
 from app.candles_dhan.order import Phase, Work, first_day, windows
-from app.candles_dhan.pace import EVENING_SHARE, PER_DAY, PER_SECOND
-from app.candles_dhan.sessions import MCX_OVER, OPENS, QUIET_FROM, Sessions
+from app.candles_dhan.pace import EVENING_SHARE, MORNING_SHARE, PER_DAY, PER_SECOND
+from app.candles_dhan.sessions import MCX_OVER, OPENS, TOKEN_AT, Sessions
 from app.candles_dhan.store import NOTHING, Held, Store
 
 _EXAMPLES = 3
@@ -45,16 +45,18 @@ class _Clock:
         return sent
 
     def _kept_back(self) -> int:
-        is_before = self.sessions.is_trading_day(self.now.date()) and self.now.time() < OPENS
-        return EVENING_SHARE if is_before else 0
+        if not self.sessions.is_trading_day(self.now.date()) or self.now.time() >= OPENS:
+            return 0
+        return EVENING_SHARE + (MORNING_SHARE if self.now.time() < TOKEN_AT else 0)
 
 
 def dry_run(store: Store, sessions: Sessions, now: datetime, *, per_day: int = PER_DAY) -> str:
-    """One night: from now, or from 16:00 in market hours, to the next 08:55."""
+    """One stretch: from now, or from the end of the pause it is in, to the next pause or the
+    next token. From 16:00 that is the whole night, to 06:00."""
     begins = sessions.may_ask_from(now)
     session = sessions.last_closed(begins)
-    morning = begins.date() if begins.time() < QUIET_FROM else begins.date() + DAY
-    ends = datetime.combine(morning, QUIET_FROM, IST)
+    token = datetime.combine(begins.date(), TOKEN_AT, IST)
+    ends = min(sessions.asks_until(begins), token if begins < token else token + DAY)
     mcx_over = datetime.combine(begins.date(), MCX_OVER, IST)
     works, held = due_works(store, sessions, begins), store.held_all()
     # A run after midnight finds MCX's day over already.

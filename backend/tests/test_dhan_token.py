@@ -6,7 +6,7 @@ import base64
 
 import pytest
 
-from app.candles_dhan.token import NoToken, TokenKeeper
+from app.candles_dhan.token import NoToken, TokenKeeper, TokenState
 from app.token_service.client import (
     NoTokenYet,
     TokenGrant,
@@ -207,3 +207,54 @@ def test_nothing_secret_is_written_or_shown(hold):
     text = f"{hold.read_text()} {refused.value} {keeper!r}"
     for secret in ("cf-secret", "0123456789", "1100000001"):
         assert secret not in text
+
+
+def test_what_is_told_of_a_token_is_when_it_came_and_how_long_it_holds(hold):
+    clock = Clock()
+    keeper = _keeper(Service(TokenGrant("SECRET", NOW + DAY)), hold, clock)
+    assert keeper.status() == TokenState("none")
+
+    keeper.token()
+
+    assert keeper.status() == TokenState("held", NOW, NOW + DAY)
+    assert "SECRET" not in repr(keeper.status())
+    clock.now = NOW + DAY
+    assert keeper.status().state == "none"  # it has run out, and the next was not needed yet
+
+
+def test_what_is_told_without_a_token_is_why_and_when_it_is_asked_again(hold):
+    waiting = _keeper(Service(NoTokenYet("none", retry_after=90)), hold)
+    with pytest.raises(NoToken):
+        waiting.token()
+    told = waiting.status()
+    assert (told.state, told.again_at) == ("waiting", NOW + 90)
+    assert "no Dhan token yet" in told.why
+
+    refused = _keeper(Service(_refusal(401, "bad_code")), hold)
+    with pytest.raises(NoToken):
+        refused.token()
+    assert (refused.status().state, refused.status().again_at) == ("refused", None)
+
+
+def test_an_old_token_is_still_told_while_the_new_one_is_awaited(hold):
+    """At 08:31:37 the service may not have the new one yet. The old one holds until it ends."""
+    keeper = _keeper(Service(TokenGrant("A", NOW + DAY), NoTokenYet("x", retry_after=60)), hold)
+    keeper.token()
+
+    with pytest.raises(NoToken):
+        keeper.renew()
+
+    assert keeper.status().state == "held"
+
+
+def test_a_refusal_is_told_after_a_restart_too(hold):
+    first = _keeper(Service(_refusal(401, "bad_code")), hold)
+    with pytest.raises(NoToken):
+        first.token()
+
+    again = _keeper(Service(), hold)
+    with pytest.raises(NoToken):
+        again.token()
+
+    assert again.status().state == "refused"
+    assert "15 minutes" in again.status().why

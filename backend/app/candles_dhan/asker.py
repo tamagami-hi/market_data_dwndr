@@ -28,8 +28,15 @@ from app.candles_dhan.client import (
 from app.candles_dhan.instruments import Instrument
 from app.candles_dhan.ist import DAY, at, day_start, ist_day, ist_time
 from app.candles_dhan.order import first_day, windows
-from app.candles_dhan.pace import EVENING_SHARE, MUCH_SLOWER, DayIsFull, EveningsShare, Pace
-from app.candles_dhan.sessions import ClosedHours, Sessions
+from app.candles_dhan.pace import (
+    EVENING_SHARE,
+    MORNING_SHARE,
+    MUCH_SLOWER,
+    DayIsFull,
+    Pace,
+    ShareKept,
+)
+from app.candles_dhan.sessions import TOKEN_AT, ClosedHours, Pause, Sessions
 from app.candles_dhan.store import Held
 from app.candles_dhan.token import NoToken
 
@@ -48,12 +55,21 @@ BLOCKED_SECONDS = 60 * 60.0
 
 
 class Halt(Exception):
-    """The run stops. ``resume_at`` is when it can go on, or ``None`` if that is not known."""
+    """The run stops. ``resume_at`` is when it can go on, or ``None`` if that is not known.
+    ``leaves_files``: there is no time now to write what was answered; the next run does."""
 
-    def __init__(self, reason: str, resume_at: float | None = None) -> None:
+    def __init__(
+        self, reason: str, resume_at: float | None = None, *, leaves_files: bool = False
+    ) -> None:
         super().__init__(reason)
         self.reason = reason
         self.resume_at = resume_at
+        self.leaves_files = leaves_files
+
+
+def halt_for(pause: Pause, until: float) -> Halt:
+    """The live capture starts when the market's pause does, and has the disk to itself."""
+    return Halt(pause.words, until, leaves_files=pause is Pause.MARKET)
 
 
 @dataclass(frozen=True)
@@ -212,7 +228,7 @@ class Asker:
         try:
             return call(*given)
         except ClosedHours as exc:
-            raise Halt("the market's hours begin", exc.until.timestamp()) from exc
+            raise halt_for(exc.pause, exc.until.timestamp()) from exc
         except BlockWarning as exc:
             raise self._warned(exc) from exc
         except Blocked as exc:
@@ -223,17 +239,27 @@ class Asker:
 
     def _turn(self) -> None:
         self._check()
-        today, evening = ist_day(self._clock()), None
-        if self._can_wait and self._sessions.is_trading_day(today):
-            evening = at(today, self._sessions.quiet_hours(today)[1])
+        leave, later = self._kept_back() if self._can_wait else (0, None)
         try:
-            is_before = evening is not None and self._clock() < evening
-            self._pace.take(leave=EVENING_SHARE if is_before else 0)
+            self._pace.take(leave=leave)
         except DayIsFull as exc:
-            raise Halt(str(exc), day_start(today + DAY)) from exc
-        except EveningsShare as exc:
-            raise Halt(str(exc), evening) from exc
+            raise Halt(str(exc), day_start(ist_day(self._clock()) + DAY)) from exc
+        except ShareKept as exc:
+            raise Halt(str(exc), later) from exc
         self._check()
+
+    def _kept_back(self) -> tuple[int, float | None]:
+        """How much of a trading day's share what can wait must leave, and until when."""
+        now = self._clock()
+        today = ist_day(now)
+        if not self._sessions.is_trading_day(today):
+            return 0, None
+        evening, morning = (
+            at(today, moment) for moment in (self._sessions.quiet_hours(today)[1], TOKEN_AT)
+        )
+        if now < morning:
+            return EVENING_SHARE + MORNING_SHARE, morning
+        return (EVENING_SHARE, evening) if now < evening else (0, None)
 
     def _check(self) -> None:
         if self._stop.is_set():
@@ -241,13 +267,12 @@ class Asker:
         if self._halt is not None:
             raise self._halt
         now = ist_time(self._clock())
-        if self._sessions.is_quiet(now):
-            until = self._sessions.may_ask_from(now)
-            raise Halt("the market's hours begin", until.timestamp())
+        if (pause := self._sessions.pause(now)) is not None:
+            raise halt_for(pause, self._sessions.may_ask_from(now).timestamp())
         if (until := self._watch.until) is not None:
             raise Halt("Dhan warned that it may block the account", until)
         if self.deadline is not None and self._clock() >= self.deadline:
-            raise Halt("the morning's token is due", self.deadline)
+            raise Halt("the morning's token is due", self.deadline, leaves_files=True)
 
     def _token(self) -> str:
         with self._token_lock:

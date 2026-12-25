@@ -77,10 +77,13 @@ class Progress:
         self.week: Callable[[], Week | None] = lambda: None
         self.requests: Callable[[], Mapping[str, float]] = dict
         self.troubles: Callable[[], Mapping[str, Iterable[str]]] = dict
+        self.token: Callable[[], Mapping[str, object] | None] = lambda: None
+        self.hours: Callable[[], Mapping[str, object] | None] = lambda: None
         self._path = path
         self._writes_from = writes_from
         self._clock = clock
         self._state, self._why, self._until = State.WAITING, None, None
+        self._pause: str | None = None
         self._session: date | None = None
         self._mcx_day: date | None = None
         self._steps: dict[Phase, Step] = {}
@@ -92,8 +95,16 @@ class Progress:
 
     # --- what the job tells ---------------------------------------------------------------
 
-    def state(self, state: State, why: str | None = None, until: float | None = None) -> None:
-        self._state, self._why, self._until = state, why, until
+    def state(
+        self,
+        state: State,
+        why: str | None = None,
+        until: float | None = None,
+        *,
+        pause: str | None = None,
+    ) -> None:
+        """``pause``: which of the operator's pauses it is, when the state is quiet."""
+        self._state, self._why, self._until, self._pause = state, why, until, pause
         if state is not State.ASKING and state is not State.WRITING:
             self.end()
         self.write()
@@ -180,6 +191,9 @@ class Progress:
             "state": self._state.value,
             "why": _short(self._why) if self._why else None,
             "until_ms": int(self._until * 1_000) if self._until is not None else None,
+            "pause": self._pause,
+            "token": self._told(self.token),
+            "hours": self._told(self.hours),
             "session": f"{self._session}" if self._session else None,
             "mcx_day": f"{self._mcx_day}" if self._mcx_day else None,
             "writes_from": f"{self._writes_from}" if self._writes_from else None,
@@ -202,6 +216,14 @@ class Progress:
                 if some
             ],
         }
+
+    def _told(self, what: Callable[[], Mapping[str, object] | None]) -> dict | None:
+        try:
+            found = what()
+        except Exception:  # noqa: BLE001 - the rest of the picture is still worth showing
+            logger.warning("a part of the dashboard's picture is missing", exc_info=True)
+            return None
+        return dict(found) if found is not None else None
 
     def _counted_week(self) -> dict | None:
         try:

@@ -50,7 +50,7 @@ REACHES = {
 @pytest.mark.parametrize(
     "moment",
     [
-        "2026-12-28T08:55:00",  # five minutes early, so that nothing is on its way at nine
+        "2026-12-28T08:59:00",  # a minute early, so that nothing is on its way at nine
         "2026-12-28T08:59:59",
         "2026-12-28T09:00:00",
         "2026-12-28T12:00:00",
@@ -72,8 +72,11 @@ def test_nothing_is_sent_in_the_markets_hours(what, moment):
 @pytest.mark.parametrize(
     "moment",
     [
-        "2026-12-28T08:54:59",
+        "2026-12-28T05:59:59",
+        "2026-12-28T08:31:37",
+        "2026-12-28T08:58:59",
         "2026-12-28T16:00:00",
+        "2026-12-25T07:00:00",
         "2026-12-25T11:00:00",  # an exchange holiday, a Friday
         "2026-12-26T11:00:00",  # Saturday
         "2026-12-27T11:00:00",  # Sunday
@@ -87,6 +90,18 @@ def test_outside_them_and_on_a_day_without_a_market_it_is(what, moment):
     assert len(dhan.sent) == 1
 
 
+@pytest.mark.parametrize("what", REACHES)
+@pytest.mark.parametrize("moment", ["2026-12-28T06:00:00", "2026-12-28T08:31:36"])
+def test_nothing_is_sent_between_six_and_the_token(what, moment):
+    dhan = Dhan(moment)
+
+    with pytest.raises(ClosedHours, match="early morning") as shut:
+        REACHES[what](dhan)
+
+    assert dhan.sent == []
+    assert f"{shut.value.until:%H:%M:%S}" == "08:31:37"
+
+
 def _asker(dhan: Dhan) -> Asker:
     pace = Pace(clock=dhan.clock, sleep=dhan.clock.sleep)
     # The asker's own check is taken away: the door alone has to hold.
@@ -97,12 +112,12 @@ def _asker(dhan: Dhan) -> Asker:
 
 
 def test_a_retry_that_would_fall_into_them_is_not_sent():
-    dhan = Dhan("2026-12-28T08:54:50", status=500)
+    dhan = Dhan("2026-12-28T08:58:50", status=500)
 
     with pytest.raises(Halt) as halt:
         list(_asker(dhan).outcomes([Job(SPOT, (ASK,))]))
 
-    assert len(dhan.sent) == 2  # the question and its first retry; the next was due at 08:55
+    assert len(dhan.sent) == 2  # the question and its first retry; the next was due after 08:59
     assert "market's hours" in halt.value.reason
     assert datetime.fromtimestamp(halt.value.resume_at, IST).strftime("%H:%M") == "16:00"
 

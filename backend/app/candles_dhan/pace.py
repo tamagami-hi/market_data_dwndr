@@ -18,6 +18,8 @@ PER_SECOND = 2.5
 PER_DAY = 80_000
 # Kept back for a trading day's evening: a monthly expiry needs about 55,000.
 EVENING_SHARE = 60_000
+# Kept back during the night for the 28 minutes between the token and nine o'clock.
+MORNING_SHARE = 4_300
 REFUSED_WAIT_SECONDS = 60.0
 HOUR_SECONDS = 3_600.0
 SLOWER = 1.5
@@ -30,8 +32,8 @@ class DayIsFull(Exception):
     """The day's share of requests is used up; the next starts at midnight."""
 
 
-class EveningsShare(Exception):
-    """What is left of the day's share is kept for its evening."""
+class ShareKept(Exception):
+    """What is left of the day's share is kept for a later part of the day."""
 
 
 class Pace:
@@ -87,7 +89,7 @@ class Pace:
             if self._asked >= self._per_day:
                 raise DayIsFull(f"{self._per_day:,} requests were asked on {today}")
             if leave and self._asked >= self._per_day - leave:
-                raise EveningsShare(f"{leave:,} requests are kept for the evening")
+                raise ShareKept(f"{leave:,} requests are kept for later in the day")
             turn = max(now, self._next)
             self._next = turn + self._gap
             self._asked += 1

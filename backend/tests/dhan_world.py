@@ -113,6 +113,11 @@ class FakeKeeper:
         self.refusals.append(token)
         self.count += 1
 
+    def status(self):
+        from app.candles_dhan.token import NOT_FETCHED, TokenState
+
+        return TokenState(NOT_FETCHED)
+
 
 class FakeDhan:
     """Answers from candles by (segment, id), and fails the way it is told to."""

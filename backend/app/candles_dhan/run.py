@@ -17,7 +17,16 @@ from datetime import date, datetime, timedelta
 import numpy as np
 
 from app.candles_dhan.answers import AnswerError
-from app.candles_dhan.asker import BLOCKED_SECONDS, WORKERS, Answered, Asker, Halt, Job, Outcome
+from app.candles_dhan.asker import (
+    BLOCKED_SECONDS,
+    WORKERS,
+    Answered,
+    Asker,
+    Halt,
+    Job,
+    Outcome,
+    halt_for,
+)
 from app.candles_dhan.blockwatch import BlockWatch
 from app.candles_dhan.client import INTRADAY
 from app.candles_dhan.due import due_works, lost_contracts
@@ -148,7 +157,7 @@ class Run:
 
     def once(self) -> Report:
         """Ask everything that is due now. Never raises for what Dhan or the network does."""
-        now = self._now()
+        now, leaves_files = self._now(), False
         self.report = Report(began=now.timestamp())
         self._failed, self._spots = [], {}
         self._asker.begin()
@@ -185,8 +194,9 @@ class Run:
             self._fill_gaps(session, mcx_day)
         except Halt as halt:
             self.report.stopped, self.report.resume_at = halt.reason, halt.resume_at
+            leaves_files = halt.leaves_files
         self._name_failed(session)
-        if not self._asker.stopping:
+        if not self._asker.stopping and not leaves_files:
             self._write_days(session, mcx_day, settle=True)
         self._name_losses(session, mcx_day)
         self.report.ended = self._clock()
@@ -237,7 +247,7 @@ class Run:
             data = self._fetch_list()
             listing = self.store.save_list(now.date(), data, fetched_at=now.timestamp())
         except ClosedHours as exc:
-            raise Halt("the market's hours begin", exc.until.timestamp()) from exc
+            raise halt_for(exc.pause, exc.until.timestamp()) from exc
         except (ListError, OSError) as exc:
             if newest is None:
                 raise Halt(

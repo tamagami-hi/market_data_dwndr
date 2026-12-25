@@ -93,9 +93,9 @@ def test_a_special_session_entered_while_the_job_runs_shuts_it(dashboard):
     ("hours", "quiet_from", "over"),
     [
         (("09:15", "15:30"), "08:55", "16:00"),
-        (("10:00", "11:00"), "08:55", "16:00"),  # never shorter than an ordinary day
-        (("18:00", "19:15"), "08:55", "19:45"),  # muhurat trading in the evening
-        (("22:00", "23:30"), "08:55", "23:56"),
+        (("10:00", "11:00"), "08:59", "16:00"),  # never shorter than an ordinary day
+        (("18:00", "19:15"), "08:59", "19:45"),  # muhurat trading in the evening
+        (("22:00", "23:30"), "08:59", "23:56"),
         (("08:00", "09:00"), "07:40", "16:00"),
     ],
 )
@@ -152,14 +152,14 @@ def test_the_service_waits_for_the_end_of_a_late_session(dashboard, tmp_path):
 
 def test_the_evenings_share_is_kept_until_a_late_session_is_over(dashboard, tmp_path):
     dashboard.enter(SpecialSession.create("2026-12-30", "18:00", "19:15"))
-    now = at("2026-12-30", "02:00")
+    now = at("2026-12-30", "08:32")
     bench = Bench(tmp_path / "job", now, sessions=_sessions(dashboard), per_day=60_020)
     _add_far_expiries(bench, 400)
 
     report = bench.run.once()
     bench.store.close()
 
-    assert "evening" in report.stopped
+    assert "60,000 requests are kept" in report.stopped
     assert report.resume_at == at("2026-12-30", "19:45")
 
 

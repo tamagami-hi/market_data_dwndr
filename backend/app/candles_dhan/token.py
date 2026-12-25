@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from app.candles_dhan.files import read_json, write_json
@@ -33,6 +34,18 @@ UNREACHABLE_SECONDS = 60.0
 ACCEPTED, SERVER_ERROR = 200, 500
 # Refusals of the moment, not of the code.
 _PASSING = ("locked", "rate_limited")
+HELD, WAITING, REFUSED, NOT_FETCHED = "held", "waiting", "refused", "none"
+
+
+@dataclass(frozen=True)
+class TokenState:
+    """What there is to say of the token without saying the token."""
+
+    state: str
+    fetched_at: float | None = None
+    ends_at: float | None = None
+    again_at: float | None = None
+    why: str | None = None
 
 
 class NoToken(Exception):
@@ -59,6 +72,7 @@ class TokenKeeper:
         self._clock = clock
         self._sleep = sleep
         self._grant: TokenGrant | None = None
+        self._fetched_at: float | None = None
         self._refused: str | None = None
         # Why there was no token, and when the service said to ask again.
         self._later: NoToken | None = None
@@ -77,7 +91,11 @@ class TokenKeeper:
 
     def renew(self) -> str:
         """Fetch the account's token now, unless the service said to wait."""
-        self._check_hold()
+        try:
+            self._check_hold()
+        except NoToken as exc:
+            self._later = exc  # after a restart nobody else knows of it
+            raise
         later = self._later
         if later is not None and later.retry_at is not None and self._clock() < later.retry_at:
             raise NoToken(str(later), later.retry_at)
@@ -92,9 +110,19 @@ class TokenKeeper:
                 self._clock() + SAME_TOKEN_SECONDS,
             )
             raise self._later
-        self._grant, self._later = grant, None
+        self._grant, self._later, self._fetched_at = grant, None, self._clock()
         logger.info("fetched a Dhan token")
         return grant.access_token
+
+    def status(self) -> TokenState:
+        """For the dashboard. It asks nobody and never raises."""
+        grant, later = self._grant, self._later
+        if grant is not None and not self._ends_soon(grant):
+            return TokenState(HELD, self._fetched_at, grant.expires_at)
+        if later is None:
+            return TokenState(NOT_FETCHED)
+        state = REFUSED if later.retry_at is None else WAITING
+        return TokenState(state, again_at=later.retry_at, why=str(later))
 
     def _ends_soon(self, grant: TokenGrant) -> bool:
         return (

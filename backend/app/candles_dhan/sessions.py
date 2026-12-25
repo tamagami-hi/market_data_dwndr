@@ -1,6 +1,9 @@
-"""The operator's hours: nothing is asked from 09:00 to 16:00 on a trading day.
+"""The operator's hours. Every day the token comes at 08:31:37. On a trading day the job then
+asks until 09:00, pauses until 16:00, and goes on until 06:00 of the next trading day. A day
+without a market has no pause at all: the live capture is not running then.
 
-The job stops five minutes before nine, so that no answer is on its way by then. A day's
+The job stops a minute before nine: a request may take 45 seconds, and none is to be on its
+way by then. A day's
 candles are asked once the day is over: at 16:00 for NSE and BSE (their last minute is
 15:44), near midnight for MCX.
 
@@ -12,12 +15,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
+from enum import StrEnum
 
 from app.candles_dhan.ist import DAY, IST
 from app.ops.market_overrides import EMPTY, MarketOverrides, MarketOverrideStore
 
-QUIET_FROM = time(8, 55)
+# What the operator calls nine o'clock, and when the door shuts for it.
+PAUSES_AT = time(9, 0)
+QUIET_FROM = time(8, 59)
 OPENS = time(16, 0)
+# The night's download ends here, and goes on with the token of the new day.
+NIGHT_ENDS = time(6, 0)
 # MCX closes at 23:30, and at 23:55 while the United States are on winter time.
 MCX_OVER = time(23, 56)
 TOKEN_AT = time(8, 31, 37)
@@ -26,11 +34,26 @@ SATURDAY = 5
 BEFORE_A_SESSION, AFTER_A_SESSION = timedelta(minutes=20), timedelta(minutes=30)
 
 
-class ClosedHours(Exception):
-    """The market's hours: nothing is sent to Dhan before ``until``."""
+class Pause(StrEnum):
+    """Why nothing is asked now."""
 
-    def __init__(self, until: datetime) -> None:
-        super().__init__(f"nothing is asked in the market's hours, before {until:%H:%M}")
+    MARKET = "market"
+    MORNING = "morning"
+
+    @property
+    def words(self) -> str:
+        """Why a run ended for it."""
+        is_market = self is Pause.MARKET
+        return "the market's hours begin" if is_market else "the night's download is over"
+
+
+class ClosedHours(Exception):
+    """Nothing is sent to Dhan before ``until``."""
+
+    def __init__(self, pause: Pause, until: datetime) -> None:
+        when = "in the market's hours" if pause is Pause.MARKET else "in the early morning"
+        super().__init__(f"nothing is asked {when}, before {until:%H:%M}")
+        self.pause = pause
         self.until = until
 
 
@@ -72,18 +95,40 @@ class Sessions:
             min(max(OPENS, last.time()), MCX_OVER) if last.date() == day else MCX_OVER,
         )
 
-    def is_quiet(self, now: datetime) -> bool:
+    def pause(self, now: datetime) -> Pause | None:
+        """Whether the job rests now, and why."""
+        if not self.is_trading_day(now.date()):
+            return None
         first, last = self.quiet_hours(now.date())
-        return first <= now.time() < last and self.is_trading_day(now.date())
+        if first <= now.time() < last:
+            return Pause.MARKET
+        return Pause.MORNING if NIGHT_ENDS <= now.time() < TOKEN_AT else None
+
+    def is_quiet(self, now: datetime) -> bool:
+        return self.pause(now) is not None
 
     def check_open(self, now: datetime) -> None:
         """The door in front of every request to Dhan."""
-        if self.is_quiet(now):
-            raise ClosedHours(self.may_ask_from(now))
+        pause = self.pause(now)
+        if pause is not None:
+            raise ClosedHours(pause, self.may_ask_from(now))
 
     def may_ask_from(self, now: datetime) -> datetime:
-        _, over = self.quiet_hours(now.date())
-        return datetime.combine(now.date(), over, IST) if self.is_quiet(now) else now
+        """The end of the pause, and of another one that follows at once."""
+        while (pause := self.pause(now)) is not None:
+            over = self.quiet_hours(now.date())[1] if pause is Pause.MARKET else TOKEN_AT
+            now = datetime.combine(now.date(), over, IST)
+        return now
+
+    def asks_until(self, now: datetime) -> datetime:
+        """When the next pause begins for whoever asks at ``now``."""
+        day = now.date()
+        while True:
+            if self.is_trading_day(day):
+                for clock in (NIGHT_ENDS, self.quiet_hours(day)[0]):
+                    if (start := datetime.combine(day, clock, IST)) > now:
+                        return start
+            day += DAY
 
     def last_closed(self, now: datetime) -> date:
         """The last trading day of NSE and BSE that is over."""

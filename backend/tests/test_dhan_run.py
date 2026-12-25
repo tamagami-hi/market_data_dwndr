@@ -409,14 +409,36 @@ def test_a_long_night_plans_afresh_when_mcx_closes(bench):
 
 
 def test_before_an_evening_the_rest_leaves_the_days_share_to_what_expires(bench):
-    b = bench(now=at(WED, "02:00"), per_day=60_020)
+    b = bench(now=at(WED, "08:32"), per_day=60_020)
     _add_far_expiries(b, 400)
 
     report = b.run.once()
 
-    assert "evening" in report.stopped
+    assert "60,000 requests are kept" in report.stopped
     assert report.resume_at == at(WED, "16:00")
     assert b.store.requests(WED) == 20  # 15 that a day file waits for, and 5 of the rest
+
+
+def test_the_night_leaves_the_morning_its_share_as_well(bench):
+    b = bench(now=at(WED, "02:00"), per_day=64_320)
+    _add_far_expiries(b, 400)
+
+    report = b.run.once()
+
+    assert "64,300 requests are kept" in report.stopped
+    assert report.resume_at == at(WED, "08:31") + 37
+    assert b.store.requests(WED) == 20
+
+
+def test_the_night_ends_at_six_wherever_the_run_is(bench):
+    b = bench(now=at(WED, "05:59"))
+    b.dhan.before = lambda ask, token: b.clock.sleep(25)
+
+    report = b.run.once()
+
+    assert report.stopped == "the night's download is over"
+    assert report.resume_at == at(WED, "08:31") + 37
+    assert 1 <= len(b.dhan.asked) <= 3
 
 
 def test_on_a_day_without_an_evening_session_the_rest_may_use_all_of_it(bench):
@@ -432,17 +454,18 @@ def test_on_a_day_without_an_evening_session_the_rest_may_use_all_of_it(bench):
 
 
 def test_the_quiet_hours_end_the_run_wherever_it_is(bench):
-    b = bench(now=at(WED, "08:54"))
+    b = bench(now=at(WED, "08:58"))
     b.dhan.before = lambda ask, token: b.clock.sleep(25)
 
     report = b.run.once()
 
     assert report.stopped == "the market's hours begin"
-    assert 1 <= len(b.dhan.asked) <= 3
+    assert 1 <= len(b.dhan.asked) <= 4
 
 
 def test_a_deadline_ends_the_run_and_it_goes_on_from_there(bench):
-    b = bench(now=at(WED, "08:31"))
+    # A holiday, whose night does not end at six.
+    b = bench(now=at(WED, "08:31"), sessions=Sessions(frozenset({WED})))
     b.run.deadline = at(WED, "08:31") + 2
 
     report = b.run.once()
@@ -663,3 +686,25 @@ def test_the_list_is_not_fetched_either_in_the_markets_hours(bench):
 
     assert report.stopped == "the market's hours begin"
     assert report.resume_at == at(TUE, "16:00")
+
+
+@pytest.mark.parametrize(
+    ("clock", "sessions", "writes"),
+    [
+        ("05:59", None, True),  # the night is over: there is time to write
+        ("08:58", None, False),  # the live capture starts
+        ("08:31", Sessions(frozenset({WED})), False),  # the token is due
+    ],
+)
+def test_a_run_that_is_cut_short_writes_its_files_only_if_there_is_time(
+    bench, clock, sessions, writes
+):
+    b = bench(now=at(WED, clock), **({"sessions": sessions} if sessions else {}))
+    b.run.deadline = at(WED, "08:31") + 37 if clock == "08:31" else None
+    b.dhan.before = lambda ask, token: b.clock.sleep(25)
+    settled = []
+    b.run._files.settle = lambda *days: settled.append(days) or []
+
+    assert b.run.once().stopped is not None
+
+    assert bool(settled) is writes

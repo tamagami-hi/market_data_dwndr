@@ -83,6 +83,26 @@ class Trouble(_Read):
     names: list[Text] = Field(default_factory=list, max_length=100)
 
 
+class Token(_Read):
+    """How the Dhan token stands. The token itself never leaves the job."""
+
+    state: Literal["held", "waiting", "refused", "none"]
+    fetched_at_ms: Count | None = None
+    ends_at_ms: Count | None = None
+    next_at_ms: Count | None = None
+    why: Text | None = None
+
+
+class Hours(_Read):
+    """The job's hours today. Without a market there is no pause."""
+
+    token_at: Text
+    pause_from: Text
+    pause_until: Text
+    ends_at: Text
+    pauses_today: bool
+
+
 class Progress(_Read):
     schema_version: Literal[1] = Field(alias="schema")
     version: Text
@@ -90,6 +110,9 @@ class Progress(_Read):
     state: Literal["asking", "writing", "waiting", "quiet", "no_account", "stopped"]
     why: Text | None = None
     until_ms: Count | None = None
+    pause: Literal["market", "morning"] | None = None
+    token: Token | None = None
+    hours: Hours | None = None
     session: Text | None = None
     mcx_day: Text | None = None
     writes_from: Text | None = None

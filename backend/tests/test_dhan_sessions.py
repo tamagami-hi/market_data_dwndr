@@ -7,7 +7,8 @@ from datetime import date, datetime
 import pytest
 from dhan_world import IST
 
-from app.candles_dhan.sessions import Sessions
+from app.candles_dhan.sessions import Pause, Sessions
+from app.ops.market_overrides import MarketOverrides, SpecialSession
 
 HOLIDAY = date(2026, 12, 25)  # a Friday
 SESSIONS = Sessions(frozenset({HOLIDAY}))
@@ -20,8 +21,8 @@ def _at(text: str) -> datetime:
 @pytest.mark.parametrize(
     ("moment", "quiet"),
     [
-        ("2026-12-28T08:54:59", False),
-        ("2026-12-28T08:55:00", True),
+        ("2026-12-28T08:58:59", False),
+        ("2026-12-28T08:59:00", True),  # so that nothing is on its way at nine
         ("2026-12-28T09:00:00", True),
         ("2026-12-28T15:59:59", True),
         ("2026-12-28T16:00:00", False),
@@ -87,7 +88,56 @@ def test_the_week_is_finished_before_a_break(session, last):
         ("2026-12-28T10:00:00", "2026-12-28T16:00:00"),
         ("2026-12-28T17:00:00", "2026-12-28T17:00:00"),
         ("2026-12-26T10:00:00", "2026-12-26T10:00:00"),
+        ("2026-12-29T06:00:00", "2026-12-29T08:31:37"),
+        ("2026-12-29T08:31:36", "2026-12-29T08:31:37"),
     ],
 )
 def test_after_the_quiet_hours_it_may_ask_from_four(moment, opens):
     assert SESSIONS.may_ask_from(_at(moment)) == _at(opens)
+
+
+@pytest.mark.parametrize(
+    ("moment", "pause"),
+    [
+        ("2026-12-29T05:59:59", None),
+        ("2026-12-29T06:00:00", Pause.MORNING),
+        ("2026-12-29T08:31:36", Pause.MORNING),
+        ("2026-12-29T08:31:37", None),  # the 28 minutes before nine
+        ("2026-12-29T12:00:00", Pause.MARKET),
+        ("2026-12-25T07:00:00", None),  # a holiday has the entire day
+        ("2026-12-25T12:00:00", None),
+        ("2026-12-27T07:00:00", None),
+    ],
+)
+def test_the_night_ends_at_six_and_goes_on_with_the_token(moment, pause):
+    assert SESSIONS.pause(_at(moment)) is pause
+
+
+@pytest.mark.parametrize(
+    ("moment", "until"),
+    [
+        ("2026-12-28T16:00:00", "2026-12-29T06:00:00"),
+        ("2026-12-29T03:00:00", "2026-12-29T06:00:00"),
+        ("2026-12-29T08:31:37", "2026-12-29T08:59:00"),
+        ("2026-12-24T16:00:00", "2026-12-28T06:00:00"),  # over the holiday and the weekend
+        ("2026-12-26T12:00:00", "2026-12-28T06:00:00"),
+    ],
+)
+def test_it_asks_until_the_next_pause_of_a_trading_day(moment, until):
+    assert SESSIONS.asks_until(_at(moment)) == _at(until)
+
+
+def test_a_pause_that_follows_another_at_once_is_one_pause():
+    """A special session early in the day: its quiet hours begin before the token comes."""
+    early = MarketOverrides(
+        special_sessions=(SpecialSession.create("2026-12-29", "08:00", "09:00", "06:00"),)
+    )
+
+    class Dashboard:
+        def load(self):
+            return early
+
+    sessions = Sessions(dashboard=Dashboard())
+
+    assert sessions.pause(_at("2026-12-29T07:00:00")) is Pause.MORNING
+    assert sessions.may_ask_from(_at("2026-12-29T07:00:00")) == _at("2026-12-29T16:00:00")
