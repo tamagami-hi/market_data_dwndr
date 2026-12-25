@@ -28,6 +28,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from app.candles_dhan.beyond import Beyond
 from app.candles_dhan.blockwatch import BlockWatch
 from app.candles_dhan.build import DayBuilder
 from app.candles_dhan.client import DhanClient
@@ -67,6 +68,7 @@ ACCOUNT_NAMES = (
 TRIAL = Path("_trial") / "dhan"
 HOLD = STATE / "token-hold.json"
 WARNING = STATE / "block-warning.json"
+BEYOND = STATE / "over-100000.json"
 LAST_RUN = STATE / "last-run.json"
 # Two indices, a stock with an odd name, two that were split lately, two commodities.
 TRIAL_NAMES = (
@@ -229,7 +231,8 @@ def _plan(options, settings: CandleSettings, tools: Tools) -> int:
             _copy_index(settings.dhan_candles_path, Path(folder))
             with Store(Path(folder)) as store:
                 _learn_list(options, settings, tools, store, now.date())
-                tools.say(dry_run(store, settings.sessions, now))
+                per_day = settings.request_cap.load()
+                tools.say(dry_run(store, settings.sessions, now, per_day=per_day))
     except (ListError, OSError) as exc:
         raise Refused(f"Dhan's instrument list could not be read ({exc})") from exc
     return OK
@@ -431,9 +434,15 @@ def _run(
         settings.sessions,
         fetch_list=lambda: tools.fetch_list(door),
         files=builder,
-        pace=Pace({today: store.requests(today)}, clock=tools.clock, sleep=tools.wait),
+        pace=Pace(
+            {today: store.requests(today)},
+            per_day=settings.request_cap.load,
+            clock=tools.clock,
+            sleep=tools.wait,
+        ),
         # Like the token's hold it is for the account: the job and a trial share it.
         watch=BlockWatch(settings.dhan_candles_path / WARNING, tools.clock),
+        beyond=Beyond(settings.dhan_candles_path / BEYOND, tools.clock),
         only=only,
         progress=progress,
         clock=tools.clock,

@@ -1,4 +1,11 @@
-import type { CandleProgress, CandlesStatus, CandleStep, JobHours, JobToken } from "@/lib/candles/api";
+import type {
+  CandleProgress,
+  CandlesStatus,
+  CandleStep,
+  JobHours,
+  JobToken,
+  RequestsADay,
+} from "@/lib/candles/api";
 
 /** 20:00 in India on Tuesday 29 December 2026. */
 export const EVENING = Date.UTC(2026, 11, 29, 14, 30);
@@ -30,6 +37,8 @@ export const HELD: JobToken = {
   why: null,
 };
 
+export const A_DAY: RequestsADay = { value: 1_00_000, least: 60_000, most: 1_20_000, documented: 1_00_000 };
+
 export function step(name: string, done: number, of: number): CandleStep {
   return { step: name, done, of, with_candles: 0 };
 }
@@ -58,5 +67,5 @@ export function candlesStatus(
     troubles: [],
     ...given,
   };
-  return { now_ms: nowMs, is_alive: isAlive, progress, error };
+  return { now_ms: nowMs, is_alive: isAlive, progress, error, requests_a_day: A_DAY };
 }

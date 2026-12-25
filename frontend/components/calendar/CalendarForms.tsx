@@ -7,14 +7,14 @@ import { minusMinutes, type CalendarHoliday, type SpecialSessionInput } from "@/
 /** Mirrors the backend default: token fetched this many minutes before capture start. */
 const DEFAULT_TOKEN_LEAD_MINUTES = 29;
 
-const INPUT_CLASS =
+export const INPUT_CLASS =
   "control min-h-11 w-full border-border bg-surface-2 px-3 text-sm text-primary placeholder:text-muted";
 export const BUTTON_CLASS =
   "control inline-flex min-h-11 items-center justify-center border-border bg-surface-2 px-4 text-sm font-medium text-primary hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-50";
 export const PRIMARY_BUTTON_CLASS =
   "control inline-flex min-h-11 items-center justify-center border-accent/60 bg-accent/15 px-4 text-sm font-semibold text-accent hover:bg-accent/25 disabled:cursor-not-allowed disabled:opacity-50";
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="grid gap-1">
       <span className="label text-muted">{label}</span>

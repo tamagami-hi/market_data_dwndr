@@ -27,6 +27,7 @@ from app.candles_dhan.asker import (
     Outcome,
     halt_for,
 )
+from app.candles_dhan.beyond import Beyond
 from app.candles_dhan.blockwatch import BlockWatch
 from app.candles_dhan.client import INTRADAY
 from app.candles_dhan.due import done_already, due_works, lost_contracts
@@ -42,7 +43,7 @@ from app.candles_dhan.instruments import (
 from app.candles_dhan.ist import at, ist_time
 from app.candles_dhan.names import index_names, spot_index
 from app.candles_dhan.order import Phase, Work, is_nightly
-from app.candles_dhan.pace import PER_DAY, PER_SECOND, Pace
+from app.candles_dhan.pace import PER_SECOND, Pace
 from app.candles_dhan.progress import Progress, State
 from app.candles_dhan.sessions import OPENS, ClosedHours, Sessions
 from app.candles_dhan.store import RECENTLY_DAYS, Store
@@ -103,6 +104,7 @@ class Run:
         files,
         pace: Pace,
         watch: BlockWatch | None = None,
+        beyond: Beyond | None = None,
         only: Callable[[Work], Work | None] | None = None,
         progress: Progress | None = None,
         clock: Callable[[], float] = time.time,
@@ -125,16 +127,20 @@ class Run:
         self._pace = pace
         self.progress = progress or Progress()
         self.progress.requests, self.progress.troubles = self._requests, self._troubles
+        self._beyond = beyond or Beyond(None, clock)
         self._asker = Asker(
             client,
             keeper,
             pace,
             sessions,
             watch=watch,
+            beyond=self._beyond,
             clock=clock,
             sleep=sleep,
             workers=workers,
         )
+        # The day's number of requests, if the last run stopped for that alone.
+        self.full_at: int | None = None
         self._failed: list[Job] = []
         self._first_waits: Counter[date] = Counter()
         self._early_done: date | None = None
@@ -148,6 +154,10 @@ class Run:
         self._asker.stop()
 
     @property
+    def most_a_day(self) -> int:
+        return self._pace.per_day
+
+    @property
     def deadline(self) -> float | None:
         return self._asker.deadline
 
@@ -159,7 +169,7 @@ class Run:
         """Ask everything that is due now. Never raises for what Dhan or the network does."""
         now, leaves_files = self._now(), False
         self.report = Report(began=now.timestamp())
-        self._failed, self._spots = [], {}
+        self._failed, self._spots, self.full_at = [], {}, None
         self._asker.begin()
         session = self.sessions.last_closed(now)
         mcx_day = self.sessions.last_mcx_closed(now)
@@ -194,7 +204,7 @@ class Run:
             self._fill_gaps(session, mcx_day)
         except Halt as halt:
             self.report.stopped, self.report.resume_at = halt.reason, halt.resume_at
-            leaves_files = halt.leaves_files
+            leaves_files, self.full_at = halt.leaves_files, halt.full_at
         self._name_failed(session)
         if not self._asker.stopping and not leaves_files:
             self._write_days(session, mcx_day, settle=True)
@@ -551,7 +561,7 @@ class Run:
         today = self._now().date()
         return {
             "today": self.store.requests(today),
-            "most": PER_DAY,
+            "most": self._pace.per_day,
             "per_second": round(self._pace.per_second, 2),
             "fastest": PER_SECOND,
             "refusals": self._pace.refusals,
@@ -565,7 +575,7 @@ class Run:
             "silent": found.silent,
             "failed": found.failed,
             "lacking": found.lacking,
-            "notes": found.notes,
+            "notes": [*found.notes, *([said.words] if (said := self._beyond.said) else [])],
         }
 
     def _now(self) -> datetime:

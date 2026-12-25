@@ -15,6 +15,7 @@ from pydantic import AnyHttpUrl, Field, SecretStr, field_validator, model_valida
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from app.candles_dhan.sessions import Sessions
+from app.ops.candle_requests import FILENAME, RequestCap
 from app.ops.market_overrides import MarketOverrideStore
 from app.token_service.client import (
     TOKEN_BROKER_HOST_SUFFIX,
@@ -128,6 +129,12 @@ class CandleSettings(BaseSettings):
             frozenset(self.market_special_sessions),
             MarketOverrideStore(entered) if entered is not None else None,
         )
+
+    @cached_property
+    def request_cap(self) -> RequestCap:
+        """The requests a day from the dashboard, which lie beside its copy of the calendar."""
+        entered = self.market_calendar_file
+        return RequestCap(entered.with_name(FILENAME) if entered is not None else None)
 
     def token_request(self) -> TokenRequest | None:
         """What to send the token API, or ``None`` when no Dhan account is set."""

@@ -83,6 +83,8 @@ In order: lock → release folder → backup tree → disk space → versions �
 cd /srv/dev_stack/DATA_DOWNLOADER && DD_VERSION=$(jq -r .version version.json) docker compose -p data-downloader up -d --no-deps candles
 ```
 
+**How many requests a day it may send to Dhan** is set on the page "Downloader", with the operator key: 60,000 to 120,000, at first 100,000. That is Dhan's own number for everything on the account, so lower it if another program needs Dhan's data as well.
+
 **The dashboard's page "Dhan Candles"** shows what it is doing now. For three days it also says when the job restarted by itself, for example because it ran out of memory; a deploy or `docker restart` is not told. The reason is in the server's journal:
 
 ```bash

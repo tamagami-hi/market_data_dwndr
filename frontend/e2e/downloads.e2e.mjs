@@ -143,6 +143,33 @@ describe("the download pages", () => {
     }
   });
 
+  it("the daily limit is changed with the operator key, and the page stays even", async () => {
+    for (const width of [390, 1540]) {
+      const page = await openPage("/login", width, candlesAnswer(), "1,00,000 requests a day at most");
+      try {
+        const sent = [];
+        page.on("request", (request) => {
+          if (request.method() === "PUT") sent.push([new URL(request.url()).pathname, request.postData(), request.headers()["x-release-maintenance-token"]]);
+        });
+        await page.evaluate(() => [...document.querySelectorAll("button")].find((one) => one.innerText === "Change the limit").click());
+        await page.waitForSelector('form[aria-label="Requests a day"]');
+        const [aDay, key] = await page.$$('form[aria-label="Requests a day"] input');
+        await aDay.evaluate((input) => input.select());
+        await aDay.type("110000");
+        await key.type("the-key");
+        await page.waitForFunction(() => document.body.innerText.includes("sends one request first"));
+        assert.deepEqual(await page.evaluate(unevenness), [], `${width}px`);
+        const { violations } = await new AxePuppeteer(page).analyze();
+        assert.deepEqual(violations.filter(({ impact }) => ["serious", "critical"].includes(impact)).map(({ id }) => id), []);
+        await page.evaluate(() => document.querySelector('form[aria-label="Requests a day"] button[type="submit"]').click());
+        await page.waitForFunction(() => /could not|refused|Saved|rejected|malformed/.test(document.body.innerText));
+        assert.deepEqual(sent, [["/api/candles/requests", '{"a_day":110000}', "the-key"]]);
+      } finally {
+        await page.close();
+      }
+    }
+  });
+
   it("a day without a market shows no pause", async () => {
     const answer = candlesAnswer({ hours: HOLIDAY_HOURS });
     const page = await openPage("/login", 1540, answer, "No market today: the download runs all day");

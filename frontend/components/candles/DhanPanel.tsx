@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { HoursStrip } from "@/components/candles/HoursStrip";
+import { RequestsForm } from "@/components/candles/RequestsForm";
 import { Metric } from "@/components/ui/Metric";
 import { Panel } from "@/components/ui/Panel";
 import { StateMessage } from "@/components/ui/StateMessage";
@@ -83,6 +84,7 @@ function DhanFacts({
           </p>
         )}
       </div>
+      <RequestsForm status={status} />
     </>
   );
 }

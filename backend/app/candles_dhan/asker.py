@@ -14,12 +14,14 @@ from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from app.candles_dhan.beyond import Beyond, Said
 from app.candles_dhan.blockwatch import BlockWatch
 from app.candles_dhan.client import (
     Account,
     Ask,
     Blocked,
     BlockWarning,
+    DhanError,
     RateLimited,
     Reply,
     ServerTrouble,
@@ -32,6 +34,7 @@ from app.candles_dhan.pace import (
     EVENING_SHARE,
     MORNING_SHARE,
     MUCH_SLOWER,
+    AtDhansNumber,
     DayIsFull,
     Pace,
     ShareKept,
@@ -56,20 +59,31 @@ BLOCKED_SECONDS = 60 * 60.0
 
 class Halt(Exception):
     """The run stops. ``resume_at`` is when it can go on, or ``None`` if that is not known.
-    ``leaves_files``: there is no time now to write what was answered; the next run does."""
+    ``leaves_files``: there is no time now to write what was answered; the next run does.
+    ``full_at``: it stops for the day's requests alone, and at this number of them, so a higher
+    one lets it go on.
+    ``is_closed``: the request was not sent at all, for the operator's hours."""
 
     def __init__(
-        self, reason: str, resume_at: float | None = None, *, leaves_files: bool = False
+        self,
+        reason: str,
+        resume_at: float | None = None,
+        *,
+        leaves_files: bool = False,
+        full_at: int | None = None,
+        is_closed: bool = False,
     ) -> None:
         super().__init__(reason)
         self.reason = reason
         self.resume_at = resume_at
         self.leaves_files = leaves_files
+        self.full_at = full_at
+        self.is_closed = is_closed
 
 
 def halt_for(pause: Pause, until: float) -> Halt:
     """The live capture starts when the market's pause does, and has the disk to itself."""
-    return Halt(pause.words, until, leaves_files=pause is Pause.MARKET)
+    return Halt(pause.words, until, leaves_files=pause is Pause.MARKET, is_closed=True)
 
 
 @dataclass(frozen=True)
@@ -114,6 +128,7 @@ class Asker:
         sessions: Sessions,
         *,
         watch: BlockWatch | None = None,
+        beyond: Beyond | None = None,
         clock: Callable[[], float] = time.time,
         sleep: Callable[[float], object] | None = None,
         workers: int = WORKERS,
@@ -128,6 +143,7 @@ class Asker:
         self._workers = workers
         self._halt: Halt | None = None
         self._token_lock, self._warning_lock = threading.Lock(), threading.Lock()
+        self._beyond, self._beyond_lock = beyond or Beyond(None, clock), threading.Lock()
         self._last_refused: str | None = None
         self._refused_in_a_row = 0
         self._down_in_a_row = 0
@@ -205,12 +221,19 @@ class Asker:
         tries = 0
         while True:
             token = self._token()
-            self._turn()
-            today = ist_day(self._clock())
-            sent[today] = sent.get(today, 0) + 1
+            said = self._beyond.said
+            try:
+                number = self._turn(may_go_beyond=said is not None and said.is_answer)
+            except AtDhansNumber:
+                if (answered := self._first_beyond(ask, token, sent)) is not None:
+                    return answered
+                continue
+            day = self._count(sent)
             try:
                 reply = self._send(self._client.ask, ask, token)
             except RateLimited as exc:
+                if self._pace.is_beyond(number):
+                    raise self._over_for_today(self._beyond.failed(day, number, str(exc))) from exc
                 self._too_fast(exc)
             except TokenRefused as exc:
                 self._refused(token, exc)
@@ -222,6 +245,52 @@ class Asker:
             else:
                 self._refused_in_a_row = self._down_in_a_row = 0
                 return Answered(ask, reply, int(self._clock()))
+
+    def _count(self, sent: dict[date, int]) -> date:
+        """The day a request belongs to: the one it is sent on."""
+        today = ist_day(self._clock())
+        sent[today] = sent.get(today, 0) + 1
+        return today
+
+    # --- over Dhan's own number for a day ---------------------------------------------------------
+
+    def _first_beyond(self, ask: Ask, token: str, sent: dict[date, int]) -> Answered | None:
+        """The one request that shows what Dhan does then. The other workers wait for it, and
+        whatever comes in place of an answer ends the day. ``None``: another's was answered."""
+        with self._beyond_lock:
+            self._check()  # another's may have failed meanwhile
+            if self._beyond.said is not None:
+                return None
+            number = self._turn(may_go_beyond=True)
+            day = self._count(sent)
+            try:
+                self._beyond.sending(day, number)
+            except OSError as exc:
+                self._beyond.failed(day, number, f"it could not be written down first ({exc})")
+                raise self._over_for_today() from exc
+            try:
+                reply = self._send(self._client.ask, ask, token)
+            except DhanError as exc:
+                self._beyond.failed(day, number, str(exc))
+                raise self._over_for_today() from exc
+            except Halt as halt:
+                if halt.is_closed:
+                    self._beyond.forget()
+                    raise
+                # It warned of a block, or refused the account: what follows from that holds too.
+                self._beyond.failed(day, number, halt.reason)
+                raise self._over_for_today() from halt
+            except BaseException as exc:  # whatever it is, no second one is sent
+                self._beyond.failed(day, number, type(exc).__name__)
+                raise
+            self._beyond.answered(day, number)
+            return Answered(ask, reply, int(self._clock()))
+
+    def _over_for_today(self, said: Said | None = None) -> Halt:
+        said = said or self._beyond.said
+        if said is None:  # the day it was sent on is over
+            return Halt("a day has closed", self._clock())
+        return Halt(f"{said.words}. Nothing more is asked today", day_start(said.day + DAY))
 
     def _send(self, call: Callable, *given: object):
         """One request. What ends the run for whoever sent it becomes a halt here."""
@@ -237,16 +306,18 @@ class Asker:
                 self._clock() + BLOCKED_SECONDS,
             ) from exc
 
-    def _turn(self) -> None:
+    def _turn(self, *, may_go_beyond: bool = False) -> int:
         self._check()
         leave, later = self._kept_back() if self._can_wait else (0, None)
         try:
-            self._pace.take(leave=leave)
+            number = self._pace.take(leave=leave, may_go_beyond=may_go_beyond)
         except DayIsFull as exc:
-            raise Halt(str(exc), day_start(ist_day(self._clock()) + DAY)) from exc
+            midnight = day_start(ist_day(self._clock()) + DAY)
+            raise Halt(str(exc), midnight, full_at=exc.most) from exc
         except ShareKept as exc:
-            raise Halt(str(exc), later) from exc
+            raise Halt(str(exc), later, full_at=exc.most) from exc
         self._check()
+        return number
 
     def _kept_back(self) -> tuple[int, float | None]:
         """How much of a trading day's share what can wait must leave, and until when."""
@@ -266,6 +337,8 @@ class Asker:
             raise Halt("asked to stop")
         if self._halt is not None:
             raise self._halt
+        if (said := self._beyond.said) is not None and not said.is_answer:
+            raise self._over_for_today(said)
         now = ist_time(self._clock())
         if (pause := self._sessions.pause(now)) is not None:
             raise halt_for(pause, self._sessions.may_ask_from(now).timestamp())

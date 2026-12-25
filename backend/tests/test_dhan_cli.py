@@ -14,6 +14,7 @@ from test_dhan_build import _fyers_tree, without_disk_syncs
 from app.candles_dhan import cli
 from app.candles_dhan.cli import Tools, main
 from app.candles_dhan.store import Store
+from app.ops.candle_requests import RequestCap
 from app.ops.market_overrides import (
     Holiday,
     MarketOverrides,
@@ -383,6 +384,23 @@ def test_a_holiday_entered_on_the_dashboard_lets_the_job_ask_at_noon(
 
     assert bench.fetched == 1
     assert "market's hours" not in bench.text
+
+
+def test_the_service_follows_the_requests_a_day_from_the_dashboard(tmp_path, monkeypatch, account):
+    monkeypatch.setenv("MARKET_CALENDAR_FILE", str(tmp_path / "_calendar/market_calendar.json"))
+    monkeypatch.setenv("DHAN_PROGRESS_FILE", str(tmp_path / "progress.json"))
+    RequestCap(tmp_path / "_calendar" / "candle_requests.json").save(77_000)
+    bench = Bench(at(MON, "16:05"))
+    rounds = iter([False, True])
+    bench.tools.stopping = lambda: next(rounds)
+
+    assert bench.run("serve") == 0
+
+    told = json.loads((tmp_path / "progress.json").read_text())
+    assert told["requests"]["most"] == 77_000
+    bench.said.clear()
+    assert bench.run("plan") == 0
+    assert "77,000 a day" in bench.text
 
 
 # --- the nightly comparison ---------------------------------------------------------------------

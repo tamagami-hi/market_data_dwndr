@@ -13,9 +13,11 @@ from collections.abc import Callable, Mapping
 from datetime import date
 
 from app.candles_dhan.ist import ist_day
+from app.ops.candle_requests import DEFAULT, DOCUMENTED
 
 PER_SECOND = 2.5
-PER_DAY = 80_000
+# Until the operator sets another number on the dashboard.
+PER_DAY = DEFAULT
 # Kept back for a trading day's evening: a monthly expiry needs about 55,000.
 EVENING_SHARE = 60_000
 # Kept back during the night for the 28 minutes between the token and nine o'clock.
@@ -28,12 +30,24 @@ MUCH_SLOWER = 4.0
 SLOW_FOR_SECONDS = 12 * HOUR_SECONDS
 
 
-class DayIsFull(Exception):
+class NoRoom(Exception):
+    """Nothing may be asked now. ``most``: the day's number that was in force."""
+
+    def __init__(self, words: str, most: int) -> None:
+        super().__init__(words)
+        self.most = most
+
+
+class DayIsFull(NoRoom):
     """The day's share of requests is used up; the next starts at midnight."""
 
 
-class ShareKept(Exception):
+class ShareKept(NoRoom):
     """What is left of the day's share is kept for a later part of the day."""
+
+
+class AtDhansNumber(Exception):
+    """Dhan's own number for a day is reached; the next request is one over it."""
 
 
 class Pace:
@@ -42,13 +56,14 @@ class Pace:
         asked: Mapping[date, int] | None = None,
         *,
         per_second: float = PER_SECOND,
-        per_day: int = PER_DAY,
+        per_day: int | Callable[[], int] = PER_DAY,
         clock: Callable[[], float] = time.time,
         sleep: Callable[[float], object] = time.sleep,
     ) -> None:
-        """``asked``: how many requests a day already had, from an earlier run."""
+        """``asked``: how many requests a day already had, from an earlier run. ``per_day``: the
+        most of a day, or what tells it: the operator may change it while the job asks."""
         self._asked_before = dict(asked or {})
-        self._per_day = per_day
+        self._per_day = per_day if callable(per_day) else lambda: per_day
         self._first_gap = self._gap = 1 / per_second
         self._clock = clock
         self._sleep = sleep
@@ -70,12 +85,24 @@ class Pace:
         return 1 / self._gap
 
     @property
+    def per_day(self) -> int:
+        """The most that may be asked in a day, as it is set now."""
+        return self._per_day()
+
+    @property
     def refusals(self) -> int:
         """How often Dhan refused for pace today."""
         return self._refusals
 
-    def take(self, *, leave: int = 0) -> None:
-        """Wait for this request's turn. ``leave``: how many of the day's it must not touch."""
+    @staticmethod
+    def is_beyond(number: int) -> bool:
+        """Whether the day's request of this number is one over what Dhan documents."""
+        return number > DOCUMENTED
+
+    def take(self, *, leave: int = 0, may_go_beyond: bool = False) -> int:
+        """Wait for this request's turn, and say the how-manieth of the day it is. ``leave``: how
+        many of the day's it must not touch. ``may_go_beyond``: whether it may be one over
+        Dhan's own number."""
         with self._lock:
             now = self._clock()
             today = ist_day(now)
@@ -86,15 +113,21 @@ class Pace:
                 if now >= self._slow_until:
                     self._gap = self._first_gap
                     self._slowed_until = 0.0
-            if self._asked >= self._per_day:
-                raise DayIsFull(f"{self._per_day:,} requests were asked on {today}")
-            if leave and self._asked >= self._per_day - leave:
-                raise ShareKept(f"{leave:,} requests are kept for later in the day")
+            most = self.per_day
+            if self._asked >= most:
+                words = f"{self._asked:,} requests were asked on {today}, of {most:,}"
+                raise DayIsFull(words, most)
+            if leave and self._asked >= most - leave:
+                raise ShareKept(f"{leave:,} requests are kept for later in the day", most)
+            if self._asked >= DOCUMENTED and not may_go_beyond:
+                raise AtDhansNumber
             turn = max(now, self._next)
             self._next = turn + self._gap
             self._asked += 1
+            number = self._asked
         if turn > now:
             self._sleep(turn - now)
+        return number
 
     def slow_down(self, by: float = SLOWER) -> int:
         """Dhan refused for pace: wait, then ask more slowly. How often that has happened."""

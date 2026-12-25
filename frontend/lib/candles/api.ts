@@ -2,6 +2,7 @@
 
 import { ApiError } from "@/lib/api";
 import { getBackendUrl } from "@/lib/config";
+import { OPERATOR_TOKEN_HEADER } from "@/lib/marketCalendar";
 
 export type JobState = "asking" | "writing" | "waiting" | "quiet" | "no_account" | "stopped";
 
@@ -92,11 +93,22 @@ export interface CandleProgress {
   troubles: CandleTrouble[];
 }
 
+/** How many requests a day the job may send, as it is set, and what it may be set to. */
+export interface RequestsADay {
+  value: number;
+  least: number;
+  most: number;
+  /** Dhan's own number for a day. */
+  documented: number;
+}
+
 export interface CandlesStatus {
   now_ms: number;
   is_alive: boolean;
   progress: CandleProgress | null;
   error: string | null;
+  /** Null when the backend is a version that cannot change it. */
+  requests_a_day: RequestsADay | null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -121,7 +133,9 @@ function isCandlesStatus(value: unknown): value is CandlesStatus {
 }
 
 /** An older job reports neither its token nor its hours: missing is said as null. */
-function withNewFields(status: CandlesStatus): CandlesStatus {
+function withNewFields(given: CandlesStatus): CandlesStatus {
+  const { requests_a_day = null } = given as Partial<CandlesStatus>;
+  const status = { ...given, requests_a_day };
   if (status.progress === null) return status;
   const { token = null, hours = null, pause = null } = status.progress as Partial<CandleProgress>;
   return { ...status, progress: { ...status.progress, token, hours, pause } };
@@ -132,6 +146,28 @@ export async function getCandlesStatus(signal?: AbortSignal): Promise<CandlesSta
   if (!response.ok) {
     throw new ApiError(response.status, `${response.status} ${response.statusText}`);
   }
+  const body: unknown = await response.json();
+  if (!isCandlesStatus(body)) throw new ApiError(502, "The candle job's status was malformed.");
+  return withNewFields(body);
+}
+
+/** Why a change was refused, in words for the operator. */
+async function refusal(response: Response): Promise<string> {
+  if (response.status === 401) return "Operator key was rejected.";
+  const body: unknown = await response.json().catch(() => null);
+  const detail = isRecord(body) ? body.detail : null;
+  return typeof detail === "string" ? detail : `The change was refused (${response.status}).`;
+}
+
+/** The key is sent with this one change and kept nowhere. */
+export async function saveRequestsADay(operatorKey: string, aDay: number): Promise<CandlesStatus> {
+  const response = await fetch(`${getBackendUrl()}/api/candles/requests`, {
+    method: "PUT",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json", [OPERATOR_TOKEN_HEADER]: operatorKey },
+    body: JSON.stringify({ a_day: aDay }),
+  });
+  if (!response.ok) throw new ApiError(response.status, await refusal(response));
   const body: unknown = await response.json();
   if (!isCandlesStatus(body)) throw new ApiError(502, "The candle job's status was malformed.");
   return withNewFields(body);

@@ -19,6 +19,7 @@ export function candlesAnswer(given = {}) {
     now_ms: now,
     is_alive: true,
     error: null,
+    requests_a_day: { value: 100_000, least: 60_000, most: 120_000, documented: 100_000 },
     progress: {
       version: "0.5.0",
       written_at_ms: now - 1_000,

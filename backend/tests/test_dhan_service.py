@@ -29,9 +29,12 @@ class FakeRun:
         self.reports = list(reports)
         self.begun: list[str] = []
         self.deadline = None
+        # ``stops_at``: the day's number at which the first run stops.
+        self.full_at, self.stops_at, self.most_a_day = None, None, 100_000
 
     def once(self):
         self.begun.append(datetime.fromtimestamp(self.clock.now, IST).strftime("%a %H:%M"))
+        self.full_at, self.stops_at = self.stops_at, None
         report = self.reports.pop(0) if self.reports else Report()
         if isinstance(report, Exception):
             raise report
@@ -89,6 +92,66 @@ def test_an_ordinary_day_asks_at_four_and_again_once_mcx_is_done(tmp_path):
 
     assert desk.run.begun == ["Mon 16:00", "Mon 23:56", "Tue 08:31", "Tue 16:00"]
     assert desk.keeper.renewed == ["Tue 08:31:37"]
+
+
+def _forever(desk, *, stop_at, raise_at=None, most=120_000) -> None:
+    """Run the service itself, while the operator changes the day's requests at a moment."""
+    sleep = desk.clock.sleep
+
+    def slept(seconds):
+        sleep(seconds)
+        if raise_at is not None and desk.clock.now >= raise_at:
+            desk.run.most_a_day = most
+
+    desk.service._sleep = slept
+    desk.service.forever(lambda: desk.clock.now >= stop_at)
+
+
+def test_a_full_day_goes_on_within_a_quarter_of_a_minute_once_more_is_allowed(tmp_path):
+    full = Report(stopped="100,000 requests were asked", resume_at=at(SAT, "23:59"))
+    desk = Desk(tmp_path, at(SAT, "11:00"), full)
+    desk.run.stops_at = 100_000
+
+    _forever(desk, stop_at=at(SAT, "14:00"), raise_at=at(SAT, "13:00"))
+
+    assert desk.run.begun[:2] == ["Sat 11:00", "Sat 13:00"]
+    assert any("up to 120,000 requests a day now" in line for line in desk.said)
+
+
+def test_a_number_raised_while_the_run_was_still_ending_counts_as_well(tmp_path):
+    """The files are written after the last request, and that can take many minutes."""
+    full = Report(stopped="100,000 requests were asked", resume_at=at(SAT, "23:59"))
+    desk = Desk(tmp_path, at(SAT, "11:00"), full)
+    desk.run.stops_at, desk.run.most_a_day = 100_000, 110_000
+
+    _forever(desk, stop_at=at(SAT, "11:01"))
+
+    assert desk.run.begun[:2] == ["Sat 11:00", "Sat 11:00"]
+
+
+def test_a_raised_number_in_a_pause_wakes_the_job_once_and_not_all_the_time(tmp_path):
+    """The night stopped for its share. The next step falls into the pause, where nothing runs."""
+    full = Report(stopped="64,300 requests are kept", resume_at=at(TUE, "08:31"))
+    desk = Desk(tmp_path, at(TUE, "05:59"), full)
+    desk.run.stops_at = 100_000
+    steps, step = [], desk.service.step
+    desk.service.step = lambda: steps.append(desk.clock.now) or step()
+
+    _forever(desk, stop_at=at(TUE, "12:00"), raise_at=at(TUE, "06:01"))
+
+    assert desk.run.begun == ["Tue 05:59", "Tue 08:31"]
+    assert len(steps) < 6
+
+
+@pytest.mark.parametrize(("full_at", "most"), [(100_000, 60_000), (None, 120_000)])
+def test_a_lower_number_or_another_reason_to_wait_wakes_nobody(tmp_path, full_at, most):
+    full = Report(stopped="why ever", resume_at=at(SAT, "15:00"))
+    desk = Desk(tmp_path, at(SAT, "11:00"), full)
+    desk.run.stops_at = full_at
+
+    _forever(desk, stop_at=at(SAT, "14:00"), raise_at=at(SAT, "12:00"), most=most)
+
+    assert desk.run.begun == ["Sat 11:00"]
 
 
 def test_nothing_begins_in_the_markets_hours_but_a_holiday_has_none(tmp_path):

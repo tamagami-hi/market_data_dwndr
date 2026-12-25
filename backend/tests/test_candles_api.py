@@ -50,7 +50,10 @@ def backend(tmp_path, monkeypatch):
 
 
 def test_a_job_that_never_ran_is_no_error(backend):
-    assert backend() == {"now_ms": NOW_MS, "is_alive": False, "progress": None, "error": None}
+    found = backend()
+
+    assert found.pop("requests_a_day")["value"] == 100_000
+    assert found == {"now_ms": NOW_MS, "is_alive": False, "progress": None, "error": None}
 
 
 def test_the_jobs_words_are_passed_on(backend):

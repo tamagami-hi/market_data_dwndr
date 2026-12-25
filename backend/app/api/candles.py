@@ -1,8 +1,10 @@
 """The nightly candle job on the dashboard: ``GET /api/candles``.
 
-Read-only and secret-free. The job writes what it is doing into a small file; this passes it
-on in a checked shape, and says whether the job still gives a sign of life. It never touches
-the job, and the live capture knows nothing of it.
+Secret-free. The job writes what it is doing into a small file; this passes it on in a checked
+shape, and says whether the job still gives a sign of life. The one thing it can change is how
+many requests a day the job may send (``PUT /api/candles/requests``, with the operator's
+credential like every write here). It never touches the job, which looks at that number itself,
+and the live capture knows nothing of either.
 """
 
 from __future__ import annotations
@@ -11,11 +13,14 @@ import logging
 import time
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from fastapi import APIRouter, Header, HTTPException, Request
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, ValidationError
 from starlette.concurrency import run_in_threadpool
 
+from app.api.auth import OPERATOR_TOKEN_HEADER, _authorize
+from app.ops import candle_requests
 from app.ops.candle_progress import read_progress
+from app.ops.candle_requests import RequestCap
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +34,9 @@ _STOPPED = "stopped"
 # It says so once and then has nothing to do.
 _NO_ACCOUNT = "no_account"
 
+OperatorToken = Annotated[
+    str | None, Header(alias=OPERATOR_TOKEN_HEADER, min_length=1, max_length=256)
+]
 Text = Annotated[str, Field(max_length=2_000)]
 Count = Annotated[int, Field(ge=0)]
 
@@ -126,6 +134,21 @@ class Progress(_Read):
     troubles: list[Trouble] = Field(default_factory=list, max_length=20)
 
 
+class RequestsADay(BaseModel):
+    """What the job may send in a day, as it is set, and what it may be set to."""
+
+    value: int
+    least: int = candle_requests.LEAST
+    most: int = candle_requests.MOST
+    documented: int = candle_requests.DOCUMENTED
+
+
+class NewRequestsADay(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    a_day: StrictInt = Field(ge=candle_requests.LEAST, le=candle_requests.MOST)
+
+
 class CandlesStatus(BaseModel):
     now_ms: int
     # Whether the job gave a sign of life when it should have.
@@ -134,6 +157,7 @@ class CandlesStatus(BaseModel):
     progress: Progress | None
     # Why its words could not be understood.
     error: str | None = None
+    requests_a_day: RequestsADay
 
 
 def is_alive(progress: Progress, now_ms: int) -> bool:
@@ -148,18 +172,46 @@ def is_alive(progress: Progress, now_ms: int) -> bool:
 
 
 def _status(state_dir, now_ms: int) -> CandlesStatus:
+    a_day = RequestsADay(value=_cap(state_dir).load())
+    return CandlesStatus(now_ms=now_ms, requests_a_day=a_day, **_told(state_dir, now_ms))
+
+
+def _cap(state_dir) -> RequestCap:
+    return RequestCap(candle_requests.default_path(state_dir))
+
+
+def _told(state_dir, now_ms: int) -> dict:
+    """What the job says of itself, and whether it still does."""
     try:
         found = read_progress(state_dir)
         progress = Progress.model_validate(found) if found is not None else None
     except ValidationError as exc:
         logger.warning("the candle job's progress has another shape: %d errors", exc.error_count())
         error = "The candle job's progress has a shape this version does not know."
-        return CandlesStatus(now_ms=now_ms, is_alive=False, progress=None, error=error)
+        return {"is_alive": False, "progress": None, "error": error}
     except ValueError as exc:
         error = f"The candle job's progress file is no use: {exc}."
-        return CandlesStatus(now_ms=now_ms, is_alive=False, progress=None, error=error)
+        return {"is_alive": False, "progress": None, "error": error}
     alive = progress is not None and is_alive(progress, now_ms)
-    return CandlesStatus(now_ms=now_ms, is_alive=alive, progress=progress)
+    return {"is_alive": alive, "progress": progress}
+
+
+def _settings(request: Request):
+    settings = getattr(request.app.state, "settings", None)
+    if settings is None:
+        raise HTTPException(status_code=503, detail="backend not configured")
+    return settings
+
+
+def _keep(state_dir, a_day: int) -> None:
+    try:
+        _cap(state_dir).save(a_day)
+    except OSError as exc:
+        logger.error("the candle job's requests a day could not be saved (%s)", exc)
+        raise HTTPException(
+            status_code=503, detail="the setting could not be written on the server"
+        ) from exc
+    logger.info("the candle job may send %d requests a day now", a_day)
 
 
 def create_candles_router() -> APIRouter:
@@ -167,9 +219,19 @@ def create_candles_router() -> APIRouter:
 
     @router.get("", response_model=CandlesStatus, response_model_by_alias=False)
     async def get_candles(request: Request) -> CandlesStatus:
-        settings = getattr(request.app.state, "settings", None)
-        if settings is None:
+        state_dir = _settings(request).state_dir
+        return await run_in_threadpool(_status, state_dir, int(time.time() * 1_000))
+
+    @router.put("/requests", response_model=CandlesStatus, response_model_by_alias=False)
+    async def set_requests(
+        request: Request, body: NewRequestsADay, operator_token: OperatorToken = None
+    ) -> CandlesStatus:
+        state_dir = _settings(request).state_dir
+        service = getattr(request.app.state, "session_service", None)
+        if service is None:
             raise HTTPException(status_code=503, detail="backend not configured")
-        return await run_in_threadpool(_status, settings.state_dir, int(time.time() * 1_000))
+        _authorize(service, operator_token)
+        await run_in_threadpool(_keep, state_dir, body.a_day)
+        return await run_in_threadpool(_status, state_dir, int(time.time() * 1_000))
 
     return router

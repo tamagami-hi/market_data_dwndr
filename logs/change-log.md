@@ -53,6 +53,13 @@ Design decisions and notable changes. Newest first.
   by itself, and what it was doing. Before, only the server's journal knew. A stop that was asked
   for, by a deploy or by the server going down in order, leaves a mark and is not told.
 
+## 2026-12-25 — The operator sets the candle job's requests a day
+- "Downloader" has a form for it, with the operator key like every change: 60,000 to 120,000 a
+  day. It starts at 100,000, Dhan's own number, in place of 80,000 fixed in the code. The job
+  looks at it at every request; one that waits for midnight goes on within 15 seconds.
+- Over 100,000 one request goes first. If Dhan does not answer it, nothing more is asked that
+  day ([[dhan-candles-plan]], section 2).
+
 ## 2026-12-25 — After the candle job's trial
 - The trial passed and the job was switched on ([[dhan-candles-trial-2026-12-25]]).
 - The job follows the holidays and special sessions entered on the dashboard. The backend

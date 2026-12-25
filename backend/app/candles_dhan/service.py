@@ -34,6 +34,8 @@ logger = logging.getLogger(__name__)
 
 AFTER_A_FAULT_SECONDS = 10 * 60.0
 LEAST_WAIT_SECONDS = 5.0
+# How often a job whose day is full looks whether the operator allows it more.
+LOOK_SECONDS = 15.0
 
 
 class Service:
@@ -61,6 +63,8 @@ class Service:
         self._progress.token, self._progress.hours = self._told_token, self._told_hours
         # Why the last run stopped before its end, if it did.
         self._stopped: str | None = None
+        # The day's number of requests, if the run just ended for that alone.
+        self._full_at: int | None = None
         self._clock = clock
         self._sleep = sleep
         self._say = say
@@ -75,11 +79,24 @@ class Service:
             state = State.WAITING if pause is None else State.QUIET
             self._progress.state(state, self._stopped, until=wake, pause=pause)
             self._say(f"next at {ist_time(wake):%a %d %b %H:%M:%S}")
-            self._sleep(max(wake - self._clock(), 0))
+            self._rest(wake, stopping)
         self._progress.state(State.STOPPED)
+
+    def _rest(self, wake: float, stopping: Callable[[], bool]) -> None:
+        """Until ``wake``, or until the operator allows more requests a day if that is all the
+        job waits for."""
+        if self._full_at is None:
+            self._sleep(max(wake - self._clock(), 0))
+            return
+        while (left := wake - self._clock()) > 0 and not stopping():
+            if self._run.most_a_day > self._full_at:
+                self._say(f"up to {self._run.most_a_day:,} requests a day now: it goes on")
+                return
+            self._sleep(min(left, LOOK_SECONDS))
 
     def step(self) -> float:
         """Do what is due now and return when to look again."""
+        self._full_at = None
         self._renew_token()
         now = self._now()
         if self._sessions.is_quiet(now):
@@ -97,7 +114,7 @@ class Service:
             self._stopped = stopped
             return self._first_of([again, self._next_token_time()])
         self._tell(report, report.resume_at)
-        self._stopped = report.stopped
+        self._stopped, self._full_at = report.stopped, self._run.full_at
         moments = [self._next_token_time(), *self._closings()]
         if report.resume_at is not None:
             moments.append(report.resume_at)
