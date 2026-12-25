@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
 import {
+  dayLine,
   eveningSums,
   headline,
   isDownloading,
@@ -16,7 +17,7 @@ import {
 import { at, candlesStatus as status, EVENING as NOW, step } from "@/test/fixtures/candles";
 
 test("titles name the day a person would say", () => {
-  expect(workTitle("NSE NIFTY 2026-12-29")).toBe("NSE NIFTY, 29 Dec");
+  expect(workTitle("NSE NIFTY 2026-12-29")).toBe("NSE NIFTY, expiry 29 Dec");
   expect(workTitle("indices")).toBe("Indices");
   expect(stepName("MCX")).toBe("MCX");
   expect(stepName("something new")).toBe("something new");
@@ -150,4 +151,14 @@ test("what is missing comes largest first", () => {
 test("a kind of trouble this page does not know is still shown", () => {
   expect(troubleName({ kind: "lost", count: 1, names: [] }).severity).toBe("danger");
   expect(troubleName({ kind: "meteor", count: 1, names: [] })).toEqual({ title: "meteor", severity: "warning" });
+});
+
+test("the day the candles are for is said in full, and MCX's when it is another", () => {
+  const progress = status({ session: "2026-12-24", mcx_day: "2026-12-24" }).progress!;
+
+  expect(dayLine(progress)).toMatch(/^Candles of Thursday 24 December\. /);
+  expect(dayLine({ ...progress, mcx_day: "2026-12-23" })).toMatch(
+    /^Candles of Thursday 24 December, for MCX of Wednesday 23 December\. /,
+  );
+  expect(dayLine({ ...progress, session: null })).toBeNull();
 });

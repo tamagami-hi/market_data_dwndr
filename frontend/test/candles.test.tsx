@@ -79,7 +79,7 @@ afterEach(() => {
 test("the page says what is downloaded now, how far it is, and how fast", async () => {
   render(<CandlesPage />);
 
-  expect(await screen.findByText("NSE RELIANCE, 29 Dec")).toBeInTheDocument();
+  expect(await screen.findByText("NSE RELIANCE, expiry 29 Dec")).toBeInTheDocument();
   expect(screen.getByText("downloading")).toBeInTheDocument();
   expect(screen.getByRole("progressbar", { name: "The current download" })).toHaveAttribute(
     "aria-valuetext",
@@ -99,7 +99,7 @@ test("the week, the latest and the troubles are shown", async () => {
   expect(await screen.findByText(/there is time until 3 January/)).toBeInTheDocument();
   expect(screen.getByText("71,310 NSE options")).toBeInTheDocument();
   expect(screen.getByText(/DHAN_CANDLES_FROM is not set/)).toBeInTheDocument();
-  expect(screen.getByText("NSE NIFTY, 29 Dec")).toBeInTheDocument();
+  expect(screen.getByText("NSE NIFTY, expiry 29 Dec")).toBeInTheDocument();
   expect(screen.getByText(/Lost for good/)).toHaveTextContent("(9)");
   expect(screen.getByText("3 more")).toBeInTheDocument();
   expect(screen.getByText(/2 that are not named here/)).toBeInTheDocument();
@@ -127,12 +127,12 @@ test("a dead job is not shown as downloading", async () => {
 test("when the backend goes away the last answer stays, and says it is old", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   render(<CandlesPage />);
-  await screen.findByText("NSE RELIANCE, 29 Dec");
+  await screen.findByText("NSE RELIANCE, expiry 29 Dec");
 
   answer = async () => json({ detail: "gone" }, 503);
   await act(() => vi.advanceTimersByTimeAsync(3_100));
   await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("the last answer"));
-  expect(screen.getByText("NSE RELIANCE, 29 Dec")).toBeInTheDocument();
+  expect(screen.getByText("NSE RELIANCE, expiry 29 Dec")).toBeInTheDocument();
 
   answer = async () => json(STATUS);
   await act(() => vi.advanceTimersByTimeAsync(3_100));

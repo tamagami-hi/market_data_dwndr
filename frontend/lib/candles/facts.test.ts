@@ -63,7 +63,7 @@ test("no account, an older job and a dead job each have their words", () => {
 });
 
 test.each([
-  [status({ current: { ...step("futures", 1, 5), title: "NSE NIFTY 2026-12-29", since_ms: 0 } }), "downloading", "NSE NIFTY, 29 Dec"],
+  [status({ current: { ...step("futures", 1, 5), title: "NSE NIFTY 2026-12-29", since_ms: 0 } }), "downloading", "NSE NIFTY, expiry 29 Dec"],
   [status({ state: "quiet", pause: "market" }), "paused until 16:00", "for the market's hours"],
   [status({ state: "quiet", pause: "morning" }), "done for the night", "goes on at 08:31:37"],
   [status({ state: "waiting", until_ms: at("23:56") }), "everything downloaded", "looks again at 23:56"],

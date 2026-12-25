@@ -5,7 +5,7 @@ import type {
   CandleTrouble,
 } from "@/lib/candles/api";
 import { lacksToken, whyNoToken } from "@/lib/candles/token";
-import { capitalised, clockAt, exactClock, exactClockAt, shortDay } from "@/lib/candles/words";
+import { capitalised, clockAt, exactClock, exactClockAt, longDay, shortDay } from "@/lib/candles/words";
 import type { Severity } from "@/lib/monitor/severity";
 
 /** The job's last step: what no day file waits for. It fills the nights and the weekend. */
@@ -38,9 +38,17 @@ export function stepName(step: string): string {
   return STEP_NAMES[step] ?? step;
 }
 
-/** "NSE NIFTY 2026-12-29" as "NSE NIFTY, 29 Dec". */
+/** Which day's candles the job is after. MCX closes near midnight, so its day can be another. */
+export function dayLine(progress: CandleProgress): string | null {
+  const { session, mcx_day: mcxDay } = progress;
+  if (session === null) return null;
+  const mcx = mcxDay !== null && mcxDay !== session ? `, for MCX of ${longDay(mcxDay)}` : "";
+  return `Candles of ${longDay(session)}${mcx}. A contract asked for the first time also brings up to 88 days before it.`;
+}
+
+/** "NSE NIFTY 2026-12-29" as "NSE NIFTY, expiry 29 Dec": that is not the day it is for. */
 export function workTitle(title: string): string {
-  const named = title.replace(/\s*(\d{4}-\d{2}-\d{2})/g, (_, day: string) => `, ${shortDay(day)}`);
+  const named = title.replace(/\s*(\d{4}-\d{2}-\d{2})/g, (_, day: string) => `, expiry ${shortDay(day)}`);
   return capitalised(named);
 }
 

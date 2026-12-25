@@ -3,7 +3,7 @@ import { Metric } from "@/components/ui/Metric";
 import { Panel } from "@/components/ui/Panel";
 import type { CandlesStatus } from "@/lib/candles/api";
 import { dayFilesFact, timeLeftFact } from "@/lib/candles/facts";
-import { headline, isDownloading } from "@/lib/candles/view";
+import { dayLine, headline, isDownloading } from "@/lib/candles/view";
 import { clockAt, isSameDay } from "@/lib/candles/words";
 import { formatIndianNumber, formatIstClock } from "@/lib/numberFormat";
 
@@ -21,6 +21,7 @@ function whole(value: number): string {
 export function NowPanel({ status }: { status: CandlesStatus }) {
   const { progress, now_ms: nowMs } = status;
   const now = headline(status);
+  const day = progress && dayLine(progress);
   const current = isDownloading(status) ? (progress?.current ?? null) : null;
   return (
     <Panel
@@ -50,6 +51,7 @@ export function NowPanel({ status }: { status: CandlesStatus }) {
           </div>
         )}
       </div>
+      {day && <p className="border-t border-border px-3 py-2 text-xs text-secondary">{day}</p>}
       {progress && <Facts status={status} />}
     </Panel>
   );

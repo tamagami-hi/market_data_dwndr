@@ -50,7 +50,7 @@ test("the page tells how the Dhan token, the download and the day's hours stand"
   expect(within(panel).getByText("today at 08:31:38")).toBeInTheDocument();
   expect(within(panel).getByText("tomorrow, next fetch at 08:31:37")).toBeInTheDocument();
   expect(within(panel).getByText("downloading")).toBeInTheDocument();
-  expect(within(panel).getByText("NSE NIFTY, 29 Dec")).toBeInTheDocument();
+  expect(within(panel).getByText("NSE NIFTY, expiry 29 Dec")).toBeInTheDocument();
   expect(within(panel).getByText("50.0%")).toBeInTheDocument();
   expect(within(panel).getAllByRole("listitem")).toHaveLength(4);
   expect(within(panel).getByRole("listitem", { current: "time" })).toHaveTextContent("16:00 to 06:00");

@@ -32,6 +32,14 @@ export function shortDay(day: string, withYear = false): string {
   });
 }
 
+/** "2026-12-24" as "Thursday 24 December". */
+export function longDay(day: string): string {
+  const parsed = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return day;
+  const words = { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" } as const;
+  return parsed.toLocaleDateString("en-GB", words).replace(",", "");
+}
+
 /** "08:31:37", and "16:00" when there are no seconds to say. */
 export function exactClock(ms: number): string {
   const clock = istClock.format(new Date(ms));
