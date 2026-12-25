@@ -908,6 +908,13 @@
       "agent": "Claude Opus 5.6",
       "verb": "decision_status",
       "target": "40-historical / DEC-11: built"
+    },
+    {
+      "at": "2026-12-25T10:50:28.607Z",
+      "session": "08215cd8-4792-4271-a747-7e89d2747d82",
+      "track": "main",
+      "agent": "Claude Opus 5.6",
+      "verb": "session_close"
     }
   ]
 }
