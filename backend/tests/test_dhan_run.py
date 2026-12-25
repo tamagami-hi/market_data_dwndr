@@ -73,8 +73,9 @@ def _candles():
 class Bench:
     since = None
 
-    def __init__(self, root, now=EVENING, keeper=None, **pace):
+    def __init__(self, root, now=EVENING, keeper=None, sessions=None, **pace):
         self.clock = Clock(now)
+        self.sessions = sessions or Sessions()
         self.dhan = FakeDhan(_candles())
         self.keeper = keeper or FakeKeeper()
         self.store = Store(root)
@@ -90,7 +91,7 @@ class Bench:
             self.store,
             self.dhan,
             self.keeper,
-            Sessions(),
+            self.sessions,
             fetch_list=self._fetch,
             files=self,
             pace=Pace(clock=self.clock, sleep=self.clock.sleep, **self._pace),

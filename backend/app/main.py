@@ -56,7 +56,7 @@ def _init_session_service(app: FastAPI) -> None:
         from app.ops import market_overrides
 
         calendar_store = market_overrides.install_from_settings(settings)
-        calendar_store.load()
+        market_overrides.active_overrides()  # read once, and never an error, for the copy
         calendar_store.write_copy()
         service = SessionService(settings)
         app.state.session_service = service

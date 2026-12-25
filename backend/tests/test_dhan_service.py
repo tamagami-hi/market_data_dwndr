@@ -48,7 +48,7 @@ class FakeKeeper:
 
 
 class Desk:
-    def __init__(self, root, now, *reports):
+    def __init__(self, root, now, *reports, sessions=None):
         self.clock = Clock(now)
         self.run = FakeRun(self.clock, *reports)
         self.keeper = FakeKeeper(self.clock)
@@ -57,7 +57,7 @@ class Desk:
         self.service = Service(
             self.run,
             self.keeper,
-            Sessions(frozenset({FRI})),
+            sessions or Sessions(frozenset({FRI})),
             root / "last-run.json",
             waiting=lambda: ["EQUITY NSE 2026 2026-12-28: 3 not answered"],
             clock=self.clock,

@@ -338,7 +338,7 @@ class MarketOverrideStore:
             self._cached_mtime = mtime
             try:
                 payload = json.loads(self.path.read_text(encoding="utf-8"))
-            except (OSError, ValueError) as exc:
+            except (OSError, ValueError, RecursionError) as exc:
                 self._errors = (f"calendar file is not valid JSON: {exc}",)
                 logger.error(
                     "market calendar file %s is not valid JSON; keeping the last good copy",
@@ -369,17 +369,19 @@ class MarketOverrideStore:
         return overrides
 
     def write_copy(self) -> None:
-        """Leave the current days where the candle job reads them. Never raises.
+        """Leave the days the live capture goes by where the candle job reads them. Never raises.
 
-        While the file has problems the copy stays as it is: it is the last good one.
+        If nothing at all could be read from a faulty file, the copy stays as it is: it is the
+        last good one. The folder is made in any case, or Docker would make it, for root.
         """
-        if self.copy_path is None or self._errors:
+        if self.copy_path is None:
             return
         folder = self.copy_path.parent
         try:
             folder.mkdir(exist_ok=True)
             folder.chmod(_COPY_DIR_MODE)
-            _write(self.copy_path, self._cached, _COPY_MODE)
+            if not self._errors or self._cached != EMPTY:
+                _write(self.copy_path, self._cached, _COPY_MODE)
         except OSError as exc:
             logger.warning(
                 "the candle job's copy of the market calendar could not be written (%s)", exc

@@ -240,6 +240,6 @@ def test_an_underlying_whose_trades_cannot_be_compared_does_not_speak_for_the_ot
     text = found.text()
 
     assert "its own candles, which FYERS cannot" in text
-    assert "Seen on MCX GOLD." in text
-    assert "Not told for NSE RELIANCE" in text
+    assert "Seen on MCX GOLD (34 of 34 days)." in text
+    assert "Not told for NSE RELIANCE (23 of 34 days)" in text
     assert "agree on 57 of 68 days" in text

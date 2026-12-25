@@ -7,7 +7,9 @@ from datetime import date, datetime
 from pathlib import Path
 
 import pytest
-from dhan_world import IST
+from dhan_world import IST, at
+from test_dhan_run import Bench, _add_far_expiries, _rows
+from test_dhan_service import Desk
 
 from app.candles_dhan.sessions import ClosedHours, Sessions
 from app.candles_dhan.settings import CandleSettings
@@ -139,6 +141,44 @@ def test_a_file_that_was_damaged_does_not_change_the_hours(dashboard):
     assert sessions.is_quiet(_at(f"{SUNDAY}T12:00"))
 
 
+def test_the_service_waits_for_the_end_of_a_late_session(dashboard, tmp_path):
+    dashboard.enter(SpecialSession.create("2026-12-27", "18:00", "19:15"))
+    desk = Desk(tmp_path, at("2026-12-27", "10:00"), sessions=_sessions(dashboard))
+
+    desk.until("2026-12-27", "23:00")
+
+    assert desk.run.begun == ["Sun 19:45"]
+
+
+def test_the_evenings_share_is_kept_until_a_late_session_is_over(dashboard, tmp_path):
+    dashboard.enter(SpecialSession.create("2026-12-30", "18:00", "19:15"))
+    now = at("2026-12-30", "02:00")
+    bench = Bench(tmp_path / "job", now, sessions=_sessions(dashboard), per_day=60_020)
+    _add_far_expiries(bench, 400)
+
+    report = bench.run.once()
+    bench.store.close()
+
+    assert "evening" in report.stopped
+    assert report.resume_at == at("2026-12-30", "19:45")
+
+
+def test_a_special_session_entered_during_a_run_ends_it_at_the_next_request(dashboard, tmp_path):
+    saturday = "2027-01-02"
+    bench = Bench(tmp_path / "job", at(saturday, "10:00"), sessions=_sessions(dashboard))
+    for security, price in ((13, 25_300.0), (21, 14.0)):
+        bench.dhan.candles["IDX_I", security] += _rows(date(2027, 1, 1), price)
+    entry = SpecialSession.create(saturday, "09:15", "15:30")
+    bench.dhan.before = lambda ask, token: dashboard.enter(entry)
+
+    report = bench.run.once()
+    bench.store.close()
+
+    assert len(bench.dhan.asked) == 1
+    assert report.stopped == "the market's hours begin"
+    assert report.resume_at == at(saturday, "16:00")
+
+
 def test_the_settings_give_every_part_of_the_job_the_same_days(dashboard, monkeypatch):
     monkeypatch.delenv("MARKET_HOLIDAYS", raising=False)
     monkeypatch.setenv("MARKET_CALENDAR_FILE", str(dashboard.copy))
@@ -169,6 +209,8 @@ def test_the_jobs_container_sees_the_copys_folder_alone_and_cannot_write_it():
     source = re.search(r"source: (.+)\n", calendar).group(1)
     assert source.startswith("${MARKET_DATA_PATH")
     assert source.endswith(f"}}/{folder.relative_to('LIVE')}")
+    # Made by Docker the folder would be root's, and the backend could not write into it.
+    assert re.search(r"depends_on:\n +backend:\n +condition: service_healthy", block)
     target = re.search(r"target: (\S+)\n", calendar).group(1)
     assert "read_only: true" in calendar
     assert f"MARKET_CALENDAR_FILE: {target}/{market_overrides.OVERRIDES_FILENAME}\n" in block

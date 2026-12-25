@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import stat
 from datetime import date, datetime
@@ -169,7 +170,8 @@ def test_the_start_of_the_backend_writes_the_copy(shared):
     assert MarketOverrideStore(shared.copy_path).load().special_for(SUNDAY) == _diwali()
 
 
-def test_the_app_writes_the_copy_when_it_starts(monkeypatch, tmp_path):
+@pytest.mark.parametrize("damaged", [False, True])
+def test_the_app_writes_the_copy_when_it_starts(monkeypatch, tmp_path, damaged):
     """The candle job's container starts after the backend and needs the folder."""
     from app import config
     from app.main import _init_session_service
@@ -183,7 +185,9 @@ def test_the_app_writes_the_copy_when_it_starts(monkeypatch, tmp_path):
         http_port=9000,
         frontend_url="http://localhost:3000",
     )
-    (tmp_path / "live").mkdir()
+    settings.state_dir.mkdir(parents=True)
+    if damaged:  # deeper than Python can follow: not an error the store expects
+        market_overrides.default_store_path(settings.state_dir).write_text("[" * 200_000)
     monkeypatch.setattr(config, "get_settings", lambda: settings)
     app = FastAPI()
     app.state.ws_hub = SimpleNamespace()
@@ -192,7 +196,9 @@ def test_the_app_writes_the_copy_when_it_starts(monkeypatch, tmp_path):
     market_overrides.install(None)
 
     assert app.state.session_service is not None
-    assert (tmp_path / "live" / "_calendar" / "market_calendar.json").is_file()
+    copy = tmp_path / "live" / "_calendar" / "market_calendar.json"
+    assert copy.parent.is_dir()
+    assert copy.is_file() is not damaged
 
 
 def test_a_damaged_calendar_leaves_the_last_good_copy(shared):
@@ -204,6 +210,30 @@ def test_a_damaged_calendar_leaves_the_last_good_copy(shared):
     fresh.write_copy()
 
     assert MarketOverrideStore(shared.copy_path).load().special_for(SUNDAY) == _diwali()
+
+
+def test_one_bad_entry_does_not_keep_the_good_ones_from_the_job(shared):
+    """The live capture uses the good ones, so the job has to as well."""
+    shared.save(MarketOverrides().with_holiday(Holiday.create(MONDAY)))
+    payload = {**MarketOverrides().with_special(_diwali()).to_dict(), "holidays": [{"date": "?"}]}
+    shared.path.write_text(json.dumps(payload))
+
+    fresh = MarketOverrideStore(shared.path, copy_path=shared.copy_path)
+    assert fresh.load().special_for(SUNDAY) == _diwali()
+    fresh.write_copy()
+
+    assert MarketOverrideStore(shared.copy_path).load() == fresh.cached()
+
+
+def test_the_folder_is_made_even_when_there_is_nothing_to_copy(shared):
+    """Else Docker makes it, for root, and the backend can never write into it."""
+    shared.path.write_text("{not json")
+    shared.load()
+
+    shared.write_copy()
+
+    assert shared.copy_path.parent.is_dir()
+    assert not shared.copy_path.exists()
 
 
 def test_a_store_without_a_copy_writes_none(store, tmp_path):

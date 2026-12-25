@@ -118,12 +118,16 @@ class Ranks:
         rest = sorted({line for line, _ in self.days} - set(seen))
         return (
             "Dhan gives each contract its own candles, which FYERS cannot for a live one. "
-            f"Seen on {', '.join(seen)}."
+            f"Seen on {', '.join(map(self._with_days, seen))}."
         ) + (
-            f" Not told for {', '.join(rest)}: too few of their trades are in the same minutes."
+            f" Not told for {', '.join(map(self._with_days, rest))}: on the days on which both "
+            "must be the same, too few of their minutes are."
             if rest
             else ""
         )
+
+    def _with_days(self, line: str) -> str:
+        return f"{line} ({self.agreed[line]:,} of {self.compared[line]:,} days)"
 
     def _has_its_own(self, line: str) -> bool:
         """Only the nearest month was preceded by contracts that have all expired; a later one

@@ -29,6 +29,15 @@ Design decisions and notable changes. Newest first.
 - What was tested, and what only real answers can show:
   [[dhan-candles-tests-2026-12-25]].
 
+## 2026-12-25 — After the candle job's trial
+- The trial passed and the job was switched on ([[dhan-candles-trial-2026-12-25]]).
+- The job follows the holidays and special sessions entered on the dashboard. The backend
+  leaves a copy of them in `MARKET_DATA/_calendar`, which the job's container has to read only.
+- It asks 2.5 requests a second, not 2.7: Dhan refused it after about 9,340 within an hour.
+  The refusals of one hour slow it once, no longer each time.
+- Its test of whose candles a live future holds no longer takes a thin contract for a copy.
+- Four unused items were removed ([[cleanup-candidates-2026-12-25]]).
+
 ## 2026-12-25 — Documents checked against the code
 - Every document outside the dated records was read against the code and corrected. Who holds
   the Kite token is now told the same everywhere (the broker login service, decision 16);
