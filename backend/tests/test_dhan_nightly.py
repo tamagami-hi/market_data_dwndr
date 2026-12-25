@@ -16,7 +16,7 @@ from test_dhan_compare import _change
 
 from app.candles_dhan.build import DayBuilder
 from app.candles_dhan.client import Reply, ServerTrouble
-from app.candles_dhan.dayfile import source_of
+from app.candles_dhan.dayfile import read_candles_file, source_of
 from app.candles_dhan.nightly import looks
 from app.candles_dhan.nightly.against import Group, Part, compare_day
 from app.candles_dhan.nightly.numbers import is_complete
@@ -267,9 +267,10 @@ def test_an_answer_that_changes_a_day_is_in_the_next_look(nights):
     nights.look(MON)
     future = next(i for i in market.contracts() if i.kind == "future" and i.name == "NIFTY")
     rows = [list(row) for row in nights.job.dhan.candles["NSE_FNO", future.security]]
-    for row in rows:
-        if row[0] == at(MON, "15:29"):
-            row[4] += 1
+    name = future.fyers
+    [changed] = [row for row in rows if row[0] == at(MON, "15:29")]
+    before = round(changed[4] * 100)
+    changed[4] += 1
     nights.job.dhan.candles["NSE_FNO", future.security] = rows
     nights.night(TUE)
 
@@ -277,6 +278,12 @@ def test_an_answer_that_changes_a_day_is_in_the_next_look(nights):
 
     futures = kept["groups"]["NIFTY"]["parts"]["futures"]
     assert futures["minutes"] - futures["same_close"] == 1
+    # The files that are written once are written again for it, not the wide one alone.
+    for folder in ("FUTURES", "FNO"):
+        path = nights.into / f"1MIN/{folder}/NSE/NIFTY/2026/{MON}.bin.zst"
+        header, rows = read_candles_file(path.read_bytes())
+        [mine] = [r for i, r in zip(header.instruments, rows, strict=True) if i.symbol == name]
+        assert mine["close"][mine["stamp"] == at(MON, "15:29")] == before + 100
 
 
 def test_a_store_that_is_not_there_is_named(tmp_path):
