@@ -387,6 +387,14 @@
     {
       "commit": "0c0ba9a",
       "note": "the README opens with the strike list in every frame"
+    },
+    {
+      "commit": "4eb3e87",
+      "note": "fix(release): an export's start test passes on a market day too"
+    },
+    {
+      "commit": "e1811d8",
+      "note": "the release commit of v0.4.0: the version file only"
     }
   ]
 }
