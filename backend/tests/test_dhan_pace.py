@@ -8,11 +8,11 @@ from datetime import date
 import pytest
 from dhan_world import at
 
-from app.candles_dhan.asker import MOST_PACE_REFUSALS
 from app.candles_dhan.ist import OFFSET_SECONDS
-from app.candles_dhan.pace import DayIsFull, Pace
+from app.candles_dhan.pace import MOST_PACE_REFUSALS, DayIsFull, Pace
 
 MON, TUE = date(2026, 12, 28), date(2026, 12, 29)
+HOUR = 3_600
 # At 2.7 a second Dhan refused after so many, on 25 December 2026.
 ALLOWED_IN_AN_HOUR = 9_340
 
@@ -183,17 +183,131 @@ def test_the_refusals_of_one_hour_slow_it_once():
     assert answered > 40_000
 
 
-def test_refusals_an_hour_apart_slow_it_each_time():
+def _gap(pace, clock) -> float:
+    first, second = _taken(pace, clock, 2)
+    return second - first
+
+
+def _refused(pace, clock) -> int:
+    pace.take()
+    return pace.slow_down()
+
+
+def test_an_hour_without_a_refusal_brings_the_full_pace_back():
+    """One refusal on 26 December 2026, at 01:18, would have slowed the whole day."""
     clock = Clock(at(MON, "16:00"))
     pace = _pace(clock)
+    _refused(pace, clock)
+    at_refusal = clock.now
+
+    clock.now = at_refusal + HOUR - 5
+    assert _gap(pace, clock) == pytest.approx(1.5 / 2.5)
+    assert pace.per_second == pytest.approx(2.5 / 1.5)
+
+    clock.now = at_refusal + HOUR
+    assert _gap(pace, clock) == pytest.approx(1 / 2.5)
+    assert (pace.per_second, pace.refusals) == (pytest.approx(2.5), 1)
+
+
+def test_the_quiet_hour_counts_from_the_last_refusal():
+    clock = Clock(at(MON, "16:00"))
+    pace = _pace(clock)
+    begin = clock.now
+    _refused(pace, clock)
+    clock.now = begin + 50 * 60
+    _refused(pace, clock)
+
+    clock.now = begin + HOUR + 60
+    assert _gap(pace, clock) == pytest.approx(1.5 / 2.5)
+
+    clock.now = begin + 50 * 60 + HOUR + 1
+    assert _gap(pace, clock) == pytest.approx(1 / 2.5)
+
+
+def test_the_speed_told_is_full_again_while_nothing_is_asked():
+    """The page tells it through the pause of a trading day as well."""
+    clock = Clock(at(MON, "08:50"))
+    pace = _pace(clock)
+    _refused(pace, clock)
+    assert pace.per_second == pytest.approx(2.5 / 1.5)
+
+    clock.now = at(MON, "12:00")
+
+    assert pace.per_second == pytest.approx(2.5)
+
+
+def test_a_refusal_after_the_full_pace_came_back_slows_it_as_the_first_did():
+    clock = Clock(at(MON, "16:00"))
+    pace = _pace(clock)
+    _refused(pace, clock)
+    clock.now += HOUR + 1
+
+    assert _refused(pace, clock) == 2
+
+    assert _gap(pace, clock) == pytest.approx(1.5 / 2.5)
+
+
+def test_from_the_fifth_refusal_of_a_day_it_stays_slower_until_midnight():
+    """Then the limit is really lower, and asking up to it again only collects refusals."""
+    clock = Clock(at(MON, "02:00"))
+    pace = _pace(clock)
+    for _ in range(MOST_PACE_REFUSALS - 1):
+        _refused(pace, clock)
+        clock.now += HOUR + 1
+        assert _gap(pace, clock) == pytest.approx(1 / 2.5)
+    _refused(pace, clock)
+
+    clock.now += 5 * HOUR
+    assert _gap(pace, clock) == pytest.approx(1.5 / 2.5)
+    assert pace.per_second == pytest.approx(2.5 / 1.5)
+
+    clock.now = at(TUE, "00:01")
+    assert _gap(pace, clock) == pytest.approx(1 / 2.5)
+    _refused(pace, clock)
+    clock.now += HOUR + 1
+    assert _gap(pace, clock) == pytest.approx(1 / 2.5), "a new day counts anew"
+
+
+def test_a_quiet_hour_does_not_lift_the_pace_after_a_warning():
+    """It stays for 12 hours and to the midnight after them."""
+    clock = Clock(at(MON, "08:00"))
+    pace = _pace(clock)
     pace.take()
-    pace.slow_down()
-    clock.now += 3_601
-    pace.slow_down()
+    pace.slow_down(by=4.0)
 
-    times = _taken(pace, clock, 2)
+    clock.now = at(MON, "21:00")
+    assert _gap(pace, clock) == pytest.approx(4 / 2.5)
+    assert pace.per_second == pytest.approx(2.5 / 4)
 
-    assert times[1] - times[0] == pytest.approx(1.5 * 1.5 / 2.5)
+    clock.now = at(TUE, "00:01")
+    assert _gap(pace, clock) == pytest.approx(1 / 2.5)
+    _refused(pace, clock)
+    clock.now += HOUR + 1
+    assert _gap(pace, clock) == pytest.approx(1 / 2.5)
+
+
+def test_refusals_of_two_hours_without_a_quiet_one_slow_it_each_time():
+    clock = Clock(at(MON, "16:00"))
+    pace = _pace(clock)
+    begin = clock.now
+    counted = []
+    for minutes in (0, 50, 70):
+        clock.now = begin + minutes * 60
+        counted.append(_refused(pace, clock))
+
+    assert counted == [1, 2, 3]
+    assert _gap(pace, clock) == pytest.approx(1.5 * 1.5 / 2.5)
+
+
+@pytest.mark.parametrize("limit", [8_900, 8_500, 8_000, 6_100, 4_000])
+def test_at_a_lower_limit_an_evening_gets_no_less_than_by_staying_slow(limit, monkeypatch):
+    """Coming back up meets such a limit again, and each refusal costs a minute or more."""
+    answered, refused = _evening(limit, hours=7)
+    monkeypatch.setattr("app.candles_dhan.pace.QUIET_SECONDS", float("inf"))
+    answered_slowly, refused_slowly = _evening(limit, hours=7)
+
+    assert answered >= answered_slowly
+    assert refused <= max(refused_slowly, MOST_PACE_REFUSALS)
 
 
 def test_a_refusal_just_before_midnight_does_not_hide_the_first_of_the_new_day():

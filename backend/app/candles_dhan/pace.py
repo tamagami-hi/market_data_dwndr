@@ -7,6 +7,7 @@ after about 9,340 requests within one, so the pace stays at 9,000.
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from collections.abc import Callable, Mapping
@@ -14,6 +15,8 @@ from datetime import date
 
 from app.candles_dhan.ist import ist_day
 from app.ops.candle_requests import DEFAULT, DOCUMENTED
+
+logger = logging.getLogger(__name__)
 
 PER_SECOND = 2.5
 # Until the operator sets another number on the dashboard.
@@ -26,6 +29,10 @@ REFUSED_WAIT_SECONDS = 60.0
 HOUR_SECONDS = 3_600.0
 SLOWER = 1.5
 MUCH_SLOWER = 4.0
+# An hour without a refusal brings the full pace back. Not after this many in a day: then the
+# limit is really lower, and going back up would only meet it again.
+QUIET_SECONDS = HOUR_SECONDS
+MOST_PACE_REFUSALS = 5
 # After a warning of a block, midnight alone does not bring the full pace back.
 SLOW_FOR_SECONDS = 12 * HOUR_SECONDS
 
@@ -72,17 +79,19 @@ class Pace:
         self._asked = self._asked_before.get(self._day, 0)
         self._next = 0.0
         self._refusals = 0
+        self._last_refused = 0.0
         self._waiting_until = 0.0
         # How much the refusals of one hour have slowed it: the strongest counts. The hour that
         # was full stays full for some minutes, and says the same thing each time it is asked.
         self._slowed = 1.0
         self._slowed_until = 0.0
+        # After a warning of a block, until the midnight that lifts it; otherwise 0.
         self._slow_until = 0.0
 
     @property
     def per_second(self) -> float:
         """How fast it asks now, after what Dhan refused."""
-        return 1 / self._gap
+        return 1 / (self._first_gap if self._is_quiet_again(self._clock()) else self._gap)
 
     @property
     def per_day(self) -> int:
@@ -111,8 +120,9 @@ class Pace:
                 # Yesterday's refusals say nothing about today.
                 self._refusals = 0
                 if now >= self._slow_until:
-                    self._gap = self._first_gap
-                    self._slowed_until = 0.0
+                    self._slow_until = 0.0
+                    self._ask_at_full_pace()
+            self._recover(now)
             most = self.per_day
             if self._asked >= most:
                 words = f"{self._asked:,} requests were asked on {today}, of {most:,}"
@@ -133,6 +143,7 @@ class Pace:
         """Dhan refused for pace: wait, then ask more slowly. How often that has happened."""
         with self._lock:
             now = self._clock()
+            self._recover(now)
             # The workers' refusals of one moment are one refusal.
             if now >= self._waiting_until:
                 self._refusals += 1
@@ -141,9 +152,28 @@ class Pace:
                     self._slowed_until = now + HOUR_SECONDS
                 self._waiting_until = now + REFUSED_WAIT_SECONDS
                 self._next = self._waiting_until
+            self._last_refused = now
             if by >= MUCH_SLOWER:
                 self._slow_until = now + SLOW_FOR_SECONDS
             if by > self._slowed:
                 self._gap *= by / self._slowed
                 self._slowed = by
             return self._refusals
+
+    def _is_quiet_again(self, now: float) -> bool:
+        """Slower for a few refusals alone, and none for an hour."""
+        return (
+            self._gap > self._first_gap
+            and not self._slow_until
+            and self._refusals < MOST_PACE_REFUSALS
+            and now >= self._last_refused + QUIET_SECONDS
+        )
+
+    def _recover(self, now: float) -> None:
+        if self._is_quiet_again(now):
+            self._ask_at_full_pace()
+            logger.info("an hour without a refusal; %.1f requests a second again", 1 / self._gap)
+
+    def _ask_at_full_pace(self) -> None:
+        self._gap = self._first_gap
+        self._slowed_until = 0.0

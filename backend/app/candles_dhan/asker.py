@@ -33,6 +33,7 @@ from app.candles_dhan.order import first_day, windows
 from app.candles_dhan.pace import (
     EVENING_SHARE,
     MORNING_SHARE,
+    MOST_PACE_REFUSALS,
     MUCH_SLOWER,
     AtDhansNumber,
     DayIsFull,
@@ -51,7 +52,6 @@ RETRY_SECONDS = (2.0, 8.0, 30.0)
 # So many jobs in a row that found the servers down mean they are down.
 DOWN_AFTER_JOBS = 10
 DOWN_SECONDS = 15 * 60.0
-MOST_PACE_REFUSALS = 5
 MOST_TOKEN_WAITS = 6
 MOST_TOKENS_REFUSED = 2
 BLOCKED_SECONDS = 60 * 60.0

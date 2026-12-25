@@ -159,7 +159,7 @@ It also says how many of the contracts that expire within a week are not held to
 
 | Answer | What the job does |
 | --- | --- |
-| Too many requests (DH-904, 429) | waits a minute and asks more slowly for the rest of the day; the fifth time it waits for the next full hour |
+| Too many requests (DH-904, 429) | waits a minute and asks more slowly, 1.67 a second. After an hour without a refusal it asks 2.5 a second again. From the fifth refusal of a day the limit is taken for a real one: it waits for the next full hour and stays slower until midnight |
 | Code 805, a warning that the account may be blocked | nothing more is sent for an hour, then at a quarter of the pace. A second warning the same day ends the day. Kept on the disk (`_state/dhan/block-warning.json`), so a restart does not forget it |
 | Token refused | fetches a token once more; the same token refused twice stops the session |
 | Data plan not active (profile, DH-902, 806) | stops, says so, and looks again an hour later |
