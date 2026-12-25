@@ -27,7 +27,7 @@ related: ["[[live-capture-performance]]", "[[bin-structure-spec]]", "[[live-data
 > **No `msgpack`, no bincode library, no Parquet.** We define the format ourselves
 > ([[bin-structure-spec]]); `struct` + NumPy is exact and fastest, and historical uses
 > the **same `.bin` format** (not Parquet) so one toolchain serves both. The Dhan candle
-> job (built, waits for its trial) uses StrategySpace's own day files ([[dhan-candles-plan]]).
+> job (live since 25 December 2026) uses StrategySpace's own day files ([[dhan-candles-plan]]).
 
 ## Frontend stack
 

@@ -105,10 +105,22 @@ jq '{session, not_given, not_added, not_its_own, never_given, no_candle_at_all: 
 jq 'map_values(length)' /srv/data/DATA_DOWNLOADER/OHLC/_state/dhan/futures-from-dhan.json
 ```
 
-**What it would ask next** (nothing is asked; from 08:55 to 16:00 on a trading day it counts with the job's own list, since nothing is downloaded then):
+**What it would ask next** (nothing is asked; in the pauses of a trading day, 06:00 to 08:31:37 and 09:00 to 16:00, it counts with the job's own list, since nothing is downloaded then):
 
 ```bash
 docker exec market-data-dwndr-candles python -m app.candles_dhan plan
+```
+
+**Last night against FYERS.** Until `DHAN_CANDLES_FROM` the job writes each night's files into `OHLC/_trial/dhan-nightly` as well and compares them with FYERS', at 22:00, 01:00, 07:00 and 20:30. The last report:
+
+```bash
+docker exec market-data-dwndr-candles python -m app.candles_dhan nightly --show
+```
+
+A look by hand, at any hour; it only reads, and gives way to the job:
+
+```bash
+docker exec market-data-dwndr-candles python -m app.candles_dhan nightly --day 2026-12-28
 ```
 
 **Stop it:**

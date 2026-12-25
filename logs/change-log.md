@@ -24,10 +24,21 @@ Design decisions and notable changes. Newest first.
 - The request to the token API moved to `app/token_service/`, shared by Kite and Dhan. The
   Kite path's behaviour and tests are unchanged.
 - The backend ignores the `DHAN_` values on purpose: a wrong one must not stop capture.
-- No request leaves from 08:55 to 16:00 on a trading day: the check sits in the client
+- No request leaves in the market's hours of a trading day: the check sits in the client
   itself. The status counts each week: due, held, missing and why.
 - What was tested, and what only real answers can show:
   [[dhan-candles-tests-2026-12-25]].
+
+## 2026-12-25 — The operator's new hours, the token on the page, a nightly comparison
+- On a trading day the candle job asks from the token at 08:31:37 until 09:00 and from 16:00
+  until 06:00 the next morning. On a holiday or a weekend it may use the entire day. Before,
+  it stopped at 08:55 and went through the whole night.
+- The night leaves 4,300 requests for the minutes between the token and nine.
+- The dashboard's pages "Downloader" and "Dhan Candles" say when the Dhan token came, how long
+  it holds, when the next is due, and the day's hours. The token itself never leaves the job.
+- Until `DHAN_CANDLES_FROM` each night's files are also made in a side folder and compared with
+  FYERS' files of the day; a short report a night says how far the prices are apart and what
+  is in the way of the handover ([[dhan-candles-plan]], section 6).
 
 ## 2026-12-25 — After the candle job's trial
 - The trial passed and the job was switched on ([[dhan-candles-trial-2026-12-25]]).

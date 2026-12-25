@@ -88,6 +88,7 @@ backend/app/
 │   ├── stats_store.py      persisted statistics JSON
 │   └── retention.py        storage/history reports + .zst integrity check
 ├── candles_dhan/           ← [[dhan-candles-plan]] (its own container; imports only token_service)
+│   └── nightly/            each night's files beside FYERS', compared until the handover
 ├── token_service/          ← [[broker-session-authentication]] (one token API client for both brokers)
 ├── historical/             ← [[historical-data]] (a library; nothing runs it)
 │   ├── intervals.py windows.py request.py limiter.py client.py assembly.py jobs.py

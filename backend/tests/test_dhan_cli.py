@@ -9,7 +9,7 @@ from datetime import date, datetime
 import dhan_tree as market
 import pytest
 from dhan_world import IST, Clock, FakeDhan, FakeKeeper, at, listing
-from test_dhan_build import without_disk_syncs
+from test_dhan_build import _fyers_tree, without_disk_syncs
 
 from app.candles_dhan import cli
 from app.candles_dhan.cli import Tools, main
@@ -52,6 +52,19 @@ def account(monkeypatch):
         monkeypatch.setenv(name, value)
 
 
+class FakeWatch:
+    """In place of the thread that starts the nightly comparison."""
+
+    def __init__(self):
+        self.told: list[str] = []
+
+    def begin(self):
+        self.told.append("begin")
+
+    def end(self):
+        self.told.append("end")
+
+
 class Bench:
     def __init__(self, now):
         self.clock = Clock(now)
@@ -65,7 +78,11 @@ class Bench:
             clock=self.clock,
             sleep=self.clock.sleep,
             say=self.said.append,
+            watch=lambda settings, tools: self.watch,
+            step_back=lambda: self.stepped_back.append(True),
         )
+        self.watch = FakeWatch()
+        self.stepped_back: list[bool] = []
 
     def _client(self, door):
         return self.dhan
@@ -366,3 +383,88 @@ def test_a_holiday_entered_on_the_dashboard_lets_the_job_ask_at_noon(
 
     assert bench.fetched == 1
     assert "market's hours" not in bench.text
+
+
+# --- the nightly comparison ---------------------------------------------------------------------
+
+
+def _after_an_evening(tmp_path) -> Bench:
+    """The job has asked for Monday and kept the answers; FYERS has written NIFTY's index."""
+    bench = Bench(at(MON, "16:05"))
+    rounds = iter([False, True])
+    bench.tools.stopping = lambda: next(rounds)
+    assert bench.run("serve") == 0
+    name = f"1MIN/INDEX/NSE/NIFTY/2026/{MON}.bin.zst"
+    path = tmp_path / "ohlc" / name
+    path.parent.mkdir(parents=True)
+    path.write_bytes(_fyers_tree()[name])
+    bench.said.clear()
+    return bench
+
+
+def test_the_service_has_the_nights_compared_beside_it(tmp_path, account):
+    bench = _after_an_evening(tmp_path)
+
+    assert bench.watch.told == ["begin", "end"]
+
+
+def test_the_nightly_command_compares_the_last_session_and_status_tells_of_it(tmp_path, account):
+    bench = _after_an_evening(tmp_path)
+    bench.clock.now = at(MON, "23:00")
+    asked = len(bench.dhan.asked)
+
+    assert bench.run("nightly") == 0
+
+    assert len(bench.dhan.asked) == asked
+    assert bench.stepped_back == [True]
+    assert "Compared with FYERS: 2026-12-28, look 1" in bench.text
+    side = tmp_path / "ohlc" / "_trial" / "dhan-nightly"
+    assert (side / f"1MIN/CHAIN/NSE/IDEA/2026/{MON}.bin.zst").is_file()
+
+    bench.said.clear()
+    assert bench.run("nightly", "--show") == 0
+    assert "**NIFTY**" in bench.text and "every close the same" in bench.text
+
+    bench.said.clear()
+    bench.run("status")
+    assert "Compared with FYERS: 2026-12-28, look 1" in bench.text
+
+
+@pytest.mark.parametrize(
+    ("argv", "words"),
+    [
+        (("--day", "2026-12-29"), "not over yet"),
+        (("--show",), "no night has been compared"),
+        (("--into", "ohlc"), "a folder of its own"),
+    ],
+)
+def test_the_nightly_command_refuses_what_makes_no_sense(tmp_path, argv, words):
+    bench = Bench(at(MON, "23:00"))
+
+    assert bench.run("nightly", *argv) == 2
+
+    assert words in bench.text
+    assert not list((tmp_path / "ohlc" / "1MIN").iterdir())
+
+
+def test_a_day_the_job_writes_itself_is_not_compared(monkeypatch):
+    monkeypatch.setenv("DHAN_CANDLES_FROM", str(MON))
+    bench = Bench(at(MON, "23:00"))
+
+    assert bench.run("nightly") == 2
+
+    assert "job's own" in bench.text
+
+
+def test_the_real_watch_looks_into_the_side_folder_with_hours_of_its_own(tmp_path, monkeypatch):
+    settings = cli._settings()
+
+    watch = cli._watch_the_nights(settings, Bench(at(MON, "16:05")).tools)
+
+    assert watch._into == tmp_path / "ohlc" / "_trial" / "dhan-nightly"
+    assert watch._sessions is not settings.sessions
+    assert watch._until is None
+
+    monkeypatch.setenv("DHAN_CANDLES_FROM", "2027-01-04")
+    watch = cli._watch_the_nights(cli._settings(), Bench(at(MON, "16:05")).tools)
+    assert watch._until == date(2027, 1, 4)

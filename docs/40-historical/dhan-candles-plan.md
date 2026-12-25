@@ -75,16 +75,24 @@ Two things stay in `_state/dhan/` for good, both small: Dhan's public list of ea
 
 ## 2. What is asked, and when
 
-**The operator's times** (2026-12-25, SRC-28 in StrategySpace):
+**The operator's times** (2026-12-25, SRC-28 in StrategySpace, and the same afternoon in this repository's session, DEC-11):
 
-- The token is fetched at **08:31:37** every morning, weekends and holidays included. If the service has none yet, the job asks again when the service said to, in the market's hours too: a token is not a download.
-- **No download from 09:00 to 16:00, Monday to Friday,** unless the day is a holiday.
+| On a trading day | What the job does |
+| --- | --- |
+| 08:31:37 | fetches the token |
+| until 09:00 | downloads, about 28 minutes |
+| 09:00 to 16:00 | nothing. The live capture is running |
+| from 16:00 | downloads, until all is done, at the latest until 06:00 the next morning |
+| 06:00 to 08:31:37 | nothing, until the new token is there |
+
+- **On a day without a market,** a holiday or a weekend, the live capture is not running and the job may use the entire day: neither pause exists. The token is fetched at 08:31:37 all the same.
+- If the service has no token yet, the job asks again when the service said to, in the market's hours too: a token is not a download.
 - What the week left undone is finished on **Saturday and Sunday**.
 
-**The closed hours are enforced at the request itself.** The client and the fetch of Dhan's list pass one door, which is shut from 08:55 to 16:00 on a trading day. A retry, a resume, a trial or a dry run started by hand meets the same door. It shuts five minutes early so that no answer is still on its way at nine.
+**The closed hours are enforced at the request itself.** The client and the fetch of Dhan's list pass one door, which is shut in both pauses of a trading day. A retry, a resume, a trial or a dry run started by hand meets the same door. For nine o'clock it shuts a minute early, since a request can take 45 seconds and none is to be on its way then.
 
 - **Holidays and special sessions** come from the dashboard's calendar page and from `MARKET_HOLIDAYS` and `MARKET_SPECIAL_SESSIONS` in the `.env`, both together. A special session (a Budget Sunday) counts as a trading day in every way, and as in the live capture it opens a holiday too. A holiday that is missing costs only time: the job keeps quiet all day.
-- **What is entered while the job runs counts from the next request.** One case waits: a holiday entered after 08:55 of that same day, for then the job sleeps until 16:00.
+- **What is entered while the job runs counts from the next request.** One case waits: a holiday entered after nine of that same day, for then the job sleeps until 16:00.
 - **A special session's own hours are quiet too.** If one ends after 15:30, the job stays away until half an hour after its close, and only then is that day over.
 - **How it reaches the job:** the backend leaves a copy of its calendar in `MARKET_DATA/_calendar/`, a folder with nothing else in it, at each start and each save. The job's container has that folder to read only. It cannot be given the original: that file is closed to other users, lies beside the broker's session, and is replaced at each save, so a mounted file would stay the old one. Without the copy, or with a damaged one, both the job and the live capture go on; `status` says what has come from the dashboard. A change made to the file by hand reaches the job only with the next save or start, so use the dashboard.
 - **MCX** trades on some of NSE's holidays, often in the evening alone. The job takes every weekday for a day of MCX; one without candles gives no file.
@@ -109,7 +117,7 @@ Two things stay in `_state/dhan/` for good, both small: Dhan's public list of ea
 
 By the job's own dry run on that list, everything a day file waits for is asked by about 21:15. Row 8 fills the time around MCX, and the weekend.
 
-- **The day's share is kept for its evening.** After midnight row 8 stops at 20,000 requests on a trading day: a monthly expiry needs about 55,000 that same evening.
+- **The day's share is kept for its evening.** Before 16:00 of a trading day row 8 stops at 20,000 requests: a monthly expiry needs about 55,000 that same evening. Of these the night leaves 4,300 for the 28 minutes after the token, so that these are never empty while something is left to ask.
 - **A long night plans afresh at 23:56,** so that MCX's expiring contracts come before the rest of row 8.
 
 - **One request covers 90 days,** so a contract in row 8 is asked about once a week. It is asked each evening once it expires within seven days.
@@ -134,7 +142,7 @@ By the job's own dry run on that list, everything a day file waits for is asked 
 
 It also says how many of the contracts that expire within a week are not held to the last session. **That number should be 0 each evening:** then a missed night costs one day of a contract and not its whole life.
 
-**The weekend** asks from Friday 16:00 to Monday 08:55 without a break but for the token, up to 80,000 requests on each of the two days. That is 160,000, so even a week in which nothing was asked fits, by a little. When Dhan refuses for pace, the job goes on at two thirds of the pace, once for the refusals of one hour: a full hour stays full for some minutes and refuses each try. After refusals in two different hours a day's share still fits into a day.
+**The weekend** asks from Friday 16:00 to Monday 06:00 without a break but for the token, up to 80,000 requests on each of the two days. That is 160,000, so even a week in which nothing was asked fits, by a little. When Dhan refuses for pace, the job goes on at two thirds of the pace, once for the refusals of one hour: a full hour stays full for some minutes and refuses each try. After refusals in two different hours a day's share still fits into a day.
 
 **What a weekend cannot repair:** a contract that expired in the week. Dhan serves it no longer, and `rollingoption` gives only the strikes near the money, of NSE's and BSE's options alone. NIFTY's weekly expiry is a Tuesday and SENSEX's a Thursday. That is why what expires today comes first each evening, and what expires within a week comes first in row 8.
 
@@ -328,6 +336,31 @@ By that session's report the day's high, low and last price are equal on every d
 **One more proof is due before 4 January:** December's futures expire on Tuesday 29 December. FYERS gives them whole after that, and the job keeps Dhan's answers for as long as `DHAN_CANDLES_FROM` is empty. Compare the two before that date is set: afterwards the job removes each answer whose day is in the files.
 
 **The dates.** The first expiry FYERS can no longer give is NIFTY's on **Tuesday 5 January**, so the job has to be on by Monday the 4th. The aim is earlier: the trial between 25 and 27 December, while the market is closed, and the job from Monday the 28th, so that the monthly expiries of the 29th (NSE) and the 31st (BSE) are held from both sides and can be compared.
+
+### The nightly comparison with FYERS
+
+Asked for by the operator on 25 December, so that the days from Monday 28 December to Friday 1 January, which both sources have, say whether the change-over is safe. FYERS stays the only writer of the day files in that time.
+
+**Each night the job's own writers make that day's files in a folder of their own,** `_trial/dhan-nightly/1MIN/`, from the answers it keeps anyway: the same seven kinds of files as from the handover on. Dhan is asked nothing for it. So it is a rehearsal of the writing as well as a comparison.
+
+| Look | When | What FYERS has by then |
+| --- | --- | --- |
+| 1 | 22:00 that evening | indices, cash, some stocks |
+| 2 | 01:00 | most stock options. MCX's day is over at Dhan |
+| 3 | 07:00, in the pause before the token | the whole day on an ordinary night |
+| 4 | 20:30 | what expired that day comes with FYERS' next round |
+| 5 | 07:00 on the second morning, only if something was not finished | the rest |
+
+- **What is not finished is named and left out,** on either side. A group of FYERS counts as finished when its chain, its futures' file and its wide file are there and the wide one lacks nothing the others have; for MCX, when its options are in it. A contract Dhan was not asked for yet is no difference either.
+- **For each group** (NIFTY, SENSEX, India VIX, the other indices, commodities, F&O stocks, cash): the share of closes and of all four prices that are the same; the typical and the worst gap of the close in rupees and in per cent, with contract and minute; the day's high, low and last price; volume and open interest; what one side alone has, minutes without a trade apart.
+- **Contracts are compared over the whole day, to 15:44,** for both sources give them. Prices of shares and indices are compared to 15:29; what FYERS has from 15:30 to 15:39 is counted apart, with how far it moves the day's last price.
+- **An expiry evening gets its own answer:** how many contracts expired, how many of them Dhan answered to their last day, and which not. That is known the same night, although FYERS brings what expired only with its next round.
+- **"In the way of 4 January"** gathers all days: contracts or minutes Dhan lacks, closes or last prices far apart, a share, an index or a future that is off all day, files not written, torn or not alike, the expiry evenings, and the two points that are the operator's to decide.
+- **"Far apart"** means more than 0.25% and 10 paise for prices and futures, more than 5% and one rupee for options. More than one close in a hundred, or one last price of the day in a hundred, stands in the way; so does a contract with 30 minutes of trade that Dhan has nothing of, and more than one minute with a trade in a thousand that is missing. These limits (`nightly/against.py`, `nightly/standing.py`) are the builder's proposal, not a decision; each line says the number itself.
+- **It runs beside the job in a process of its own,** which gives way for the processor and is the first to go when memory runs short. It opens the job's store in SQLite's read-only mode and takes no lock of it. A look that fails is tried three times and then left to the next; one that hangs is ended after an hour, or when the market's hours begin.
+- **Kept:** `_trial/dhan-nightly/reports/<day>.md`, the report; `days/<day>.json`, its numbers; `1MIN/`, about 40 MB a day. The command `nightly --show` prints the last report, `nightly --day <day>` makes a look by hand.
+- **It ends by itself:** no day from `DHAN_CANDLES_FROM` on is compared. **Set that date only after the last look,** on Sunday 3 January after 07:00: from the first run with it on, the job removes answers whose days are in FYERS' files, and a look that comes later would find them missing.
+- **What it cannot say:** expiries that no day file waits for are asked once a week, so on most evenings they are "not asked of Dhan yet" and not compared.
 
 ## 7. Tasks, in build order
 

@@ -119,6 +119,9 @@ class CandleSettings(BaseSettings):
     @cached_property
     def sessions(self) -> Sessions:
         """One for the whole job, so that what is entered on the dashboard is read once."""
+        return self.new_sessions()
+
+    def new_sessions(self) -> Sessions:
         entered = self.market_calendar_file
         return Sessions(
             frozenset(self.market_holidays),

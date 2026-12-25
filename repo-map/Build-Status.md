@@ -43,7 +43,7 @@ related: ["[[build-guide]]", "[[Code-Map]]", "[[progress-log]]"]
 | Live capture bootstrap (`md-capture` + `/api/capture`) | ✅ | validated session→instruments→chains+board→ticker→1 Hz engine, broadcasting |
 | Live end-to-end against real Kite creds | ✅ | checked against the 2026-08-07 session → [[live-data-pipeline]] |
 | Docker-compose (backend + frontend) | ✅ | `compose.yaml`, `release_manager/stacks/data_downloader/` |
-| Nightly 1-minute candles from Dhan | ⏳ | built, waits for its trial → [[dhan-candles-plan]] |
+| Nightly 1-minute candles from Dhan | ✅ | runs since 25 December 2026; writes day files once `DHAN_CANDLES_FROM` is set → [[dhan-candles-plan]] |
 
 ## Definition-of-Done gates (met)
 

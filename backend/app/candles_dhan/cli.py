@@ -5,6 +5,7 @@ plan      the dry run: what the next session would ask; no account, nothing aske
 trial     a small or whole night into a folder of its own, compared with FYERS
 compare   a trial day against FYERS' files of the same day
 futures   whose candles the trial's live futures hold before the last expiry
+nightly   a night's files beside FYERS', compared; the job starts it by itself
 status    the last run in a few lines, and whether the week is complete
 """
 
@@ -37,6 +38,9 @@ from app.candles_dhan.fetch import fetch_list
 from app.candles_dhan.files import read_json
 from app.candles_dhan.instruments import INDEX, Instrument, ListError
 from app.candles_dhan.ist import IST, days_between, ist_day, ist_time
+from app.candles_dhan.nightly import looks
+from app.candles_dhan.nightly.standing import standing
+from app.candles_dhan.nightly.watch import Watch, step_back
 from app.candles_dhan.order import Phase, Work
 from app.candles_dhan.pace import Pace
 from app.candles_dhan.progress import Progress, State
@@ -95,6 +99,11 @@ class Tools:
     say: Callable[[str], None] = logger.info
     stopping: Callable[[], bool] | None = None
     stop: threading.Event = field(default_factory=threading.Event)
+    # What starts the nightly comparison beside the job, and what makes it give way.
+    watch: Callable[[CandleSettings, Tools], Watch] = field(
+        default_factory=lambda: _watch_the_nights
+    )
+    step_back: Callable[[], None] = step_back
 
     def wait(self, seconds: float) -> None:
         (self.sleep or self.stop.wait)(seconds)
@@ -148,6 +157,12 @@ def _parser() -> argparse.ArgumentParser:
     futures.add_argument("--into", type=Path, help="the trial's folder")
     futures.set_defaults(command=_futures)
 
+    nightly = commands.add_parser("nightly", help="a night's files against FYERS'")
+    nightly.add_argument("--day", type=date.fromisoformat, help="default: the last session")
+    nightly.add_argument("--into", type=Path, help=f"default: {looks.FOLDER} in the candle folder")
+    nightly.add_argument("--show", action="store_true", help="the last report; nothing is read")
+    nightly.set_defaults(command=_nightly)
+
     status = commands.add_parser("status", help="the last run in a few lines")
     status.set_defaults(command=_status)
     return parser
@@ -181,6 +196,7 @@ def _serve(options, settings: CandleSettings, tools: Tools) -> int:
         progress.week = week
         run = _run(settings, tools, store, builder, request, progress=progress)
         previous = [signal.signal(name, lambda *_: _stop(tools, run)) for name in signal_names]
+        watch = tools.watch(settings, tools)
         service = Service(
             run,
             run.keeper,
@@ -193,9 +209,11 @@ def _serve(options, settings: CandleSettings, tools: Tools) -> int:
             sleep=tools.wait,
             say=tools.say,
         )
+        watch.begin()
         try:
             service.forever(tools.is_stopping)
         finally:
+            watch.end()
             for name, handler in zip(signal_names, previous, strict=True):
                 signal.signal(name, handler)
     return OK
@@ -285,6 +303,47 @@ def _futures(options, settings: CandleSettings, tools: Tools) -> int:
     return OK
 
 
+def _nightly(options, settings: CandleSettings, tools: Tools) -> int:
+    root = settings.dhan_candles_path
+    into = (options.into or root / looks.FOLDER).resolve()
+    if into == root.resolve():
+        raise Refused("the comparison needs a folder of its own, not the one StrategySpace reads")
+    if options.show:
+        return _show(options, into, tools)
+    now = ist_time(tools.clock())
+    day = options.day or settings.sessions.last_closed(now)
+    if day > settings.sessions.last_closed(now):
+        raise Refused(f"{day} is not over yet")
+    if settings.dhan_candles_from is not None and day >= settings.dhan_candles_from:
+        raise Refused(f"{day} is the job's own to write, and FYERS has no file to compare with")
+    tools.step_back()
+    try:
+        kept = looks.look_at(root, into, day, settings.sessions, clock=tools.clock, say=tools.say)
+    except looks.LookBusy as exc:
+        raise Refused(str(exc)) from exc
+    tools.say(_in_short(into, kept))
+    return OK
+
+
+def _show(options, into: Path, tools: Tools) -> int:
+    days = looks.all_days(into)
+    day = options.day or (looks.day_of(days[-1]) if days else None)
+    path = looks.report_path(into, day) if day else None
+    if path is None or not path.is_file():
+        raise Refused(f"no night has been compared yet in {into}")
+    tools.say(path.read_text())
+    return OK
+
+
+def _in_short(into: Path, kept: dict) -> str:
+    day = looks.day_of(kept)
+    points = len(standing(looks.all_days(into)))
+    return (
+        f"Compared with FYERS: {day}, look {kept['look']}, {points} points in the way of the "
+        f"handover. The report: {looks.report_path(into, day)}"
+    )
+
+
 def _status(options, settings: CandleSettings, tools: Tools) -> int:
     kept = read_json(settings.dhan_candles_path / LAST_RUN)
     if kept is None:
@@ -294,6 +353,9 @@ def _status(options, settings: CandleSettings, tools: Tools) -> int:
         tools.say(_weeks(settings, tools, kept.get("waiting", [])))
     if settings.token_request() is None:
         tools.say(f"{', '.join(ACCOUNT_NAMES)} are not set.")
+    into = settings.dhan_candles_path / looks.FOLDER
+    if days := looks.all_days(into):
+        tools.say(_in_short(into, days[-1]))
     if settings.dhan_candles_from is None:
         tools.say("DHAN_CANDLES_FROM is not set: answers are kept and no day file is written.")
     else:
@@ -397,6 +459,19 @@ def _narrowed(work: Work) -> Work | None:
         return None
     items = tuple(item for item in work.items if _is_in_trial(item))
     return replace(work, items=items) if items else None
+
+
+def _watch_the_nights(settings: CandleSettings, tools: Tools) -> Watch:
+    root = settings.dhan_candles_path
+    return Watch(
+        root,
+        root / looks.FOLDER,
+        # Its own, for the job's are read in another thread.
+        settings.new_sessions(),
+        until=settings.dhan_candles_from,
+        clock=tools.clock,
+        say=tools.say,
+    )
 
 
 def _check_folder(root: Path) -> None:

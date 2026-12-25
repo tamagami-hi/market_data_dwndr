@@ -22,7 +22,7 @@ related: ["[[implementation-plan]]", "[[decisions-and-open-questions]]", "[[bin-
    The indices' own spot + 3 futures go the same way into one index-F&O file per day.
 3. **Historical download** — a library for Kite's OHLC + OI candles in the same `.bin`
    format, not wired to anything yet. Nightly 1-minute candles come from Dhan, by a job of
-   their own that is built and waits for its trial ([[dhan-candles-plan]]).
+   their own that is live since 25 December 2026 ([[dhan-candles-plan]]).
 
 Everything stored is **raw API data in native integer form** (prices as paise). All
 engineered/derived values (Greeks, IV, net-change, change-in-OI, calendar spreads,
