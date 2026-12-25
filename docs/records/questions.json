@@ -1,7 +1,18 @@
 {
   "schema": 1,
-  "nextRow": 5,
+  "nextRow": 6,
   "open": [
+    {
+      "row": 5,
+      "group": "40-historical",
+      "question": "You said \"for the future expiries, after they have expired, only then fetch the data, fetch the prices from the broker\" and \"when the broker says they are going to be available, only after that those future expiries to be filled\". With Dhan it is the other way round: it gives a future's own prices while the contract lives, and by its pages not after it has expired. Shall the job go on asking while the contract lives?",
+      "meanwhile": "The job asks every evening while the contract lives and keeps the answers. A day goes into the files only once Dhan has really given it. No rule waits for the expiry.",
+      "asked": "2026-12-25T09:35:00.427Z",
+      "by": "Claude Opus 5.6",
+      "track": "main"
+    }
+  ],
+  "answered": [
     {
       "row": 1,
       "group": "40-historical",
@@ -9,7 +20,15 @@
       "meanwhile": "It reads MARKET_HOLIDAYS from the .env, and a new optional MARKET_SPECIAL_SESSIONS for weekends on which the exchange trades. A holiday missing there costs only time: the job keeps quiet that day. A special weekend missing there means it would download during that session.",
       "asked": "2026-12-24T21:05:23.377Z",
       "by": "claude-opus-5-6 (Dhan candles)",
-      "track": "dhan-candles"
+      "track": "dhan-candles",
+      "answeredAt": "2026-12-25T05:07:22.598Z",
+      "decision": "DEC-7",
+      "said": "All as recommended",
+      "via": {
+        "session": "0a4ed390-bb47-4878-8ce2-9754217fd123",
+        "track": "main",
+        "agent": "claude-opus-5-6 (Dhan candles)"
+      }
     },
     {
       "row": 2,
@@ -18,7 +37,15 @@
       "meanwhile": "DHAN_CANDLES_FROM stays empty: the job asks and keeps every answer, writes no day file and removes nothing.",
       "asked": "2026-12-24T21:05:23.738Z",
       "by": "claude-opus-5-6 (Dhan candles)",
-      "track": "dhan-candles"
+      "track": "dhan-candles",
+      "answeredAt": "2026-12-25T05:07:22.999Z",
+      "decision": "DEC-8",
+      "said": "All as recommended",
+      "via": {
+        "session": "0a4ed390-bb47-4878-8ce2-9754217fd123",
+        "track": "main",
+        "agent": "claude-opus-5-6 (Dhan candles)"
+      }
     },
     {
       "row": 3,
@@ -27,7 +54,15 @@
       "meanwhile": "Nothing is removed.",
       "asked": "2026-12-24T21:24:26.355Z",
       "by": "claude-opus-5-6 (Dhan candles)",
-      "track": "dhan-candles"
+      "track": "dhan-candles",
+      "answeredAt": "2026-12-25T05:07:23.369Z",
+      "decision": "DEC-9",
+      "said": "All as recommended",
+      "via": {
+        "session": "0a4ed390-bb47-4878-8ce2-9754217fd123",
+        "track": "main",
+        "agent": "claude-opus-5-6 (Dhan candles)"
+      }
     },
     {
       "row": 4,
@@ -36,8 +71,14 @@
       "meanwhile": "Dhan's answers for those days are kept and named in the report, and no file of FYERS is touched.",
       "asked": "2026-12-24T21:57:35.076Z",
       "by": "claude-opus-5-6 (Dhan candles)",
-      "track": "dhan-candles"
+      "track": "dhan-candles",
+      "answeredAt": "2026-12-25T09:35:05.668Z",
+      "decision": "DEC-10",
+      "via": {
+        "session": "79518b45-5f49-40cd-a0a7-94dd9ed9231f",
+        "track": "main",
+        "agent": "Claude Opus 5.6"
+      }
     }
-  ],
-  "answered": []
+  ]
 }

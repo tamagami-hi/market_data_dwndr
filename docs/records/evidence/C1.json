@@ -382,6 +382,64 @@
       },
       "label": "integration",
       "scope": "a whole night in throwaway containers on the laptop, with four earlier real days"
+    },
+    {
+      "id": "b6d9d92a-77ab-43cc-9c31-34eb224886e5",
+      "task": "12 the dashboard's days",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "kind": "green",
+      "command": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "tests"
+      ],
+      "cwd": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/worktrees/dhan-candles/backend",
+      "started": "2026-12-25T14:01:56+05:30",
+      "seconds": 71,
+      "exit": 0,
+      "log": {
+        "path": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/worktrees/dhan-candles/.temp/dhan-candles/evidence/checks-7c15709/summary.txt",
+        "sha256": "1175020bde1ccad7813705b3442dc898955d9521ad2fa22e7f75b24a25004966",
+        "bytes": 558
+      },
+      "summary": {
+        "passed": 1550,
+        "failed": 0,
+        "release_tests_passed": 94
+      },
+      "note": "The whole backend suite at 7c15709 in four parts side by side, and the release tests; tasks 13, 14 and H1:5 are in the same commit range. The frontend is unchanged and was not run."
+    },
+    {
+      "id": "0492a593-9c41-42a0-b86a-5b278856fa6b",
+      "task": "14 the hour's limit",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "kind": "green",
+      "command": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "tests"
+      ],
+      "cwd": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/worktrees/dhan-candles/backend",
+      "started": "2026-12-25T14:05:30+05:30",
+      "seconds": 105,
+      "exit": 0,
+      "log": {
+        "path": "/home/nethunter07/PROJECTS/market_data_dwndr/.temp/worktrees/dhan-candles/.temp/dhan-candles/evidence/checks-final-6c2e8dc/summary.txt",
+        "sha256": "36708484214b89cdc545386a05f1085ff4c179d7ba5d1dbe2721718df78bb5b1",
+        "bytes": 189
+      },
+      "summary": {
+        "passed": 1550,
+        "failed": 0,
+        "release_tests_passed": 94
+      },
+      "note": "The whole backend suite at 6c2e8dc, the last commit of the version, in four parts side by side, and the release tests. The frontend is unchanged and was not run."
     }
   ]
 }

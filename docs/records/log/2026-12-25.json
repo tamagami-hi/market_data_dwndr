@@ -210,6 +210,452 @@
       "track": "main",
       "agent": "claude-opus-5-6 (Dhan candles)",
       "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T05:06:58.029Z",
+      "session": "0a4ed390-bb47-4878-8ce2-9754217fd123",
+      "track": "main",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "verb": "session_open"
+    },
+    {
+      "at": "2026-12-25T05:07:12.917Z",
+      "session": "0a4ed390-bb47-4878-8ce2-9754217fd123",
+      "track": "main",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "verb": "release_mark"
+    },
+    {
+      "at": "2026-12-25T05:07:13.334Z",
+      "session": "0a4ed390-bb47-4878-8ce2-9754217fd123",
+      "track": "main",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "verb": "task_other"
+    },
+    {
+      "at": "2026-12-25T05:07:13.710Z",
+      "session": "0a4ed390-bb47-4878-8ce2-9754217fd123",
+      "track": "main",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "verb": "decision_add",
+      "target": "40-historical / DEC-7"
+    },
+    {
+      "at": "2026-12-25T05:07:14.132Z",
+      "session": "0a4ed390-bb47-4878-8ce2-9754217fd123",
+      "track": "main",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "verb": "decision_add",
+      "target": "40-historical / DEC-8"
+    },
+    {
+      "at": "2026-12-25T05:07:14.582Z",
+      "session": "0a4ed390-bb47-4878-8ce2-9754217fd123",
+      "track": "main",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "verb": "decision_add",
+      "target": "90-decisions / DEC-9"
+    },
+    {
+      "at": "2026-12-25T05:07:22.611Z",
+      "session": "0a4ed390-bb47-4878-8ce2-9754217fd123",
+      "track": "main",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "verb": "question_answer",
+      "target": "Q-1: DEC-7"
+    },
+    {
+      "at": "2026-12-25T05:07:23.018Z",
+      "session": "0a4ed390-bb47-4878-8ce2-9754217fd123",
+      "track": "main",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "verb": "question_answer",
+      "target": "Q-2: DEC-8"
+    },
+    {
+      "at": "2026-12-25T05:07:23.376Z",
+      "session": "0a4ed390-bb47-4878-8ce2-9754217fd123",
+      "track": "main",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "verb": "question_answer",
+      "target": "Q-3: DEC-9"
+    },
+    {
+      "at": "2026-12-25T05:07:23.722Z",
+      "session": "0a4ed390-bb47-4878-8ce2-9754217fd123",
+      "track": "main",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T06:59:24.162Z",
+      "session": "a8e07ec6-7966-456e-a8f3-edae36dad098",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "session_open"
+    },
+    {
+      "at": "2026-12-25T07:00:39.945Z",
+      "session": "a8e07ec6-7966-456e-a8f3-edae36dad098",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "evidence_manual",
+      "target": "C1 / 10 the trial"
+    },
+    {
+      "at": "2026-12-25T07:00:40.338Z",
+      "session": "a8e07ec6-7966-456e-a8f3-edae36dad098",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "handoff_write"
+    },
+    {
+      "at": "2026-12-25T07:00:47.486Z",
+      "session": "a8e07ec6-7966-456e-a8f3-edae36dad098",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T08:13:18.963Z",
+      "session": "5d8f0b1f-ad61-4aba-b09f-671d9b1e011e",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "session_open"
+    },
+    {
+      "at": "2026-12-25T08:15:44.062Z",
+      "session": "5d8f0b1f-ad61-4aba-b09f-671d9b1e011e",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "task_plan",
+      "target": "C1"
+    },
+    {
+      "at": "2026-12-25T08:15:44.433Z",
+      "session": "5d8f0b1f-ad61-4aba-b09f-671d9b1e011e",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "task_plan",
+      "target": "H1"
+    },
+    {
+      "at": "2026-12-25T08:15:52.836Z",
+      "session": "5d8f0b1f-ad61-4aba-b09f-671d9b1e011e",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "task_claim",
+      "target": "C1 / 12 the dashboard's days"
+    },
+    {
+      "at": "2026-12-25T08:20:15.195Z",
+      "session": "5d8f0b1f-ad61-4aba-b09f-671d9b1e011e",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "task_release",
+      "target": "C1 / 12 the dashboard's days"
+    },
+    {
+      "at": "2026-12-25T08:20:22.072Z",
+      "session": "5d8f0b1f-ad61-4aba-b09f-671d9b1e011e",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "task_claim",
+      "target": "C1 / 13 the futures rule"
+    },
+    {
+      "at": "2026-12-25T08:30:16.629Z",
+      "session": "5d8f0b1f-ad61-4aba-b09f-671d9b1e011e",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "task_plan",
+      "target": "C1"
+    },
+    {
+      "at": "2026-12-25T08:32:05.566Z",
+      "session": "5d8f0b1f-ad61-4aba-b09f-671d9b1e011e",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "task_release",
+      "target": "C1 / 13 the futures rule"
+    },
+    {
+      "at": "2026-12-25T08:33:22.783Z",
+      "session": "5d8f0b1f-ad61-4aba-b09f-671d9b1e011e",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "evidence_record",
+      "target": "C1 / 12 the dashboard's days, green"
+    },
+    {
+      "at": "2026-12-25T08:33:23.200Z",
+      "session": "5d8f0b1f-ad61-4aba-b09f-671d9b1e011e",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "evidence_manual",
+      "target": "C1 / 12 the dashboard's days"
+    },
+    {
+      "at": "2026-12-25T08:33:39.496Z",
+      "session": "07575983-fe6a-4072-bf9f-036c82e66509",
+      "track": "main",
+      "agent": "Claude Opus 5.6",
+      "verb": "session_open"
+    },
+    {
+      "at": "2026-12-25T08:33:44.175Z",
+      "session": "07575983-fe6a-4072-bf9f-036c82e66509",
+      "track": "main",
+      "agent": "Claude Opus 5.6",
+      "verb": "decision_status",
+      "target": "40-historical / DEC-7: partly built"
+    },
+    {
+      "at": "2026-12-25T08:33:44.589Z",
+      "session": "07575983-fe6a-4072-bf9f-036c82e66509",
+      "track": "main",
+      "agent": "Claude Opus 5.6",
+      "verb": "decision_status",
+      "target": "90-decisions / DEC-9: partly built"
+    },
+    {
+      "at": "2026-12-25T08:33:45.027Z",
+      "session": "07575983-fe6a-4072-bf9f-036c82e66509",
+      "track": "main",
+      "agent": "Claude Opus 5.6",
+      "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T08:34:14.143Z",
+      "session": "5d8f0b1f-ad61-4aba-b09f-671d9b1e011e",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "handoff_write"
+    },
+    {
+      "at": "2026-12-25T08:37:27.029Z",
+      "session": "5d8f0b1f-ad61-4aba-b09f-671d9b1e011e",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "evidence_record",
+      "target": "C1 / 14 the hour's limit, green"
+    },
+    {
+      "at": "2026-12-25T08:37:27.478Z",
+      "session": "5d8f0b1f-ad61-4aba-b09f-671d9b1e011e",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "review_record",
+      "target": "C1 / 12 the dashboard's days"
+    },
+    {
+      "at": "2026-12-25T08:37:27.921Z",
+      "session": "5d8f0b1f-ad61-4aba-b09f-671d9b1e011e",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "review_record",
+      "target": "C1 / 14 the hour's limit"
+    },
+    {
+      "at": "2026-12-25T08:37:43.541Z",
+      "session": "5d8f0b1f-ad61-4aba-b09f-671d9b1e011e",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "review_record",
+      "target": "C1 / 12 the dashboard's days"
+    },
+    {
+      "at": "2026-12-25T08:37:43.990Z",
+      "session": "5d8f0b1f-ad61-4aba-b09f-671d9b1e011e",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "review_record",
+      "target": "C1 / 13 the futures rule"
+    },
+    {
+      "at": "2026-12-25T08:37:44.538Z",
+      "session": "5d8f0b1f-ad61-4aba-b09f-671d9b1e011e",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "review_record",
+      "target": "H1 / 5 the removals"
+    },
+    {
+      "at": "2026-12-25T08:37:44.992Z",
+      "session": "5d8f0b1f-ad61-4aba-b09f-671d9b1e011e",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "handoff_write"
+    },
+    {
+      "at": "2026-12-25T08:37:45.428Z",
+      "session": "5d8f0b1f-ad61-4aba-b09f-671d9b1e011e",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T08:45:07.122Z",
+      "session": "9d612ff5-e460-433e-aca8-2d7937c3742a",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "session_open"
+    },
+    {
+      "at": "2026-12-25T08:45:35.845Z",
+      "session": "9d612ff5-e460-433e-aca8-2d7937c3742a",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "task_plan",
+      "target": "C1"
+    },
+    {
+      "at": "2026-12-25T09:09:27.382Z",
+      "session": "9d612ff5-e460-433e-aca8-2d7937c3742a",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "task_plan",
+      "target": "C1"
+    },
+    {
+      "at": "2026-12-25T09:30:58.953Z",
+      "session": "9d612ff5-e460-433e-aca8-2d7937c3742a",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "review_record",
+      "target": "C1 / 15 the futures' missing days"
+    },
+    {
+      "at": "2026-12-25T09:30:59.408Z",
+      "session": "9d612ff5-e460-433e-aca8-2d7937c3742a",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "review_record",
+      "target": "C1 / 16 the progress page"
+    },
+    {
+      "at": "2026-12-25T09:31:10.619Z",
+      "session": "9d612ff5-e460-433e-aca8-2d7937c3742a",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "review_record",
+      "target": "C1 / 15 the futures' missing days"
+    },
+    {
+      "at": "2026-12-25T09:31:11.423Z",
+      "session": "9d612ff5-e460-433e-aca8-2d7937c3742a",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "land_start"
+    },
+    {
+      "at": "2026-12-25T09:34:44.230Z",
+      "session": "commits",
+      "track": "main",
+      "agent": "tally",
+      "verb": "task_land",
+      "target": "C1 / 10 the trial, d4e5128"
+    },
+    {
+      "at": "2026-12-25T09:34:44.230Z",
+      "session": "commits",
+      "track": "main",
+      "agent": "tally",
+      "verb": "task_land",
+      "target": "C1 / 12 the dashboard's days, 65977e1 8d43aff"
+    },
+    {
+      "at": "2026-12-25T09:34:44.230Z",
+      "session": "commits",
+      "track": "main",
+      "agent": "tally",
+      "verb": "task_land",
+      "target": "H1 / 5 the removals, f56a9ae"
+    },
+    {
+      "at": "2026-12-25T09:34:44.230Z",
+      "session": "commits",
+      "track": "main",
+      "agent": "tally",
+      "verb": "task_land",
+      "target": "C1 / 13 the futures rule, a5e5704"
+    },
+    {
+      "at": "2026-12-25T09:34:44.230Z",
+      "session": "commits",
+      "track": "main",
+      "agent": "tally",
+      "verb": "task_land",
+      "target": "C1 / 14 the hour's limit, ba123bf 3ed9121"
+    },
+    {
+      "at": "2026-12-25T09:34:44.230Z",
+      "session": "commits",
+      "track": "main",
+      "agent": "tally",
+      "verb": "task_land",
+      "target": "C1 / 15 the futures' missing days, 7c071e0"
+    },
+    {
+      "at": "2026-12-25T09:34:44.230Z",
+      "session": "commits",
+      "track": "main",
+      "agent": "tally",
+      "verb": "task_land",
+      "target": "C1 / 16 the progress page, 250133f a3233f1 315fb44"
+    },
+    {
+      "at": "2026-12-25T09:34:48.795Z",
+      "session": "9d612ff5-e460-433e-aca8-2d7937c3742a",
+      "track": "dhan-candles",
+      "agent": "Claude Opus 5.6",
+      "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T09:34:49.782Z",
+      "session": "79518b45-5f49-40cd-a0a7-94dd9ed9231f",
+      "track": "main",
+      "agent": "Claude Opus 5.6",
+      "verb": "session_open"
+    },
+    {
+      "at": "2026-12-25T09:35:00.066Z",
+      "session": "79518b45-5f49-40cd-a0a7-94dd9ed9231f",
+      "track": "main",
+      "agent": "Claude Opus 5.6",
+      "verb": "decision_add",
+      "target": "40-historical / DEC-10"
+    },
+    {
+      "at": "2026-12-25T09:35:00.437Z",
+      "session": "79518b45-5f49-40cd-a0a7-94dd9ed9231f",
+      "track": "main",
+      "agent": "Claude Opus 5.6",
+      "verb": "question_add"
+    },
+    {
+      "at": "2026-12-25T09:35:00.800Z",
+      "session": "79518b45-5f49-40cd-a0a7-94dd9ed9231f",
+      "track": "main",
+      "agent": "Claude Opus 5.6",
+      "verb": "decision_status",
+      "target": "40-historical / DEC-7: built"
+    },
+    {
+      "at": "2026-12-25T09:35:01.219Z",
+      "session": "79518b45-5f49-40cd-a0a7-94dd9ed9231f",
+      "track": "main",
+      "agent": "Claude Opus 5.6",
+      "verb": "decision_status",
+      "target": "90-decisions / DEC-9: partly built"
+    },
+    {
+      "at": "2026-12-25T09:35:05.678Z",
+      "session": "79518b45-5f49-40cd-a0a7-94dd9ed9231f",
+      "track": "main",
+      "agent": "Claude Opus 5.6",
+      "verb": "question_answer",
+      "target": "Q-4: DEC-10"
     }
   ]
 }

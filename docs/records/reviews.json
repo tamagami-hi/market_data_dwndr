@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "nextId": 4,
+  "nextId": 12,
   "reviews": [
     {
       "id": "review-1",
@@ -62,6 +62,166 @@
         "agent": "claude-opus-5-6 (Dhan candles)"
       },
       "at": "2026-12-24T22:05:56.804Z"
+    },
+    {
+      "id": "review-4",
+      "milestone": "C1",
+      "task": "12 the dashboard's days",
+      "track": "dhan-candles",
+      "commit": "dbcc72f",
+      "reviewer": "ecc:python-reviewer, a separate agent",
+      "verdict": "fix",
+      "blocking": 1,
+      "findings": {
+        "high": 1,
+        "medium": 3,
+        "low": 2
+      },
+      "summary": "Nothing touches live capture in realistic use. Blocking: one bad entry in the calendar file froze the job's copy while live capture used the good entries. Also: the folder could be made by Docker for root, a hopelessly nested file could keep the session service from starting, missing tests for late sessions, thin evidence behind a futures verdict.",
+      "by": {
+        "track": "dhan-candles",
+        "agent": "Claude Opus 5.6"
+      },
+      "at": "2026-12-25T08:37:27.440Z"
+    },
+    {
+      "id": "review-5",
+      "milestone": "C1",
+      "task": "14 the hour's limit",
+      "track": "dhan-candles",
+      "commit": "6ae4985",
+      "reviewer": "ecc:python-reviewer, a separate agent",
+      "verdict": "land",
+      "blocking": 0,
+      "findings": {
+        "low": 2
+      },
+      "summary": "No sequence of refusals, warnings, midnights and restarts leaves the pace too fast or slow for good. The simulation's halt was half an hour off, and the report did not say that a monthly expiry does not fit beside another program on the account; both corrected in 6c2e8dc, which the reviewer has not read.",
+      "by": {
+        "track": "dhan-candles",
+        "agent": "Claude Opus 5.6"
+      },
+      "at": "2026-12-25T08:37:27.873Z"
+    },
+    {
+      "id": "review-6",
+      "milestone": "C1",
+      "task": "12 the dashboard's days",
+      "track": "dhan-candles",
+      "commit": "7c15709",
+      "reviewer": "ecc:python-reviewer, a separate agent",
+      "verdict": "land",
+      "blocking": 0,
+      "findings": {
+        "medium": 1,
+        "low": 3
+      },
+      "summary": "The blocking finding is closed, checked by running. The medium one, two untested changes in due.py and dry.py that made no difference, was settled in 6c2e8dc by taking them back. Left as it is: a file edited by hand in which every entry is bad keeps the last good copy.",
+      "follows": "review-4",
+      "by": {
+        "track": "dhan-candles",
+        "agent": "Claude Opus 5.6"
+      },
+      "at": "2026-12-25T08:37:43.499Z"
+    },
+    {
+      "id": "review-7",
+      "milestone": "C1",
+      "task": "13 the futures rule",
+      "track": "dhan-candles",
+      "commit": "7c15709",
+      "reviewer": "ecc:python-reviewer, a separate agent",
+      "verdict": "land",
+      "blocking": 0,
+      "findings": {
+        "low": 1
+      },
+      "summary": "The verdict now shows on how many days it rests. One sentence gave a reason that was not always true; reworded in 6c2e8dc.",
+      "by": {
+        "track": "dhan-candles",
+        "agent": "Claude Opus 5.6"
+      },
+      "at": "2026-12-25T08:37:43.936Z"
+    },
+    {
+      "id": "review-8",
+      "milestone": "H1",
+      "task": "5 the removals",
+      "track": "dhan-candles",
+      "commit": "37ce4ba",
+      "reviewer": "ecc:python-reviewer, a separate agent",
+      "verdict": "land",
+      "blocking": 0,
+      "summary": "Nothing live refers to anything that was removed.",
+      "by": {
+        "track": "dhan-candles",
+        "agent": "Claude Opus 5.6"
+      },
+      "at": "2026-12-25T08:37:44.441Z"
+    },
+    {
+      "id": "review-9",
+      "milestone": "C1",
+      "task": "15 the futures' missing days",
+      "track": "dhan-candles",
+      "commit": "8c82dce",
+      "reviewer": "ecc:python-reviewer, a separate agent",
+      "verdict": "fix",
+      "blocking": 5,
+      "findings": {
+        "critical": 1,
+        "high": 4,
+        "medium": 2,
+        "low": 4
+      },
+      "summary": "A day that came late and was not added the same evening was deleted and never asked again. One damaged file stopped all adding; a failing question further back halted the run; a fault in the asking stopped the evening; days that could still be added were set aside. No way was found to lose a value already in a file.",
+      "by": {
+        "track": "dhan-candles",
+        "agent": "Claude Opus 5.6"
+      },
+      "at": "2026-12-25T09:30:58.913Z"
+    },
+    {
+      "id": "review-10",
+      "milestone": "C1",
+      "task": "16 the progress page",
+      "track": "dhan-candles",
+      "commit": "66efb6c",
+      "reviewer": "ecc:code-reviewer, a separate agent",
+      "verdict": "land",
+      "blocking": 0,
+      "findings": {
+        "high": 2,
+        "medium": 5,
+        "low": 5
+      },
+      "summary": "Nothing can stop or slow live capture, the backend's start or the job, and nothing secret reaches the page. The page said all is well when something was left, and called a job without an account dead; both and the medium points are fixed in the next commit, which the reviewer has not read.",
+      "by": {
+        "track": "dhan-candles",
+        "agent": "Claude Opus 5.6"
+      },
+      "at": "2026-12-25T09:30:59.362Z"
+    },
+    {
+      "id": "review-11",
+      "milestone": "C1",
+      "task": "15 the futures' missing days",
+      "track": "dhan-candles",
+      "commit": "ac41328",
+      "reviewer": "ecc:code-reviewer, a separate agent",
+      "verdict": "land",
+      "blocking": 0,
+      "findings": {
+        "medium": 1,
+        "low": 1
+      },
+      "summary": "The fixes hold; no remaining way to lose a day was reproduced. Left: a day FYERS never writes would have waited for ever (now 45 days, in 852d9e6), and minutes that Dhan adds to a day already pinned are not looked at again (said in the code).",
+      "follows": "review-9",
+      "by": {
+        "track": "dhan-candles",
+        "agent": "Claude Opus 5.6"
+      },
+      "at": "2026-12-25T09:31:10.584Z"
     }
   ]
 }

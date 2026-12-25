@@ -265,12 +265,141 @@
         {
           "id": "10 the trial",
           "track": "dhan-candles",
-          "status": "planned",
+          "status": "landed",
+          "commit": "d4e5128",
           "also": [],
           "brief": "The operator's: one to three nights beside FYERS on the server, compared day by day, before the job runs alone.",
           "covers": [
             "trial"
-          ]
+          ],
+          "checked": "tip",
+          "landedAt": "2026-12-25T09:34:44.230Z"
+        },
+        {
+          "id": "12 the dashboard's days",
+          "track": "dhan-candles",
+          "status": "landed",
+          "commit": "65977e1",
+          "also": [
+            "8d43aff"
+          ],
+          "brief": "The job follows the holidays and special sessions entered on the dashboard: the backend keeps a readable copy of that one file in a folder of its own, which the job's container sees read-only.",
+          "paths": [
+            "backend/app/candles_dhan",
+            "backend/app/ops/market_overrides.py",
+            "backend/app/main.py",
+            "release_manager/stacks/data_downloader/docker-compose.yml"
+          ],
+          "covers": [
+            "job",
+            "container"
+          ],
+          "cites": [
+            "DEC-7"
+          ],
+          "checked": "tip",
+          "accept": [
+            "a holiday or special session entered on the dashboard changes the job's hours without an edit of the .env",
+            "the job's container sees that one file, read-only, and no other file of live capture",
+            "a missing or unreadable file stops neither the job nor live capture"
+          ],
+          "landedAt": "2026-12-25T09:34:44.230Z"
+        },
+        {
+          "id": "13 the futures rule",
+          "track": "dhan-candles",
+          "status": "landed",
+          "commit": "a5e5704",
+          "also": [],
+          "brief": "The verdict BY PLACE IN THE ROW must not rest on a thin contract matching by chance (GOLD February 2027 on 8 November 2026).",
+          "paths": [
+            "backend/app/candles_dhan/ranks.py"
+          ],
+          "covers": [
+            "commands"
+          ],
+          "checked": "tip",
+          "accept": [
+            "GOLD of 8 November 2026 is no longer called a copy",
+            "a real copy, thin or not, is still found"
+          ],
+          "landedAt": "2026-12-25T09:34:44.230Z"
+        },
+        {
+          "id": "14 the hour's limit",
+          "track": "dhan-candles",
+          "status": "landed",
+          "commit": "ba123bf",
+          "also": [
+            "3ed9121"
+          ],
+          "brief": "Dhan refused the job after about 9,340 requests in an hour on 25 December, and three refusals in three minutes left a third of the pace. Stay under the limit, and slow once for one hour's refusals.",
+          "paths": [
+            "backend/app/candles_dhan/pace.py"
+          ],
+          "covers": [
+            "job"
+          ],
+          "cites": [
+            "DEC-2"
+          ],
+          "checked": "tip",
+          "accept": [
+            "a simulated evening at 9,340 an hour is never refused and gets 55,000 requests through in seven hours"
+          ],
+          "landedAt": "2026-12-25T09:34:44.230Z"
+        },
+        {
+          "id": "15 the futures' missing days",
+          "track": "dhan-candles",
+          "status": "landed",
+          "commit": "7c071e0",
+          "also": [],
+          "brief": "Every night each live future is asked for the days its own candles lack, the answers are kept from now on, and from DHAN_CANDLES_FROM on they are added to the FUTURES and FNO day files. Open point, not built: the operator said to fetch a future only after its expiry (Q-5); Dhan does not serve an expired one.",
+          "paths": [
+            "backend/app/candles_dhan"
+          ],
+          "covers": [
+            "job"
+          ],
+          "checked": "tip",
+          "accept": [
+            "each night asks every live future for the days its own candles lack, until each is saved or named as not served",
+            "January 2027's futures are in hand for 28 October to 26 November 2026 before they expire on 25 January",
+            "no candle already in a day file changes, IV and the Greeks included",
+            "a day that looks like another contract's is not added, and is named",
+            "a list says which contract-days came from Dhan"
+          ],
+          "landedAt": "2026-12-25T09:34:44.230Z"
+        },
+        {
+          "id": "16 the progress page",
+          "track": "dhan-candles",
+          "status": "landed",
+          "commit": "250133f",
+          "also": [
+            "315fb44",
+            "a3233f1"
+          ],
+          "brief": "The operator, 25 December: 'i would like a page that actually give me the updates of what dhan downloader is downloading and its progress as well.' The job writes its live progress into a folder the backend made; the backend passes it on; a page of the dashboard shows it.",
+          "paths": [
+            "backend/app/candles_dhan/progress.py",
+            "backend/app/api/candles.py",
+            "frontend/app/candles",
+            "release_manager/stacks/data_downloader/docker-compose.yml"
+          ],
+          "covers": [
+            "job",
+            "container"
+          ],
+          "checked": "tip",
+          "accept": [
+            "the page says what is being downloaded now, how far the evening and the week are, and when it goes on if it waits",
+            "a job that stopped or never ran is said to be so, not shown as running",
+            "live capture's container gets no new mount, and nothing about the page can stop the job or live capture",
+            "it works on a phone"
+          ],
+          "landedAt": "2026-12-25T09:34:44.230Z"
         },
         {
           "id": "11 the close",
@@ -370,6 +499,29 @@
           "landedAt": "2026-12-25T04:51:38.389Z"
         },
         {
+          "id": "5 the removals",
+          "track": "dhan-candles",
+          "status": "landed",
+          "commit": "f56a9ae",
+          "also": [],
+          "brief": "The four items the operator approved are removed in a commit of their own, with every link to them; the old release folders on the laptop are only listed.",
+          "paths": [
+            "backend/app/security",
+            "backend/app/kite/ticker.py",
+            "backend/app/ops/market_overrides.py",
+            "docs",
+            "logs"
+          ],
+          "covers": [
+            "removals"
+          ],
+          "cites": [
+            "DEC-9"
+          ],
+          "checked": "tip",
+          "landedAt": "2026-12-25T09:34:44.230Z"
+        },
+        {
           "id": "4 the close",
           "track": "dhan-candles",
           "status": "planned",
@@ -395,6 +547,10 @@
     {
       "commit": "e1811d8",
       "note": "the release commit of v0.4.0: the version file only"
+    },
+    {
+      "commit": "4040e56",
+      "note": "the release commit of v0.4.1: the version file only"
     }
   ]
 }

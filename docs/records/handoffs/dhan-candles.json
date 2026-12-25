@@ -2,21 +2,19 @@
   "schema": 1,
   "track": "dhan-candles",
   "current": {
-    "from": "claude-opus-5-6 (Dhan candles)",
+    "from": "Claude Opus 5.6",
     "track": "dhan-candles",
-    "at": "2026-12-25T04:52:04.765Z",
+    "at": "2026-12-25T08:37:44.955Z",
     "lines": [
-      "The track landed on main on 25 December 2026 at 1b7733a (31 commits; checks on the last commit: 1514 backend, 237 frontend, 91 release, all passed). Not released, not deployed.",
-      "The track stays open for C1:10 the trial and C1:11 the close, and for fixes the trial asks for.",
-      "The next steps, in order, are section 8 of docs/70-quality/dhan-candles-tests-2026-12-25.md; landing and committing the records are done.",
-      "No request has gone to Dhan's data API or the token service. The first start with the four DHAN_ values is the first real answer.",
-      "The trial needs an open door: a holiday counts only if MARKET_HOLIDAYS on the server names it (25 December 2026 too).",
-      "The trial's last lines say whose candles a live future holds. BY PLACE IN THE ROW or BEFORE A CONTRACT WAS LISTED: DHAN_CANDLES_FROM stays empty until the job leaves such days out. Its own: Q-4.",
-      "A landing with check: tip is enough when every commit names its task; the config links backend/.venv and frontend/node_modules from the main checkout.",
-      "The fixtures of the wide files are made by StrategySpace's own command: python3.14 tests/fixtures/dhan_candles/make.py <strategy_xspace checkout>, from backend/. dhan_world.py must not import the app at its top for that.",
-      "The local branch dhan-candles is the same work before it moved to the track; it may go now, on the operator's word.",
-      "Scripts and logs of the container tests and studies: .temp/dhan-candles/evidence in this worktree.",
-      "Questions open for the operator: Q-1 dashboard holidays, Q-2 FYERS' last day, Q-3 removals, Q-4 filling what FYERS' futures lack."
+      "DEADLINE: the next version has to run on beonedge before Tuesday 29 December 2026, 16:00 (a monthly expiry). v0.4.1 asks 2.7 requests a second; Dhan refuses after about 9,340 an hour, and v0.4.1 then falls to 0.8 a second for the rest of the day.",
+      "Built on the track, not landed: 93d862f..6c2e8dc, six commits: the dashboard's days (DEC-7), the removals (DEC-9), the futures rule, the pace, two rounds of review fixes. 1,550 backend and 94 release tests passed at 6c2e8dc; the frontend is unchanged and was not run.",
+      "The operator's step stays: COMPOSE_PROFILES=candles in the server's .env, before that deploy, or the job's container keeps running 0.4.1.",
+      "After the deploy: status in the job's container must say 'From the dashboard: ...'; if it says nothing has come, look at who owns MARKET_DATA/_calendar (it has to be 10001).",
+      "A monthly expiry does not fit beside another program that uses the same Dhan account (Dhan's hourly limit is for the account).",
+      "Futures: Dhan gives each live future its own candles (531 contract-days, no copy). Q-4 can be put to the operator now.",
+      "Before DHAN_CANDLES_FROM is set: 15:30 to 15:39 missing for F&O stocks and eight indices, the other meaning of the open, and the first expiry evening on 29 December.",
+      "Old release folders on the laptop (1.3 GB under release_manager/rollback, recent_builds, DATA_DOWNLOADER): listed for the operator, none deleted. They hold copies of .env, and DATA_DOWNLOADER a session file and Kite's instrument lists of 23 July.",
+      "Records of 25 December wait uncommitted in the main checkout's docs/records: records_commit before the next push or release."
     ]
   },
   "history": [
@@ -52,6 +50,53 @@
         "The local branch dhan-candles is the same work before it moved to the track; it can go once the track has landed.",
         "Scripts and logs of the container tests and studies: .temp/dhan-candles/evidence in this worktree.",
         "Questions open for the operator: Q-1 dashboard holidays, Q-2 FYERS' last day, Q-3 removals, Q-4 filling what FYERS' futures lack."
+      ]
+    },
+    {
+      "from": "claude-opus-5-6 (Dhan candles)",
+      "track": "dhan-candles",
+      "at": "2026-12-25T04:52:04.765Z",
+      "lines": [
+        "The track landed on main on 25 December 2026 at 1b7733a (31 commits; checks on the last commit: 1514 backend, 237 frontend, 91 release, all passed). Not released, not deployed.",
+        "The track stays open for C1:10 the trial and C1:11 the close, and for fixes the trial asks for.",
+        "The next steps, in order, are section 8 of docs/70-quality/dhan-candles-tests-2026-12-25.md; landing and committing the records are done.",
+        "No request has gone to Dhan's data API or the token service. The first start with the four DHAN_ values is the first real answer.",
+        "The trial needs an open door: a holiday counts only if MARKET_HOLIDAYS on the server names it (25 December 2026 too).",
+        "The trial's last lines say whose candles a live future holds. BY PLACE IN THE ROW or BEFORE A CONTRACT WAS LISTED: DHAN_CANDLES_FROM stays empty until the job leaves such days out. Its own: Q-4.",
+        "A landing with check: tip is enough when every commit names its task; the config links backend/.venv and frontend/node_modules from the main checkout.",
+        "The fixtures of the wide files are made by StrategySpace's own command: python3.14 tests/fixtures/dhan_candles/make.py <strategy_xspace checkout>, from backend/. dhan_world.py must not import the app at its top for that.",
+        "The local branch dhan-candles is the same work before it moved to the track; it may go now, on the operator's word.",
+        "Scripts and logs of the container tests and studies: .temp/dhan-candles/evidence in this worktree.",
+        "Questions open for the operator: Q-1 dashboard holidays, Q-2 FYERS' last day, Q-3 removals, Q-4 filling what FYERS' futures lack."
+      ]
+    },
+    {
+      "from": "Claude Opus 5.6",
+      "track": "dhan-candles",
+      "at": "2026-12-25T07:00:40.311Z",
+      "lines": [
+        "v0.4.1 is deployed on beonedge (25 December, 10:35). The trial passed and the job is on since 12:26: container market-data-dwndr-candles, DHAN_CANDLES_FROM empty, so no day file is written.",
+        "The operator's step: COMPOSE_PROFILES=candles in the server's .env, so that later deploys keep and update the container.",
+        "The trial's report is committed on the track, not landed: docs/70-quality/dhan-candles-trial-2026-12-25.md. Section 4 has the four points to settle before DHAN_CANDLES_FROM is set.",
+        "First look: python -m app.candles_dhan status in the container on the morning of 26 December; the first expiry evening is Tuesday 29 December.",
+        "The futures verdict BY PLACE IN THE ROW rests on GOLD 2027-02-05 on 2026-11-08 alone; look at ranks._same_share, whose volume tolerance of 1 lot lets thin contracts match by chance.",
+        "Next version, tests first: DEC-7 (the job reads the dashboard's holidays and special sessions, read-only) and DEC-9 (remove the four approved items in a commit of their own).",
+        "Records of 25 December wait uncommitted in the main checkout's docs/records: records_commit before the next push or release."
+      ]
+    },
+    {
+      "from": "Claude Opus 5.6",
+      "track": "dhan-candles",
+      "at": "2026-12-25T08:34:14.112Z",
+      "lines": [
+        "DEADLINE: the next version has to run on beonedge before Tuesday 29 December 2026, 16:00 (a monthly expiry). v0.4.1 asks 2.7 requests a second; Dhan refuses after about 9,340 an hour, and v0.4.1 then falls to 0.8 a second for the rest of the day.",
+        "Built on the track, not landed: 93d862f and 7c15709 the dashboard's days (DEC-7), 37ce4ba the removals (DEC-9), dbcc72f the futures rule, 6ae4985 the pace. 1,550 backend and 94 release tests passed at 7c15709; the frontend is unchanged.",
+        "The operator's step stays: COMPOSE_PROFILES=candles in the server's .env, before that deploy, or the job's container keeps running 0.4.1.",
+        "After the deploy: status in the job's container must say 'From the dashboard: ...'; if it says nothing has come, look at who owns MARKET_DATA/_calendar (it has to be 10001).",
+        "Futures: Dhan gives each live future its own candles (531 contract-days, no copy). Q-4 can be put to the operator now.",
+        "Before DHAN_CANDLES_FROM is set: 15:30 to 15:39 missing for F&O stocks and eight indices, the other meaning of the open, and the first expiry evening on 29 December.",
+        "Old release folders on the laptop (1.3 GB under release_manager/rollback, recent_builds, DATA_DOWNLOADER): listed for the operator, none deleted. They hold copies of .env, and DATA_DOWNLOADER a session file and Kite's instrument lists of 23 July.",
+        "Records of 25 December wait uncommitted in the main checkout's docs/records: records_commit before the next push or release."
       ]
     }
   ]

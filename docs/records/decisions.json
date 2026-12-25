@@ -161,6 +161,108 @@
       "confirmed": {
         "at": "2026-12-25T04:53:37.902Z"
       }
+    },
+    {
+      "id": "DEC-7",
+      "group": "40-historical",
+      "text": "The candle job also follows the holidays and special sessions entered on the dashboard. It is given that one file of live capture's data folder, read-only, and nothing else of it. This goes into the version after 0.4.1; until then the job reads MARKET_HOLIDAYS and MARKET_SPECIAL_SESSIONS from the .env.",
+      "since": "2026-12-25",
+      "status": "built, in v0.5.0",
+      "state": "built",
+      "by": "operator",
+      "on": "2026-12-25T09:35:00.786Z",
+      "said": "\"All as recommended\" (25 December 2026, answered in the session \"Repository context and worktrees analysis\", which put Q-1 to Q-3 with a recommendation each and passed the answer on)",
+      "via": {
+        "session": "0a4ed390-bb47-4878-8ce2-9754217fd123",
+        "track": "main",
+        "agent": "claude-opus-5-6 (Dhan candles)"
+      },
+      "confirmed": {
+        "at": "2026-12-25T08:21:02.170Z"
+      },
+      "accept": [
+        "a holiday or special session entered on the dashboard changes the job's hours without an edit of the .env",
+        "the job's container sees that one file, read-only, and no other file of live capture",
+        "a missing or unreadable file stops neither the job nor live capture"
+      ],
+      "paths": [
+        "backend/app/candles_dhan/**",
+        "release_manager/stacks/data_downloader/docker-compose.yml"
+      ],
+      "statusVia": {
+        "session": "79518b45-5f49-40cd-a0a7-94dd9ed9231f",
+        "track": "main",
+        "agent": "Claude Opus 5.6",
+        "at": "2026-12-25T09:35:00.786Z"
+      }
+    },
+    {
+      "id": "DEC-8",
+      "group": "40-historical",
+      "text": "FYERS' last day is Friday 1 January 2027, and Dhan writes the files from Monday 4 January: DHAN_CANDLES_FROM=2027-01-04, if FYERS Prime still answers on the evening of 1 January. The date is not final: the operator is checking the exact end in the account. It also waits for the trial: if a live future holds another contract's candles there, DHAN_CANDLES_FROM stays empty until the job leaves such days out. StrategySpace has it as SRC-31.",
+      "since": "2026-12-25",
+      "status": "in force; the exact end date of FYERS Prime is still being checked by the operator",
+      "state": "decided, not built",
+      "by": "operator",
+      "on": "2026-12-25T05:07:14.124Z",
+      "said": "\"All as recommended\" (25 December 2026, answered in the session \"Repository context and worktrees analysis\", which put Q-1 to Q-3 with a recommendation each and passed the answer on)",
+      "via": {
+        "session": "0a4ed390-bb47-4878-8ce2-9754217fd123",
+        "track": "main",
+        "agent": "claude-opus-5-6 (Dhan candles)"
+      },
+      "confirmed": {
+        "at": "2026-12-25T08:21:03.182Z"
+      }
+    },
+    {
+      "id": "DEC-9",
+      "group": "90-decisions",
+      "text": "The four items under \"Safe to remove\" in docs/70-quality/cleanup-candidates-2026-12-25.md are removed; everything else on the list stays. Of the old release folders on the laptop (release_manager/rollback, recent_builds and DATA_DOWNLOADER) nothing is approved: the operator sees the exact list of paths first.",
+      "since": "2026-12-25",
+      "status": "the four items are removed, in v0.5.0; the old release folders on the laptop are listed for the operator, none is deleted",
+      "state": "partly built",
+      "by": "operator",
+      "on": "2026-12-25T09:35:01.210Z",
+      "said": "\"All as recommended\" (25 December 2026, answered in the session \"Repository context and worktrees analysis\", which put Q-1 to Q-3 with a recommendation each and passed the answer on)",
+      "via": {
+        "session": "0a4ed390-bb47-4878-8ce2-9754217fd123",
+        "track": "main",
+        "agent": "claude-opus-5-6 (Dhan candles)"
+      },
+      "confirmed": {
+        "at": "2026-12-25T08:21:07.178Z"
+      },
+      "statusVia": {
+        "session": "79518b45-5f49-40cd-a0a7-94dd9ed9231f",
+        "track": "main",
+        "agent": "Claude Opus 5.6",
+        "at": "2026-12-25T09:35:01.210Z"
+      }
+    },
+    {
+      "id": "DEC-10",
+      "group": "40-historical",
+      "text": "Dhan's own candles fill the days that FYERS' files lack for live futures. Every evening each live future is asked for the days it still lacks, until each is saved or named as not served. The adding to the files begins when Dhan takes them over (DHAN_CANDLES_FROM). StrategySpace has it as SRC-32.",
+      "since": "2026-12-25",
+      "status": "built in v0.5.0; the adding waits for DHAN_CANDLES_FROM",
+      "state": "partly built",
+      "by": "operator",
+      "on": "2026-12-25T09:35:00.056Z",
+      "said": "\"there is no need to worry. Just make it as a feature that for upcoming futures there will be a retry every day so that the prices can be fetched and saved in the archives.\" (25 December 2026, on a voice call in the session \"Repository context and worktrees analysis\", which passed it on)",
+      "via": {
+        "session": "79518b45-5f49-40cd-a0a7-94dd9ed9231f",
+        "track": "main",
+        "agent": "Claude Opus 5.6"
+      },
+      "accept": [
+        "each night asks every live future for the days its own candles lack, until each is saved or named as not served",
+        "January 2027's futures have their own candles for 28 October to 26 November 2026 before they expire on 25 January",
+        "no candle already in a day file changes"
+      ],
+      "paths": [
+        "backend/app/candles_dhan/**"
+      ]
     }
   ],
   "replaced": []
