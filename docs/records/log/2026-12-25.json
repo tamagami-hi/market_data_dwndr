@@ -146,6 +146,13 @@
       "track": "main",
       "agent": "claude-opus-5-6 (Dhan candles)",
       "verb": "session_open"
+    },
+    {
+      "at": "2026-12-25T04:56:34.641Z",
+      "session": "cb71a9a4-74e4-4e56-b3e2-ccf2902c8e4b",
+      "track": "main",
+      "agent": "claude-opus-5-6 (Dhan candles)",
+      "verb": "session_close"
     }
   ]
 }
