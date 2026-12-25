@@ -20,14 +20,15 @@ export const TRADING_DAY: JobHours = {
   pause_from: "09:00",
   pause_until: "16:00",
   ends_at: "06:00",
+  ends_tomorrow: "06:00",
   pauses_today: true,
-  stops_tomorrow: true,
 };
 
 /** A Friday, or the day before a holiday. */
-export const BEFORE_A_BREAK: JobHours = { ...TRADING_DAY, stops_tomorrow: false };
+export const BEFORE_A_BREAK: JobHours = { ...TRADING_DAY, ends_tomorrow: "07:30" };
 
-export const NO_MARKET: JobHours = { ...TRADING_DAY, pauses_today: false };
+/** A Saturday: Sunday follows. */
+export const NO_MARKET: JobHours = { ...TRADING_DAY, pauses_today: false, ends_at: "07:30", ends_tomorrow: "07:30" };
 
 export const HELD: JobToken = {
   state: "held",

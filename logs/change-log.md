@@ -59,6 +59,9 @@ Design decisions and notable changes. Newest first.
   looks at it at every request; one that waits for midnight goes on within 15 seconds.
 - Over 100,000 one request goes first. If Dhan does not answer it, nothing more is asked that
   day ([[dhan-candles-plan]], section 2).
+- On a day without a market the job rests from 07:30 until the token at 08:31:37, while the
+  operator logs in. Before, it ran through and would have fetched a token at about 07:58. The
+  hours of a trading day stay.
 
 ## 2026-12-25 — After the candle job's trial
 - The trial passed and the job was switched on ([[dhan-candles-trial-2026-12-25]]).

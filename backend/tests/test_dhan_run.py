@@ -465,9 +465,9 @@ def test_the_quiet_hours_end_the_run_wherever_it_is(bench):
 
 
 def test_a_deadline_ends_the_run_and_it_goes_on_from_there(bench):
-    # A holiday, whose night does not end at six.
-    b = bench(now=at(WED, "08:31"), sessions=Sessions(frozenset({WED})))
-    b.run.deadline = at(WED, "08:31") + 2
+    # In a day without a market, where no pause comes first.
+    b = bench(now=at(WED, "10:31"), sessions=Sessions(frozenset({WED})))
+    b.run.deadline = at(WED, "10:31") + 2
 
     report = b.run.once()
 
@@ -713,14 +713,15 @@ def test_the_list_is_not_fetched_either_in_the_markets_hours(bench):
     [
         ("05:59", None, True),  # the night is over: there is time to write
         ("08:58", None, False),  # the live capture starts
-        ("08:31", Sessions(frozenset({WED})), False),  # the token is due
+        ("07:29", Sessions(frozenset({WED})), True),  # the operator's login on a free day
+        ("10:31", Sessions(frozenset({WED})), False),  # the deadline
     ],
 )
 def test_a_run_that_is_cut_short_writes_its_files_only_if_there_is_time(
     bench, clock, sessions, writes
 ):
     b = bench(now=at(WED, clock), **({"sessions": sessions} if sessions else {}))
-    b.run.deadline = at(WED, "08:31") + 37 if clock == "08:31" else None
+    b.run.deadline = at(WED, "10:31") + 37 if clock == "10:31" else None
     b.dhan.before = lambda ask, token: b.clock.sleep(25)
     settled = []
     b.run._files.settle = lambda *days: settled.append(days) or []

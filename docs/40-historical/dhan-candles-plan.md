@@ -85,11 +85,12 @@ Two things stay in `_state/dhan/` for good, both small: Dhan's public list of ea
 | from 16:00 | downloads, until all is done, at the latest until 06:00 the next morning |
 | 06:00 to 08:31:37 | nothing, until the new token is there |
 
-- **On a day without a market,** a holiday or a weekend, the live capture is not running and the job may use the entire day: neither pause exists. The token is fetched at 08:31:37 all the same.
+- **On a day without a market,** a holiday or a weekend, the live capture is not running and the job may use the entire day but for one rest, from 07:30 until the token at 08:31:37. The operator logs in between 07:45 and 08:15 every day, with a quarter of an hour more for a login that needs a second look, and the old token ends just before eight (DEC-13, which answers Q-6).
+- **Does a trading week fit into the hours?** Yes (calculated on 25 December 2026 with the job's own plan, Dhan's list of 24 December and 100,000 requests a day): what a day file waits for is asked by about 21:30, on the evening of BSE's monthly expiry by 23:03, and MCX by 00:23. The day's number of requests is the limit and not the hours, so a night that ends at 07:30 in place of 06:00 would change nothing.
 - If the service has no token yet, the job asks again when the service said to, in the market's hours too: a token is not a download.
 - What the week left undone is finished on **Saturday and Sunday**.
 
-**The closed hours are enforced at the request itself.** The client and the fetch of Dhan's list pass one door, which is shut in both pauses of a trading day. A retry, a resume, a trial or a dry run started by hand meets the same door. For nine o'clock it shuts a minute early, since a request can take 45 seconds and none is to be on its way then.
+**The closed hours are enforced at the request itself.** The client and the fetch of Dhan's list pass one door, which is shut in every pause. A retry, a resume, a trial or a dry run started by hand meets the same door. For nine o'clock it shuts a minute early, since a request can take 45 seconds and none is to be on its way then.
 
 - **Holidays and special sessions** come from the dashboard's calendar page and from `MARKET_HOLIDAYS` and `MARKET_SPECIAL_SESSIONS` in the `.env`, both together. A special session (a Budget Sunday) counts as a trading day in every way, and as in the live capture it opens a holiday too. A holiday that is missing costs only time: the job keeps quiet all day.
 - **What is entered while the job runs counts from the next request.** One case waits: a holiday entered after nine of that same day, for then the job sleeps until 16:00.
@@ -146,7 +147,7 @@ By the job's own dry run on that list, everything a day file waits for is asked 
 
 It also says how many of the contracts that expire within a week are not held to the last session. **That number should be 0 each evening:** then a missed night costs one day of a contract and not its whole life.
 
-**The weekend** asks from Friday 16:00 to Monday 06:00 without a break but for the token, up to 80,000 requests on each of the two days (100,000 since 25 December 2026). That is 160,000, so even a week in which nothing was asked fits, by a little. When Dhan refuses for pace, the job goes on at two thirds of the pace, once for the refusals of one hour: a full hour stays full for some minutes and refuses each try. After refusals in two different hours a day's share still fits into a day.
+**The weekend** asks from Friday 16:00 to Monday 06:00, but for the rest from 07:30 until the token on Saturday and Sunday, up to 80,000 requests on each of the two days (100,000 since 25 December 2026). That is 160,000, so even a week in which nothing was asked fits, by a little. When Dhan refuses for pace, the job goes on at two thirds of the pace, once for the refusals of one hour: a full hour stays full for some minutes and refuses each try. After refusals in two different hours a day's share still fits into a day.
 
 **What a weekend cannot repair:** a contract that expired in the week. Dhan serves it no longer, and `rollingoption` gives only the strikes near the money, of NSE's and BSE's options alone. NIFTY's weekly expiry is a Tuesday and SENSEX's a Thursday. That is why what expires today comes first each evening, and what expires within a week comes first in row 8.
 

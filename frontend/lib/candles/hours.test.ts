@@ -32,27 +32,32 @@ test.each([
   expect(dayParts(TRADING_DAY, at(clock)).findIndex((part) => part.isNow)).toBe(place);
 });
 
-test("a day without a market has no pause, not even in the early morning", () => {
-  for (const clock of ["07:00", "12:00", "23:00"]) {
-    const parts = dayParts(NO_MARKET, at(clock));
-    expect(parts.map((part) => part.time)).toEqual(["08:31:37", "All day"]);
-    expect(parts.map((part) => part.isNow)).toEqual([false, true]);
-  }
+test.each([
+  ["00:00", 0],
+  ["07:29:59", 0],
+  ["07:30", 1],
+  ["08:31:36", 1],
+  ["08:31:37", 2],
+  ["23:59", 2],
+])("a day without a market rests for the login alone (%s)", (clock, place) => {
+  const parts = dayParts(NO_MARKET, at(clock));
+
+  expect(parts.map((part) => part.time)).toEqual(["Until 07:30", "07:30 to 08:31:37", "From 08:31:37"]);
+  expect(parts.map((part) => part.isNow)).toEqual([0, 1, 2].map((one) => one === place));
   expect(hoursLine(NO_MARKET)).toBe(
-    "No market today: the download runs all day without a pause, until everything is done.",
+    "No market today: the download rests only for the morning's login, from 07:30 until the token at 08:31:37.",
   );
 });
 
-test("before a day without a market the night does not end at six", () => {
+test("before a day without a market the night ends later", () => {
   const parts = dayParts(BEFORE_A_BREAK, at("20:00"));
 
-  expect(parts[2]).toEqual({ time: "From 16:00", what: "Download, on through tomorrow", isNow: true });
+  expect(parts[2]).toEqual({ time: "16:00 to 07:30", what: "Download, until everything is done", isNow: true });
   expect(parts).toHaveLength(4);
   // Last night's download is still the one that ends this morning.
   expect(dayParts(BEFORE_A_BREAK, at("03:00"))[2].isNow).toBe(true);
   expect(dayParts(BEFORE_A_BREAK, at("07:00"))[3].isNow).toBe(true);
-  expect(hoursLine(BEFORE_A_BREAK)).toMatch(/tonight the download does not stop at 06:00/);
-  expect(untilNextPause(BEFORE_A_BREAK, at("20:00"))).toBeNull();
+  expect(untilNextPause(BEFORE_A_BREAK, at("20:00"))).toBe(11.5 * HOUR);
   expect(untilNextPause(BEFORE_A_BREAK, at("05:00"))).toBe(HOUR);
 });
 
@@ -75,5 +80,8 @@ test("the next pause is the nearest one ahead", () => {
   expect(untilNextPause(TRADING_DAY, at("05:00"))).toBe(HOUR);
   expect(untilNextPause(TRADING_DAY, at("08:45"))).toBe(HOUR / 4);
   expect(untilNextPause(TRADING_DAY, at("16:00"))).toBe(14 * HOUR);
-  expect(untilNextPause(NO_MARKET, at("08:45"))).toBeNull();
+  expect(untilNextPause(NO_MARKET, at("07:00"))).toBe(HOUR / 2);
+  expect(untilNextPause(NO_MARKET, at("08:45"))).toBe(22.75 * HOUR);
+  // Sunday: the night before a trading day ends at six.
+  expect(untilNextPause({ ...NO_MARKET, ends_tomorrow: "06:00" }, at("20:00"))).toBe(10 * HOUR);
 });

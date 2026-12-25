@@ -294,11 +294,18 @@ def test_a_run_that_ends_at_six_goes_on_with_the_token(tmp_path):
     assert desk.keeper.renewed == ["Tue 08:31:37"]
 
 
-def test_nothing_begins_between_six_and_the_token_but_on_a_free_day(tmp_path):
-    for day, begun in ((TUE, "Tue 08:31"), (SAT, "Sat 07:00")):
-        desk = Desk(tmp_path, at(day, "07:00"))
-        desk.until(day, "08:40")
-        assert desk.run.begun[0] == begun
+@pytest.mark.parametrize(
+    ("day", "clock", "begun"),
+    [(TUE, "07:00", "Tue 08:31"), (SAT, "07:00", "Sat 07:00"), (SAT, "07:30", "Sat 08:31")],
+)
+def test_nothing_begins_between_the_nights_end_and_the_token(tmp_path, day, clock, begun):
+    """On a free day the night ends later, and the operator's login is left alone all the same."""
+    desk = Desk(tmp_path, at(day, clock))
+
+    desk.until(day, "08:40")
+
+    assert desk.run.begun[0] == begun
+    assert desk.keeper.renewed[0].endswith("08:31:37")
 
 
 @pytest.mark.parametrize(
@@ -348,13 +355,14 @@ def test_the_dashboard_is_told_the_token_and_the_days_hours(tmp_path):
         "pause_from": "09:00",
         "pause_until": "16:00",
         "ends_at": "06:00",
+        "ends_tomorrow": "06:00",
         "pauses_today": True,
-        "stops_tomorrow": True,
     }
-    assert desk.service._told_hours()["stops_tomorrow"] is True
-    # The evening before a holiday goes on past six.
-    desk.clock.now = at(date(2026, 12, 24), "20:00")
-    assert desk.service._told_hours()["stops_tomorrow"] is False
+    # The evening before a holiday goes on past six, and so does the holiday's morning.
+    for day, ends in ((24, ("06:00", "07:30")), (26, ("07:30", "07:30")), (27, ("07:30", "06:00"))):
+        desk.clock.now = at(date(2026, 12, day), "20:00")
+        hours = desk.service._told_hours()
+        assert (hours["ends_at"], hours["ends_tomorrow"]) == ends
 
 
 def test_a_token_that_is_awaited_is_told_with_its_next_try(tmp_path):

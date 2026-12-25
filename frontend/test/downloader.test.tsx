@@ -57,12 +57,13 @@ test("the page tells how the Dhan token, the download and the day's hours stand"
   expect(within(panel).getByRole("link", { name: /^Details/ })).toHaveAttribute("href", "/candles");
 });
 
-test("a day without a market is said to have no pause", async () => {
+test("a day without a market is said to rest for the login alone", async () => {
   const panel = await show(candlesStatus({ hours: NO_MARKET }, { nowMs: at("07:00") }));
 
-  expect(await within(panel).findByText(/^No market today: the download runs all day without a pause/)).toBeInTheDocument();
-  expect(within(panel).queryByText(/^(Pause|Rest)/)).not.toBeInTheDocument();
-  expect(within(panel).getByRole("listitem", { current: "time" })).toHaveTextContent("All day");
+  expect(await within(panel).findByText(/^No market today: the download rests only for the morning's login, from 07:30/)).toBeInTheDocument();
+  expect(within(panel).queryByText(/^Pause/)).not.toBeInTheDocument();
+  expect(within(panel).getByText("Rest for the morning's login")).toBeInTheDocument();
+  expect(within(panel).getByRole("listitem", { current: "time" })).toHaveTextContent("Until 07:30");
 });
 
 test("an older job that reports neither token nor hours is still shown", async () => {

@@ -104,12 +104,15 @@ def test_after_the_quiet_hours_it_may_ask_from_four(moment, opens):
         ("2026-12-29T08:31:36", Pause.MORNING),
         ("2026-12-29T08:31:37", None),  # the 28 minutes before nine
         ("2026-12-29T12:00:00", Pause.MARKET),
-        ("2026-12-25T07:00:00", None),  # a holiday has the entire day
+        # A day without a market is free but for the operator's login.
+        ("2026-12-25T07:29:59", None),
+        ("2026-12-25T07:30:00", Pause.MORNING),
+        ("2026-12-27T08:31:36", Pause.MORNING),
+        ("2026-12-27T08:31:37", None),
         ("2026-12-25T12:00:00", None),
-        ("2026-12-27T07:00:00", None),
     ],
 )
-def test_the_night_ends_at_six_and_goes_on_with_the_token(moment, pause):
+def test_the_night_ends_before_the_login_and_goes_on_with_the_token(moment, pause):
     assert SESSIONS.pause(_at(moment)) is pause
 
 
@@ -119,11 +122,12 @@ def test_the_night_ends_at_six_and_goes_on_with_the_token(moment, pause):
         ("2026-12-28T16:00:00", "2026-12-29T06:00:00"),
         ("2026-12-29T03:00:00", "2026-12-29T06:00:00"),
         ("2026-12-29T08:31:37", "2026-12-29T08:59:00"),
-        ("2026-12-24T16:00:00", "2026-12-28T06:00:00"),  # over the holiday and the weekend
-        ("2026-12-26T12:00:00", "2026-12-28T06:00:00"),
+        ("2026-12-24T16:00:00", "2026-12-25T07:30:00"),  # a holiday follows
+        ("2026-12-26T12:00:00", "2026-12-27T07:30:00"),
+        ("2026-12-27T12:00:00", "2026-12-28T06:00:00"),
     ],
 )
-def test_it_asks_until_the_next_pause_of_a_trading_day(moment, until):
+def test_it_asks_until_the_next_pause(moment, until):
     assert SESSIONS.asks_until(_at(moment)) == _at(until)
 
 

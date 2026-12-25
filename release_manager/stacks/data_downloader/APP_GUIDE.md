@@ -113,7 +113,7 @@ jq '{session, not_given, not_added, not_its_own, never_given, no_candle_at_all: 
 jq 'map_values(length)' /srv/data/DATA_DOWNLOADER/OHLC/_state/dhan/futures-from-dhan.json
 ```
 
-**What it would ask next** (nothing is asked; in the pauses of a trading day, 06:00 to 08:31:37 and 09:00 to 16:00, it counts with the job's own list, since nothing is downloaded then):
+**What it would ask next** (nothing is asked; in the pauses, on a trading day 06:00 to 08:31:37 and 09:00 to 16:00, on a free day 07:30 to 08:31:37, it counts with the job's own list, since nothing is downloaded then):
 
 ```bash
 docker exec market-data-dwndr-candles python -m app.candles_dhan plan

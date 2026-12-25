@@ -170,12 +170,12 @@ describe("the download pages", () => {
     }
   });
 
-  it("a day without a market shows no pause", async () => {
+  it("a day without a market rests for the login alone", async () => {
     const answer = candlesAnswer({ hours: HOLIDAY_HOURS });
-    const page = await openPage("/login", 1540, answer, "No market today: the download runs all day");
+    const page = await openPage("/login", 1540, answer, "No market today: the download rests only for the morning's login");
     try {
       const parts = await page.$$eval('[aria-label="The day\'s hours"] li', (items) => items.map((item) => item.innerText));
-      assert.equal(parts.length, 2);
+      assert.equal(parts.length, 3);
       assert.deepEqual(await page.evaluate(unevenness), []);
     } finally {
       await page.close();

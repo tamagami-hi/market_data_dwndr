@@ -1,6 +1,6 @@
 """The operator's hours. Every day the token comes at 08:31:37. On a trading day the job then
 asks until 09:00, pauses until 16:00, and goes on until 06:00 of the next trading day. A day
-without a market has no pause at all: the live capture is not running then.
+without a market rests from 07:30 alone, until the token: that is when the operator logs in.
 
 The job stops a minute before nine: a request may take 45 seconds, and none is to be on its
 way by then. A day's
@@ -26,6 +26,9 @@ QUIET_FROM = time(8, 59)
 OPENS = time(16, 0)
 # The night's download ends here, and goes on with the token of the new day.
 NIGHT_ENDS = time(6, 0)
+# On a day without a market it ends for the operator's login, which is between 07:45 and 08:15
+# every day. The quarter of an hour after that is for a login that needs a second look.
+FREE_NIGHT_ENDS = time(7, 30)
 # MCX closes at 23:30, and at 23:55 while the United States are on winter time.
 MCX_OVER = time(23, 56)
 TOKEN_AT = time(8, 31, 37)
@@ -97,12 +100,16 @@ class Sessions:
 
     def pause(self, now: datetime) -> Pause | None:
         """Whether the job rests now, and why."""
-        if not self.is_trading_day(now.date()):
-            return None
-        first, last = self.quiet_hours(now.date())
-        if first <= now.time() < last:
-            return Pause.MARKET
-        return Pause.MORNING if NIGHT_ENDS <= now.time() < TOKEN_AT else None
+        day, clock = now.date(), now.time()
+        if self.is_trading_day(day):
+            first, last = self.quiet_hours(day)
+            if first <= clock < last:
+                return Pause.MARKET
+        return Pause.MORNING if self.night_ends(day) <= clock < TOKEN_AT else None
+
+    def night_ends(self, day: date) -> time:
+        """When the night's download ends on the morning of ``day``."""
+        return NIGHT_ENDS if self.is_trading_day(day) else FREE_NIGHT_ENDS
 
     def is_quiet(self, now: datetime) -> bool:
         return self.pause(now) is not None
@@ -124,10 +131,10 @@ class Sessions:
         """When the next pause begins for whoever asks at ``now``."""
         day = now.date()
         while True:
-            if self.is_trading_day(day):
-                for clock in (NIGHT_ENDS, self.quiet_hours(day)[0]):
-                    if (start := datetime.combine(day, clock, IST)) > now:
-                        return start
+            market = [self.quiet_hours(day)[0]] if self.is_trading_day(day) else []
+            for clock in (self.night_ends(day), *market):
+                if (start := datetime.combine(day, clock, IST)) > now:
+                    return start
             day += DAY
 
     def last_closed(self, now: datetime) -> date:

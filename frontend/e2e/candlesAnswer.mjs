@@ -34,7 +34,7 @@ export function candlesAnswer(given = {}) {
         next_at_ms: at("08:31:37", "2026-12-29"),
         why: null,
       },
-      hours: { token_at: "08:31:37", pause_from: "09:00", pause_until: "16:00", ends_at: "06:00", pauses_today: true, stops_tomorrow: true },
+      hours: { token_at: "08:31:37", pause_from: "09:00", pause_until: "16:00", ends_at: "06:00", ends_tomorrow: "06:00", pauses_today: true },
       session: "2026-12-28",
       mcx_day: "2026-12-24",
       writes_from: null,
@@ -69,6 +69,7 @@ export const HOLIDAY_HOURS = {
   token_at: "08:31:37",
   pause_from: "09:00",
   pause_until: "16:00",
-  ends_at: "06:00",
+  ends_at: "07:30",
+  ends_tomorrow: "07:30",
   pauses_today: false,
 };

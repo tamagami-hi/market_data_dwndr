@@ -20,28 +20,28 @@ function isWithin(moment: number, from: string, until: string): boolean {
   return begins <= ends ? begins <= moment && moment < ends : begins <= moment || moment < ends;
 }
 
-/** The job's day in parts, from the morning's token on. A day without a market has no pause. */
+/** The job's day in parts: a trading day's from the morning's token on, a free one's from midnight. */
 export function dayParts(hours: JobHours, nowMs: number): DayPart[] {
   const { token_at: token, pause_from: pause, pause_until: evening, ends_at: end } = hours;
+  const moment = sinceMidnight(nowMs);
   if (!hours.pauses_today) {
     return [
-      { time: token, what: "The morning's token", isNow: false },
-      { time: "All day", what: "Download, until everything is done", isNow: true },
+      { time: `Until ${end}`, what: "Download, on from last night", isNow: moment < clockMs(end) },
+      { time: `${end} to ${token}`, what: "Rest for the morning's login", isNow: isWithin(moment, end, token) },
+      { time: `From ${token}`, what: "Token, then download", isNow: moment >= clockMs(token) },
     ];
   }
-  const moment = sinceMidnight(nowMs);
   const part = (from: string, until: string, what: string): DayPart => ({
     time: `${from} to ${until}`,
     what,
     isNow: isWithin(moment, from, until),
   });
-  const night: DayPart = hours.stops_tomorrow
-    ? part(evening, end, "Download, until everything is done")
-    : {
-        time: `From ${evening}`,
-        what: "Download, on through tomorrow",
-        isNow: isWithin(moment, evening, end),
-      };
+  const night: DayPart = {
+    time: `${evening} to ${hours.ends_tomorrow}`,
+    what: "Download, until everything is done",
+    // Before this morning's end it is still last night's.
+    isNow: isWithin(moment, evening, end),
+  };
   if (isTokenInPause(hours)) {
     return [
       part(pause, evening, `Pause for the market, token at ${token}`),
@@ -60,20 +60,15 @@ export function dayParts(hours: JobHours, nowMs: number): DayPart[] {
 /** Which kind of day it is, in one sentence. */
 export function hoursLine(hours: JobHours): string {
   if (!hours.pauses_today) {
-    return "No market today: the download runs all day without a pause, until everything is done.";
+    return `No market today: the download rests only for the morning's login, from ${hours.ends_at} until the token at ${hours.token_at}.`;
   }
-  return hours.stops_tomorrow
-    ? "Trading day: the download pauses for the market and in the early morning."
-    : `Trading day before a day without a market: tonight the download does not stop at ${hours.ends_at}.`;
+  return "Trading day: the download pauses for the market and in the early morning.";
 }
 
-/** How long the job can still ask before its next pause; null when none is near. */
-export function untilNextPause(hours: JobHours, nowMs: number): number | null {
-  if (!hours.pauses_today) return null;
+/** How long the job can still ask before its next pause. */
+export function untilNextPause(hours: JobHours, nowMs: number): number {
   const moment = sinceMidnight(nowMs);
-  if (!hours.stops_tomorrow && moment >= clockMs(hours.pause_until)) return null;
-  const ahead = [hours.ends_at, hours.pause_from].map(
-    (clock) => (clockMs(clock) - moment + DAY_MS) % DAY_MS,
-  );
-  return Math.min(...ahead);
+  const today = [hours.ends_at, ...(hours.pauses_today ? [hours.pause_from] : [])].map(clockMs);
+  const ahead = [...today, DAY_MS + clockMs(hours.ends_tomorrow)].filter((pause) => pause > moment);
+  return Math.min(...ahead) - moment;
 }

@@ -60,15 +60,16 @@ export interface JobToken {
   why: string | null;
 }
 
-/** The job's hours today, as Indian clocks. A day without a market has no pause at all. */
+/** The job's hours today, as Indian clocks. A day without a market rests in the early morning alone. */
 export interface JobHours {
   token_at: string;
   pause_from: string;
   pause_until: string;
+  /** When last night's download ended, or ends. */
   ends_at: string;
+  /** When tonight's does: later before a day without a market. */
+  ends_tomorrow: string;
   pauses_today: boolean;
-  /** False before a day without a market: then the download goes on over the night's end. */
-  stops_tomorrow: boolean;
 }
 
 export interface CandleProgress {
