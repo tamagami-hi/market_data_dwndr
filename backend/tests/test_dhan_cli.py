@@ -14,6 +14,12 @@ from test_dhan_build import without_disk_syncs
 from app.candles_dhan import cli
 from app.candles_dhan.cli import Tools, main
 from app.candles_dhan.store import Store
+from app.ops.market_overrides import (
+    Holiday,
+    MarketOverrides,
+    MarketOverrideStore,
+    SpecialSession,
+)
 
 MON = market.DAYS[0]
 SEED = base64.b32encode(b"0123456789abcdefghij").decode()
@@ -25,7 +31,12 @@ def _apart(monkeypatch, tmp_path):
     without_disk_syncs(monkeypatch)
     monkeypatch.setattr("app.candles_dhan.run.LEAST_FREE_BYTES", 0)
     monkeypatch.chdir(tmp_path)
-    for name in ("MARKET_HOLIDAYS", "DHAN_CANDLES_FROM", "KITE_TOKEN_BROKER_URL"):
+    for name in (
+        "MARKET_HOLIDAYS",
+        "MARKET_CALENDAR_FILE",
+        "DHAN_CANDLES_FROM",
+        "KITE_TOKEN_BROKER_URL",
+    ):
         monkeypatch.delenv(name, raising=False)
     for name in cli.ACCOUNT_NAMES:
         monkeypatch.delenv(name, raising=False)
@@ -309,3 +320,49 @@ def test_a_special_session_named_in_the_settings_is_a_trading_day(monkeypatch, a
     assert bench.run("trial") == 1
 
     assert (bench.fetched, bench.dhan.asked) == (0, [])
+
+
+def _enter(path, *days):
+    overrides = MarketOverrides()
+    for day in days:
+        is_holiday = isinstance(day, Holiday)
+        overrides = overrides.with_holiday(day) if is_holiday else overrides.with_special(day)
+    MarketOverrideStore(path).save(overrides)
+
+
+def test_the_status_tells_what_it_knows_from_the_dashboard(tmp_path, monkeypatch):
+    path = tmp_path / "market_calendar.json"
+    monkeypatch.setenv("MARKET_CALENDAR_FILE", str(path))
+
+    def told() -> str:
+        bench = Bench(at(MON, "18:00"))
+        assert bench.run("status") == 0
+        return bench.text
+
+    assert "nothing from the dashboard" in told()
+
+    _enter(path)
+    assert "no holiday and no special session from today on" in told()
+
+    past, session = Holiday.create("2026-12-25"), ("2027-01-31", "09:15", "15:30")
+    _enter(path, past, Holiday.create("2027-01-26"), SpecialSession.create(*session))
+    text = told()
+    assert "holiday 2027-01-26, special session 2027-01-31 (09:15 to 15:30)" in text
+    assert "2026-12-25" not in text
+
+    path.write_text("{half")
+    assert "not valid JSON" in told()
+
+
+def test_a_holiday_entered_on_the_dashboard_lets_the_job_ask_at_noon(
+    tmp_path, monkeypatch, account
+):
+    path = tmp_path / "market_calendar.json"
+    monkeypatch.setenv("MARKET_CALENDAR_FILE", str(path))
+    _enter(path, Holiday.create(str(MON)))
+    bench = Bench(at(MON, "12:00"))
+
+    bench.run("trial")
+
+    assert bench.fetched == 1
+    assert "market's hours" not in bench.text

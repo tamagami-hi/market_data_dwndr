@@ -83,8 +83,10 @@ Two things stay in `_state/dhan/` for good, both small: Dhan's public list of ea
 
 **The closed hours are enforced at the request itself.** The client and the fetch of Dhan's list pass one door, which is shut from 08:55 to 16:00 on a trading day. A retry, a resume, a trial or a dry run started by hand meets the same door. It shuts five minutes early so that no answer is still on its way at nine.
 
-- **Holidays** come from `MARKET_HOLIDAYS` in the `.env`. A holiday that is missing there costs only time: the job keeps quiet all day.
-- **What it does not know:** the holidays and special sessions the operator enters on the dashboard. They are in a file of the backend, whose data folder the job does not mount. So a weekend on which the exchange trades (a Budget Sunday) is named in `MARKET_SPECIAL_SESSIONS`, and then counts as a trading day in every way. With nothing named there, the rule is exactly the operator's.
+- **Holidays and special sessions** come from the dashboard's calendar page and from `MARKET_HOLIDAYS` and `MARKET_SPECIAL_SESSIONS` in the `.env`, both together. A special session (a Budget Sunday) counts as a trading day in every way, and as in the live capture it opens a holiday too. A holiday that is missing costs only time: the job keeps quiet all day.
+- **What is entered while the job runs counts from the next request.** One case waits: a holiday entered after 08:55 of that same day, for then the job sleeps until 16:00.
+- **A special session's own hours are quiet too.** If one ends after 15:30, the job stays away until half an hour after its close, and only then is that day over.
+- **How it reaches the job:** the backend leaves a copy of its calendar in `MARKET_DATA/_calendar/`, a folder with nothing else in it, at each start and each save. The job's container has that folder to read only. It cannot be given the original: that file is closed to other users, lies beside the broker's session, and is replaced at each save, so a mounted file would stay the old one. Without the copy, or with a damaged one, both the job and the live capture go on; `status` says what has come from the dashboard.
 - **MCX** trades on some of NSE's holidays, often in the evening alone. The job takes every weekday for a day of MCX; one without candles gives no file.
 
 **Pace: 2.7 requests a second, at most 80,000 a day.** Dhan allows 5 and 100,000, and names no limit for a minute or an hour. The limits are per user, all data endpoints together (Dhan's staff), so **a trading engine on the same account shares them**. A user measured refusals above about 10,000 an hour in April 2026; 2.7 a second is 9,720. The day's 80,000 take 8.2 hours. When the daily count starts again is not documented; the job counts by the calendar day in India.
@@ -173,7 +175,7 @@ Under `1MIN/`, one file a day, each `.bin.zst`:
 
 ### Where, checked on the server (25 December)
 
-`/srv/data/DATA_DOWNLOADER/` holds `ARCHIVE` (this repository's per-second recordings, `10001:10001`) and `OHLC` (the candles, `1000:1000`). The job mounts `OHLC` alone. Every file there is `1000:1000` with mode 664 and every folder 775, and the job writes them so.
+`/srv/data/DATA_DOWNLOADER/` holds `ARCHIVE` (this repository's per-second recordings, `10001:10001`) and `OHLC` (the candles, `1000:1000`). Of these the job mounts `OHLC` alone. Every file there is `1000:1000` with mode 664 and every folder 775, and the job writes them so.
 
 | The job writes | An existing file of the same kind |
 | --- | --- |
@@ -229,15 +231,16 @@ The README there was written on 11 December for FYERS alone. These lines are for
 | User | `1000:1000` | the OHLC folder's owner; the backend stays 10001 and never mounts it |
 | Memory | 1.5 GB, no swap beyond it | past it the system ends this container and nothing else |
 | Processor | one core, lowest share | end-of-day compression of the live capture comes first |
-| Mounts | the OHLC folder, nothing else | it cannot reach the live data or the archive |
+| Mounts | the OHLC folder; and to read only, the folder with the calendar's copy | it cannot reach the live data, the broker's session or the archive |
 | Secrets | the token URL and the four `DHAN_` values, by name | it is not handed the backend's `.env` |
-| Ports, dependencies | none; a network of its own | the deploy's health gate looks at the backend and frontend alone, and the job cannot reach the backend's API |
+| Ports | none; a network of its own | the deploy's health gate looks at the backend and frontend alone, and the job cannot reach the backend's API |
+| Start | with `compose up`, after the backend is healthy | the backend has made the calendar's folder by then; made by Docker it would be root's, and the backend could not write into it |
 | Disk | it stops below 20 GB free | the disk is the archive's too |
 
 Two choices keep a mistake in it away from live capture:
 
 - **The backend does not read the `DHAN_` values.** Its settings refuse to start on a bad value, so a typing error in a Dhan seed would stop live capture. The job checks them itself.
-- **The mount cannot fail.** A mount that fails, fails the whole `compose up`, and with it a deploy of the live stack. So the folder is written in the compose file and not taken from `.env`, and Docker may create it; the job itself refuses a folder that does not hold the candles.
+- **A mount cannot fail.** A mount that fails, fails the whole `compose up`, and with it a deploy of the live stack. So the candle folder is written in the compose file and not taken from `.env`, and Docker may create either folder; the job itself refuses a folder that does not hold the candles.
 
 With today's `.env` the resolved compose file is the same as before, line for line. With the job switched on, the backend's part is still the same, so switching it on does not restart the backend.
 

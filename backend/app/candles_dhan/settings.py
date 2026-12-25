@@ -7,6 +7,7 @@ names, or a typing error in a Dhan seed would stop live capture; this class chec
 from __future__ import annotations
 
 from datetime import date
+from functools import cached_property
 from pathlib import Path
 from typing import Annotated
 
@@ -14,6 +15,7 @@ from pydantic import AnyHttpUrl, Field, SecretStr, field_validator, model_valida
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from app.candles_dhan.sessions import Sessions
+from app.ops.market_overrides import MarketOverrideStore
 from app.token_service.client import (
     TOKEN_BROKER_HOST_SUFFIX,
     TOKEN_PATH,
@@ -63,6 +65,10 @@ class CandleSettings(BaseSettings):
     market_special_sessions: Annotated[tuple[date, ...], NoDecode] = Field(
         default=(), description="Weekends and holidays on which the exchange trades all the same"
     )
+    market_calendar_file: Path | None = Field(
+        default=None,
+        description="The backend's copy of the days entered on the dashboard; read, never written",
+    )
 
     @field_validator("*", mode="before")
     @classmethod
@@ -107,9 +113,15 @@ class CandleSettings(BaseSettings):
             )
         return self
 
-    @property
+    @cached_property
     def sessions(self) -> Sessions:
-        return Sessions(frozenset(self.market_holidays), frozenset(self.market_special_sessions))
+        """One for the whole job, so that what is entered on the dashboard is read once."""
+        entered = self.market_calendar_file
+        return Sessions(
+            frozenset(self.market_holidays),
+            frozenset(self.market_special_sessions),
+            MarketOverrideStore(entered) if entered is not None else None,
+        )
 
     def token_request(self) -> TokenRequest | None:
         """What to send the token API, or ``None`` when no Dhan account is set."""

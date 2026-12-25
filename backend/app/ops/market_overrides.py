@@ -15,6 +15,11 @@ Readers go through :func:`active_overrides`, which re-reads the file only when i
 changed (checked at most once per :data:`RECHECK_INTERVAL_S`), so the calendar can consult
 it on every tick without disk churn. With no store installed (tests, CLI tools) it returns
 an empty snapshot and every calendar behaves exactly as configured.
+
+The nightly candle job follows the same days. It runs as another user in a container of its
+own, and the state directory, which holds the broker's session, is closed to it. So each save
+leaves a readable **copy** in a folder that holds nothing else, and the job is given that
+folder. Nothing in the live capture reads the copy.
 """
 
 from __future__ import annotations
@@ -34,6 +39,8 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 OVERRIDES_FILENAME = "market_calendar.json"
+COPY_DIRNAME = "_calendar"
+_COPY_DIR_MODE, _COPY_MODE = 0o755, 0o644
 RECHECK_INTERVAL_S = 1.0
 DEFAULT_CAPTURE_LEAD_MINUTES = 5
 # When a special session is saved without a token fetch time, the token is fetched this
@@ -296,8 +303,9 @@ EMPTY = MarketOverrides()
 class MarketOverrideStore:
     """The JSON file behind the overrides, with change-detecting cached reads."""
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, copy_path: Path | None = None) -> None:
         self.path = Path(path)
+        self.copy_path = copy_path
         self._lock = threading.Lock()
         self._cached = EMPTY
         self._cached_mtime: tuple[int, int] | None = None
@@ -351,21 +359,31 @@ class MarketOverrideStore:
         with self._lock:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             self._preserve_rejected_file()
-            fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=".market_calendar.")
-            try:
-                with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                    json.dump(overrides.to_dict(), handle, indent=2)
-                    handle.write("\n")
-                os.replace(tmp, self.path)
-            except Exception:
-                Path(tmp).unlink(missing_ok=True)
-                raise
+            _write(self.path, overrides)
             self._cached = overrides
             self._errors = ()
             saved = self.path.stat()
             self._cached_mtime = (saved.st_mtime_ns, saved.st_size)
             self._checked_at = _time.monotonic()
-            return overrides
+        self.write_copy()
+        return overrides
+
+    def write_copy(self) -> None:
+        """Leave the current days where the candle job reads them. Never raises.
+
+        While the file has problems the copy stays as it is: it is the last good one.
+        """
+        if self.copy_path is None or self._errors:
+            return
+        folder = self.copy_path.parent
+        try:
+            folder.mkdir(exist_ok=True)
+            folder.chmod(_COPY_DIR_MODE)
+            _write(self.copy_path, self._cached, _COPY_MODE)
+        except OSError as exc:
+            logger.warning(
+                "the candle job's copy of the market calendar could not be written (%s)", exc
+            )
 
     def _preserve_rejected_file(self) -> None:
         """Keep a copy of a file that had problems before it is overwritten.
@@ -392,6 +410,21 @@ class MarketOverrideStore:
     def cached(self) -> MarketOverrides:
         """The last successfully loaded overrides, without touching the disk."""
         return self._cached
+
+
+def _write(path: Path, overrides: MarketOverrides, mode: int | None = None) -> None:
+    """Replace the file whole. Without a ``mode`` only its owner can read it."""
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".market_calendar.")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(overrides.to_dict(), handle, indent=2)
+            handle.write("\n")
+        if mode is not None:
+            os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    except Exception:
+        Path(tmp).unlink(missing_ok=True)
+        raise
 
 
 _installed: MarketOverrideStore | None = None
@@ -424,9 +457,16 @@ def default_store_path(state_dir: Path) -> Path:
     return Path(state_dir) / OVERRIDES_FILENAME
 
 
+def default_copy_path(state_dir: Path) -> Path:
+    """Beside the state directory, not in it: the folder is given away whole."""
+    return Path(state_dir).parent / COPY_DIRNAME / OVERRIDES_FILENAME
+
+
 def install_from_settings(settings) -> MarketOverrideStore:
     """Install the store under ``settings.state_dir`` (every entry point calls this)."""
-    store = MarketOverrideStore(default_store_path(settings.state_dir))
+    store = MarketOverrideStore(
+        default_store_path(settings.state_dir), default_copy_path(settings.state_dir)
+    )
     install(store)
     return store
 
@@ -444,6 +484,7 @@ __all__ = [
     "OverrideValidationError",
     "SpecialSession",
     "active_overrides",
+    "default_copy_path",
     "default_store_path",
     "install",
     "install_from_settings",

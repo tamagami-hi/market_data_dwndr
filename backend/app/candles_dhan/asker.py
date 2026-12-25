@@ -29,7 +29,7 @@ from app.candles_dhan.instruments import Instrument
 from app.candles_dhan.ist import DAY, at, day_start, ist_day, ist_time
 from app.candles_dhan.order import first_day, windows
 from app.candles_dhan.pace import EVENING_SHARE, MUCH_SLOWER, DayIsFull, EveningsShare, Pace
-from app.candles_dhan.sessions import OPENS, ClosedHours, Sessions
+from app.candles_dhan.sessions import ClosedHours, Sessions
 from app.candles_dhan.store import Held
 from app.candles_dhan.token import NoToken
 
@@ -225,7 +225,7 @@ class Asker:
         self._check()
         today, evening = ist_day(self._clock()), None
         if self._can_wait and self._sessions.is_trading_day(today):
-            evening = at(today, OPENS)
+            evening = at(today, self._sessions.quiet_hours(today)[1])
         try:
             is_before = evening is not None and self._clock() < evening
             self._pace.take(leave=EVENING_SHARE if is_before else 0)

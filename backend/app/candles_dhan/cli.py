@@ -165,6 +165,7 @@ def _serve(options, settings: CandleSettings, tools: Tools) -> int:
             tools.wait(3_600)
         return OK
     signal_names = (signal.SIGTERM, signal.SIGINT)
+    tools.say(_from_the_dashboard(settings, ist_day(tools.clock())))
     with asking(root), Store(root) as store:
         builder = _builder(settings, tools, store, root, since=settings.dhan_candles_from)
         run = _run(settings, tools, store, builder, request)
@@ -287,7 +288,29 @@ def _status(options, settings: CandleSettings, tools: Tools) -> int:
         tools.say("DHAN_CANDLES_FROM is not set: answers are kept and no day file is written.")
     else:
         tools.say(f"It writes day files from {settings.dhan_candles_from}.")
+    tools.say(_from_the_dashboard(settings, ist_day(tools.clock())))
     return OK
+
+
+def _from_the_dashboard(settings: CandleSettings, today: date) -> str:
+    """Which holidays and special sessions the job has from there, so that a copy that
+    never came is seen."""
+    path, sessions = settings.market_calendar_file, settings.sessions
+    if path is None or not path.is_file():
+        return "Holidays: from MARKET_HOLIDAYS alone, nothing from the dashboard has come."
+    entered = sessions.entered()
+    if errors := sessions.dashboard.errors:
+        return f"Holidays: the dashboard's calendar has a fault ({'; '.join(errors)})."
+    coming = [
+        *(f"holiday {h.date}" for h in entered.holidays if h.date >= str(today)),
+        *(
+            f"special session {s.date} ({s.open} to {s.close})"
+            for s in entered.special_sessions
+            if s.date >= str(today)
+        ),
+    ]
+    told = ", ".join(coming) or "no holiday and no special session from today on"
+    return f"From the dashboard: {told}."
 
 
 def _weeks(settings: CandleSettings, tools: Tools, waiting: list[str]) -> str:

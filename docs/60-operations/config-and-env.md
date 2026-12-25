@@ -38,7 +38,8 @@ Configuration is via **pydantic-settings** reading a `.env` file (typed, validat
 | `DHAN_TOKEN_BROKER_CF_CLIENT_SECRET` | with the client ID | `••••` | That service token's Client Secret |
 | `DHAN_CANDLES_FROM` | – | `2027-01-02` | The first day the candle job writes files for: the day after FYERS' last. Empty: it asks and keeps the answers, and writes no file |
 | `DHAN_CANDLES_PATH` | – | `/srv/data/DATA_DOWNLOADER/OHLC` | The candle folder StrategySpace reads (the default). For a run outside the container; on the VPS the compose file sets it |
-| `MARKET_SPECIAL_SESSIONS` | – | `2027-01-31` | Weekends or holidays on which the exchange trades all the same, comma-separated. Read by the candle job alone: it then asks nothing from 08:55 to 16:00 on that day. The special sessions entered on the dashboard do not reach the job |
+| `MARKET_SPECIAL_SESSIONS` | – | `2027-01-31` | Weekends or holidays on which the exchange trades all the same, comma-separated. Read by the candle job alone: it then asks nothing from 08:55 to 16:00 on that day. Those entered on the dashboard reach the job by themselves; this is for a day the dashboard no longer takes, one that has passed |
+| `MARKET_CALENDAR_FILE` | – | `/calendar/market_calendar.json` | The backend's copy of the dashboard's holidays and special sessions, for the candle job to read. The compose file sets it; it does not belong in `.env` |
 | `COMPOSE_PROFILES` | – | `candles` | On the VPS only: starts the candle job's container with the stack. Compose reads it, no program does |
 | `KITE_TOKEN_BROKER_PASSCODE` | with `KITE_RATE_BROKER_URL` | `••••` | `x-token-passcode` for the Calspread risk-free-rate endpoint; it is not a Kite credential |
 | `RELEASE_MAINTENANCE_TOKEN` | release | `••••` | At least 32 characters; authenticates the capture drain API, the manual login routes and changes to the calendar |

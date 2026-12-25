@@ -11,7 +11,7 @@ from app.candles_dhan.due import due_works
 from app.candles_dhan.ist import DAY, IST
 from app.candles_dhan.order import Phase, Work, first_day, windows
 from app.candles_dhan.pace import EVENING_SHARE, PER_DAY, PER_SECOND
-from app.candles_dhan.sessions import MCX_OVER, OPENS, QUIET_FROM, Sessions
+from app.candles_dhan.sessions import MCX_OVER, QUIET_FROM, Sessions
 from app.candles_dhan.store import NOTHING, Held, Store
 
 _EXAMPLES = 3
@@ -44,7 +44,9 @@ class _Clock:
         return sent
 
     def _kept_back(self) -> int:
-        is_before = self.sessions.is_trading_day(self.now.date()) and self.now.time() < OPENS
+        today = self.now.date()
+        _, over = self.sessions.quiet_hours(today)
+        is_before = self.sessions.is_trading_day(today) and self.now.time() < over
         return EVENING_SHARE if is_before else 0
 
 

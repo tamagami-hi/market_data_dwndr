@@ -31,7 +31,7 @@ The daily lifecycle of the capture service.
   Do not infer token rotation from the clock or trading-date rollover.
 - **Holidays:** trading holidays vary; keep `MARKET_HOLIDAYS` current, or enter them on the
   dashboard's `/calendar` page, which also takes special sessions. On holidays the service
-  idles (no files created).
+  idles (no files created). The candle job follows the same page.
 - The scheduler captures only during its configured window; it rolls files and
   compresses at/after close.
 

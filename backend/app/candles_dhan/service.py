@@ -17,7 +17,7 @@ from app.candles_dhan.files import write_json
 from app.candles_dhan.ist import DAY, at, ist_time
 from app.candles_dhan.report import as_json, as_text
 from app.candles_dhan.run import Report
-from app.candles_dhan.sessions import MCX_OVER, OPENS, TOKEN_AT, Sessions
+from app.candles_dhan.sessions import MCX_OVER, TOKEN_AT, Sessions
 from app.candles_dhan.token import NoToken
 from app.candles_dhan.week import Week
 
@@ -128,7 +128,11 @@ class Service:
         """The next moments at which a day of NSE or of MCX is over."""
         now = self._clock()
         today = self._now().date()
-        moments = [at(day, clock) for day in (today, today + DAY) for clock in (OPENS, MCX_OVER)]
+        moments = [
+            at(day, clock)
+            for day in (today, today + DAY)
+            for clock in (self._sessions.quiet_hours(day)[1], MCX_OVER)
+        ]
         return [moment for moment in moments if moment > now]
 
     def _now(self) -> datetime:

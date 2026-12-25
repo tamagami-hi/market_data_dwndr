@@ -41,6 +41,7 @@ MARKET_DATA/
 │       ├── NFO.csv
 │       ├── NSE.csv
 │       └── BFO.csv
+├── _calendar/                       # a copy of the operator calendar, for the candle job to read
 └── _state/                          # daily session, operator calendar, stats/
 ```
 

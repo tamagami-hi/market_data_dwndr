@@ -8,7 +8,7 @@ from app.candles_dhan.catalogue import key_of
 from app.candles_dhan.instruments import INDEX, MCX_SEGMENT, Instrument
 from app.candles_dhan.names import index_names
 from app.candles_dhan.order import Work, plan
-from app.candles_dhan.sessions import MCX_OVER, OPENS, Sessions
+from app.candles_dhan.sessions import MCX_OVER, Sessions
 from app.candles_dhan.store import GIVEN_UP_AFTER, Store
 
 # How long a contract that expired unheld is still asked for.
@@ -22,7 +22,8 @@ def due_works(
     contracts were already asked."""
     session, mcx_day = sessions.last_closed(now), sessions.last_mcx_closed(now)
     today = now.date()
-    is_mcx_evening = sessions.is_mcx_day(today) and OPENS <= now.time() < MCX_OVER
+    _, over = sessions.quiet_hours(today)
+    is_mcx_evening = sessions.is_mcx_day(today) and over <= now.time() < MCX_OVER
     return plan(
         [
             *(i for i in store.instruments(session) if i.segment != MCX_SEGMENT and is_named(i)),

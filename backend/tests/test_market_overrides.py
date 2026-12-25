@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import stat
 from datetime import date, datetime
 from types import SimpleNamespace
 
@@ -10,6 +12,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api.calendar import create_calendar_router
+from app.config import Settings
 from app.ops import market_overrides
 from app.ops.automation import (
     ACTION_FETCH_BROKER_TOKEN,
@@ -113,6 +116,100 @@ def test_store_keeps_last_good_copy_when_file_is_corrupted(store):
     store.save(MarketOverrides().with_special(_diwali()))
     store.path.write_text("{not json")
     assert store.reload().special_for(SUNDAY) == _diwali()
+
+
+# --- the copy for the candle job ----------------------------------------------- #
+
+
+def _mode(path) -> int:
+    return stat.S_IMODE(path.stat().st_mode)
+
+
+@pytest.fixture
+def shared(tmp_path):
+    """A store as the backend installs it: its own folder is closed to everyone else."""
+    state = tmp_path / "live" / "_state"
+    state.mkdir(parents=True, mode=0o700)
+    yield market_overrides.install_from_settings(SimpleNamespace(state_dir=state))
+    market_overrides.install(None)
+
+
+def test_a_save_leaves_a_copy_that_another_user_can_read(shared):
+    previous = os.umask(0o077)
+    try:
+        shared.save(MarketOverrides().with_special(_diwali()).with_holiday(Holiday.create(MONDAY)))
+    finally:
+        os.umask(previous)
+
+    copy = shared.copy_path
+    assert copy == shared.path.parents[1] / "_calendar" / "market_calendar.json"
+    assert MarketOverrideStore(copy).load() == shared.reload()
+    assert (_mode(copy.parent), _mode(copy)) == (0o755, 0o644)
+    assert _mode(shared.path) == 0o600  # the original stays as it was
+    assert [p.name for p in copy.parent.iterdir()] == [copy.name]
+
+
+def test_a_copy_that_cannot_be_written_never_stops_a_save(shared):
+    shared.copy_path.parent.parent.joinpath("_calendar").write_text("a file in its place")
+
+    saved = shared.save(MarketOverrides().with_holiday(Holiday.create(MONDAY)))
+
+    assert shared.reload() == saved
+
+
+def test_the_start_of_the_backend_writes_the_copy(shared):
+    shared.write_copy()  # nothing was ever entered: the copy says so
+    assert MarketOverrideStore(shared.copy_path).load() == MarketOverrides()
+    assert shared.copy_path.is_file()
+    assert not shared.path.exists()
+
+    MarketOverrideStore(shared.path).save(MarketOverrides().with_special(_diwali()))
+    shared.reload()
+    shared.write_copy()
+    assert MarketOverrideStore(shared.copy_path).load().special_for(SUNDAY) == _diwali()
+
+
+def test_the_app_writes_the_copy_when_it_starts(monkeypatch, tmp_path):
+    """The candle job's container starts after the backend and needs the folder."""
+    from app import config
+    from app.main import _init_session_service
+
+    settings = Settings(
+        _env_file=None,
+        kite_api_key="key",
+        kite_api_secret="secret",
+        market_data_path=tmp_path / "live",
+        archive_data_path=tmp_path / "archive",
+        http_port=9000,
+        frontend_url="http://localhost:3000",
+    )
+    (tmp_path / "live").mkdir()
+    monkeypatch.setattr(config, "get_settings", lambda: settings)
+    app = FastAPI()
+    app.state.ws_hub = SimpleNamespace()
+
+    _init_session_service(app)
+    market_overrides.install(None)
+
+    assert app.state.session_service is not None
+    assert (tmp_path / "live" / "_calendar" / "market_calendar.json").is_file()
+
+
+def test_a_damaged_calendar_leaves_the_last_good_copy(shared):
+    shared.save(MarketOverrides().with_special(_diwali()))
+    shared.path.write_text("{not json")
+
+    fresh = MarketOverrideStore(shared.path, copy_path=shared.copy_path)
+    fresh.load()
+    fresh.write_copy()
+
+    assert MarketOverrideStore(shared.copy_path).load().special_for(SUNDAY) == _diwali()
+
+
+def test_a_store_without_a_copy_writes_none(store, tmp_path):
+    store.save(MarketOverrides().with_holiday(Holiday.create(MONDAY)))
+
+    assert [p.name for p in tmp_path.iterdir()] == ["market_calendar.json"]
 
 
 # --- calendar ---------------------------------------------------------------- #

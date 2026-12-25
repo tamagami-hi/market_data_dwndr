@@ -3,14 +3,18 @@
 The job stops five minutes before nine, so that no answer is on its way by then. A day's
 candles are asked once the day is over: at 16:00 for NSE and BSE (their last minute is
 15:44), near midnight for MCX.
+
+Which days those are comes from the settings, and from what the operator enters on the
+dashboard while the job runs.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 
 from app.candles_dhan.ist import DAY, IST
+from app.ops.market_overrides import EMPTY, MarketOverrides, MarketOverrideStore
 
 QUIET_FROM = time(8, 55)
 OPENS = time(16, 0)
@@ -18,6 +22,8 @@ OPENS = time(16, 0)
 MCX_OVER = time(23, 56)
 TOKEN_AT = time(8, 31, 37)
 SATURDAY = 5
+# A special session has hours of its own; an ordinary day keeps these distances from them.
+BEFORE_A_SESSION, AFTER_A_SESSION = timedelta(minutes=20), timedelta(minutes=30)
 
 
 class ClosedHours(Exception):
@@ -33,16 +39,42 @@ class Sessions:
     holidays: frozenset[date] = frozenset()
     # Weekends and holidays on which the exchange trades all the same.
     special: frozenset[date] = frozenset()
+    # The days entered on the dashboard, read again whenever they change.
+    dashboard: MarketOverrideStore | None = field(default=None, compare=False)
+
+    def entered(self) -> MarketOverrides:
+        return self.dashboard.load() if self.dashboard is not None else EMPTY
+
+    def is_special(self, day: date) -> bool:
+        return day in self.special or self.entered().special_for(day.isoformat()) is not None
 
     def is_trading_day(self, day: date) -> bool:
-        return day in self.special or (day.weekday() < SATURDAY and day not in self.holidays)
+        """A special session opens a day that is a holiday too, as in the live capture."""
+        if self.is_special(day):
+            return True
+        is_holiday = day in self.holidays or day.isoformat() in self.entered().holiday_dates()
+        return day.weekday() < SATURDAY and not is_holiday
 
     def is_mcx_day(self, day: date) -> bool:
         """MCX trades on some of NSE's holidays, so only a weekend counts as none."""
-        return day in self.special or day.weekday() < SATURDAY
+        return self.is_special(day) or day.weekday() < SATURDAY
+
+    def quiet_hours(self, day: date) -> tuple[time, time]:
+        """From when to when nothing is asked if ``day`` is a trading day. The second is also
+        when NSE and BSE are over. A special session makes them longer, never shorter."""
+        session = self.entered().special_for(day.isoformat())
+        if session is None:
+            return QUIET_FROM, OPENS
+        first = datetime.combine(day, session.open_time) - BEFORE_A_SESSION
+        last = datetime.combine(day, session.close_time) + AFTER_A_SESSION
+        return (
+            min(QUIET_FROM, first.time() if first.date() == day else time.min),
+            min(max(OPENS, last.time()), MCX_OVER) if last.date() == day else MCX_OVER,
+        )
 
     def is_quiet(self, now: datetime) -> bool:
-        return self.is_trading_day(now.date()) and QUIET_FROM <= now.time() < OPENS
+        first, last = self.quiet_hours(now.date())
+        return first <= now.time() < last and self.is_trading_day(now.date())
 
     def check_open(self, now: datetime) -> None:
         """The door in front of every request to Dhan."""
@@ -50,11 +82,13 @@ class Sessions:
             raise ClosedHours(self.may_ask_from(now))
 
     def may_ask_from(self, now: datetime) -> datetime:
-        return datetime.combine(now.date(), OPENS, IST) if self.is_quiet(now) else now
+        _, over = self.quiet_hours(now.date())
+        return datetime.combine(now.date(), over, IST) if self.is_quiet(now) else now
 
     def last_closed(self, now: datetime) -> date:
         """The last trading day of NSE and BSE that is over."""
-        day = now.date() if now.time() >= OPENS else now.date() - DAY
+        _, over = self.quiet_hours(now.date())
+        day = now.date() if now.time() >= over else now.date() - DAY
         while not self.is_trading_day(day):
             day -= DAY
         return day

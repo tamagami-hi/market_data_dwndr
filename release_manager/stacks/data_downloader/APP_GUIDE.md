@@ -75,7 +75,7 @@ In order: lock → release folder → backup tree → disk space → versions �
 
 ## The candle job
 
-`market-data-dwndr-candles` asks Dhan for 1-minute candles every evening and writes StrategySpace's day files. It uses the backend's image and shares nothing else with live capture. It exists only while `.env` has `COMPOSE_PROFILES=candles`.
+`market-data-dwndr-candles` asks Dhan for 1-minute candles every evening and writes StrategySpace's day files. It uses the backend's image. From live capture it gets one thing, to read only: the holidays and special sessions entered on the dashboard, a copy of which the backend keeps in `MARKET_DATA/_calendar`. It exists only while `.env` has `COMPOSE_PROFILES=candles`.
 
 **Start it, or restart it after a change to its values.** Only its own container is touched, so this is safe at any hour:
 
