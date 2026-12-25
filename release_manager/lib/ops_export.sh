@@ -218,9 +218,15 @@ export_assert_non_root() {
     ok "runs as uid $uid"
 }
 
+# export_accept_holidays — today and tomorrow in the market's timezone, as MARKET_HOLIDAYS.
+export_accept_holidays() {
+    printf '%s,%s\n' "$(TZ=Asia/Kolkata date +%F)" "$(TZ=Asia/Kolkata date -d tomorrow +%F)"
+}
+
 # Prove the backend starts and answers /health. It runs with throwaway settings
 # and no network, read-only as on the VPS: no broker is reached and no data is
-# written outside its own tmpfs.
+# written outside its own tmpfs. It is told that the market is shut: on a market
+# day it would call itself dead, rightly, for want of a broker session.
 export_accept_backend() {
     local tag="$1" name="dd-accept-backend-$$" out
     section "RUNTIME ACCEPTANCE · backend"
@@ -231,6 +237,7 @@ export_accept_backend() {
         -e KITE_API_KEY=acceptance -e KITE_API_SECRET=acceptance \
         -e MARKET_DATA_PATH=/accept/market_data -e ARCHIVE_DATA_PATH=/accept/archive \
         -e HTTP_HOST=127.0.0.1 -e HTTP_PORT=9000 -e FRONTEND_URL=http://localhost:3000 \
+        -e MARKET_HOLIDAYS="$(export_accept_holidays)" \
         "$tag" >/dev/null 2>&1 || { err "the backend image would not start at all"; exit 1; }
     if ! export_accept_container "$name" python -c \
         "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000/health', timeout=3)"; then

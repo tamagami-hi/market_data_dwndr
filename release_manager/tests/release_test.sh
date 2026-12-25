@@ -121,6 +121,29 @@ for key in APP_VERSION RELEASE_IMAGE_PATH ROLLBACK_IMAGE_PATH; do
     expect "the template no longer declares $key" 1 grep -q "^$key=" "$RM_DIR/stacks/data_downloader/.env.example"
 done
 
+# ── the start test of an export ─────────────────────────────────────────────
+printf '\nexport start test\n'
+# The backend rightly calls itself dead on a market day without a broker session,
+# which the start test never has. This docker answers /health as that backend does.
+accept_at() {
+    local day="$1"
+    (
+        docker() {
+            case "$1 $*" in
+                "run "*--entrypoint*) echo 10001 ;;
+                "run "*) printf '%s\n' "$@" | sed -n 's/^MARKET_HOLIDAYS=//p' > "$WORK/accept.holidays" ;;
+                "inspect "*) echo running ;;
+                "exec "*) grep -qw -- "$day" "$WORK/accept.holidays" ;;
+            esac
+        }
+        sleep() { :; }
+        export_accept_backend image:test
+    )
+}
+expect "an image is accepted on a market day, at any hour" 0 accept_at "$(TZ=Asia/Kolkata date +%F)"
+expect "  …and over midnight" 0 accept_at "$(TZ=Asia/Kolkata date -d tomorrow +%F)"
+expect "a backend that never answers is still refused" 1 accept_at never
+
 # ── the VPS-native deploy and rollback ──────────────────────────────────────
 printf '\nVPS deploy and rollback\n'
 VPS="$WORK/vps"; STACK_DIR="$VPS/srv/DATA_DOWNLOADER"; BACKUP="$VPS/backup/DATA_DOWNLOADER"
