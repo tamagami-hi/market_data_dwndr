@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import CandlesPage from "@/app/candles/page";
 import NavBar from "@/components/NavBar";
+import { at, HELD, TRADING_DAY } from "@/test/fixtures/candles";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/candles" }));
 vi.mock("@/components/SessionBadge", () => ({ default: () => null }));
@@ -20,6 +21,9 @@ const STATUS = {
     state: "asking",
     why: null,
     until_ms: null,
+    pause: null,
+    token: HELD,
+    hours: TRADING_DAY,
     session: "2026-12-29",
     mcx_day: "2026-12-28",
     writes_from: null,
@@ -97,7 +101,7 @@ test("the week, the latest and the troubles are shown", async () => {
   expect(screen.getByText(/DHAN_CANDLES_FROM is not set/)).toBeInTheDocument();
   expect(screen.getByText("NSE NIFTY, 29 Dec")).toBeInTheDocument();
   expect(screen.getByText(/Lost for good/)).toHaveTextContent("(9)");
-  expect(screen.getByText("4 more")).toBeInTheDocument();
+  expect(screen.getByText("3 more")).toBeInTheDocument();
   expect(screen.getByText(/2 that are not named here/)).toBeInTheDocument();
 });
 
@@ -168,6 +172,40 @@ test("an evening without a plan, a week or trouble has words for it", async () =
   expect(screen.getByText(/Nothing since the job was started/)).toBeInTheDocument();
   expect(screen.getByText(/no loss and no failure/)).toBeInTheDocument();
   expect(screen.getByText(/writes day files from 4 Jan 2027 on/)).toBeInTheDocument();
+});
+
+test("the token and the day's hours are shown, with the present part marked", async () => {
+  render(<CandlesPage />);
+
+  const panel = (await screen.findByRole("heading", { name: "Token and hours" })).closest("section")!;
+  expect(within(panel).getByText("today at 08:31:38")).toBeInTheDocument();
+  expect(within(panel).getByRole("listitem", { current: "time" })).toHaveTextContent("16:00 to 06:00");
+});
+
+test("the pause of the early morning is not called the market's", async () => {
+  answer = async () =>
+    json({
+      ...STATUS,
+      now_ms: at("06:10"),
+      progress: { ...STATUS.progress, state: "quiet", pause: "morning", until_ms: at("08:31:37"), current: null },
+    });
+  render(<CandlesPage />);
+
+  expect(await screen.findByText("Done for the night")).toBeInTheDocument();
+  expect(screen.getByText("done for the night")).toBeInTheDocument();
+  expect(screen.getByText("goes on at 08:31:37")).toBeInTheDocument();
+  expect(screen.queryByText(/market's hours/)).not.toBeInTheDocument();
+});
+
+test("while the token is waited for, nothing is shown as downloading", async () => {
+  const token = { ...HELD, state: "waiting", next_at_ms: at("20:05"), why: "no Dhan token yet today" };
+  answer = async () => json({ ...STATUS, progress: { ...STATUS.progress, token } });
+  render(<CandlesPage />);
+
+  expect(await screen.findByText("Waiting for the Dhan token")).toBeInTheDocument();
+  expect(screen.getAllByText("No Dhan token yet today. Next try at 20:05.")).toHaveLength(2);
+  expect(screen.queryByRole("progressbar", { name: "The current download" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("listitem", { current: "step" })).not.toBeInTheDocument();
 });
 
 test("the menu leads to it, on a phone too", () => {

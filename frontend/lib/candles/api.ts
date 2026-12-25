@@ -49,12 +49,38 @@ export interface CandleTrouble {
   names: string[];
 }
 
+export interface JobToken {
+  /** held: in hand. waiting: none yet. refused: the code was refused. none: not fetched yet. */
+  state: "held" | "waiting" | "refused" | "none";
+  fetched_at_ms: number | null;
+  ends_at_ms: number | null;
+  /** The next planned fetch, or the next try. */
+  next_at_ms: number | null;
+  why: string | null;
+}
+
+/** The job's hours today, as Indian clocks. A day without a market has no pause at all. */
+export interface JobHours {
+  token_at: string;
+  pause_from: string;
+  pause_until: string;
+  ends_at: string;
+  pauses_today: boolean;
+  /** False before a day without a market: then the download goes on over the night's end. */
+  stops_tomorrow: boolean;
+}
+
 export interface CandleProgress {
   version: string;
   written_at_ms: number;
   state: JobState;
   why: string | null;
   until_ms: number | null;
+  /** With state "quiet": the market's pause, or the one from the night's end to the token. */
+  pause: "market" | "morning" | null;
+  /** Null when the running job is a version that does not report it. So are the hours. */
+  token: JobToken | null;
+  hours: JobHours | null;
   session: string | null;
   mcx_day: string | null;
   writes_from: string | null;
@@ -94,6 +120,13 @@ function isCandlesStatus(value: unknown): value is CandlesStatus {
   );
 }
 
+/** An older job reports neither its token nor its hours: missing is said as null. */
+function withNewFields(status: CandlesStatus): CandlesStatus {
+  if (status.progress === null) return status;
+  const { token = null, hours = null, pause = null } = status.progress as Partial<CandleProgress>;
+  return { ...status, progress: { ...status.progress, token, hours, pause } };
+}
+
 export async function getCandlesStatus(signal?: AbortSignal): Promise<CandlesStatus> {
   const response = await fetch(`${getBackendUrl()}/api/candles`, { cache: "no-store", signal });
   if (!response.ok) {
@@ -101,5 +134,5 @@ export async function getCandlesStatus(signal?: AbortSignal): Promise<CandlesSta
   }
   const body: unknown = await response.json();
   if (!isCandlesStatus(body)) throw new ApiError(502, "The candle job's status was malformed.");
-  return body;
+  return withNewFields(body);
 }

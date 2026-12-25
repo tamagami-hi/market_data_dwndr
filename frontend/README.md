@@ -9,10 +9,10 @@ backend's tagged-envelope WebSocket protocol (`app/ws/protocol.py`).
 | Route | Topic(s) | Shows |
 |-------|----------|-------|
 | `/monitor` | `capture-status`, `session` + `/api/capture/history` | Per-underlying WS health, frames written, file size, 1 Hz heartbeat, unmatched, global telemetry, and cumulative per-session live/archive download history. |
-| `/login` | `/api/auth/status` | Read-only retrieval/initialization status; no broker credentials/TOTP input. |
+| `/login` | `/api/auth/status`, `/api/candles` | Read-only retrieval/initialization status; no broker credentials/TOTP input. Below it the Dhan side: its token, the download now, and the day's hours. |
 | `/option-chain` | `market-data` | ATM ± 50 index chains with reconstructed IV & Greeks; spot / ATM / max-pain markers; a full grid every second; index selector. |
 | `/stocks` | `stocks` | F&O board matrix: spot + up to 3 nearest futures with live & daily calendar spreads; index-futures board; symbol filter. |
-| `/candles` | `/api/candles`, asked every 3 s while it downloads | What the nightly Dhan candle job is doing: the current download, the evening step by step, the week, the latest, and what needs a look. |
+| `/candles` | `/api/candles`, asked every 3 s while it downloads | What the daily Dhan candle job is doing: the current download, the day step by step, its token and hours, the week, the latest, and what needs a look. |
 | `/calendar` | `/api/calendar` | Holidays, special sessions, manual token fetch. Changes need the operator token. |
 
 ## Setup
@@ -74,7 +74,7 @@ app/
   option-chain/     option chain
   stocks/           F&O board
   calendar/         holidays and special sessions
-  candles/          the nightly Dhan candle job
+  candles/          the daily Dhan candle job
   login/            downloader initialization
 components/          NavBar, ConnectionDot, OptionChainTable
 lib/

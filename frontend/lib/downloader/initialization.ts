@@ -34,6 +34,8 @@ function updateStage(
   return stages.map((stage, stageIndex) => stageIndex === index ? { ...stage, detail } : stage);
 }
 
+const TOKEN_ACCEPTED = "Kite accepted the token and saved the daily session.";
+
 export function downloaderInitialization(
   status: AuthStatus | null | undefined,
 ): DownloaderInitialization {
@@ -102,7 +104,7 @@ export function downloaderInitialization(
       1,
       brokerDetail,
     );
-    const withToken = updateStage(withBroker, 2, "Kite accepted the token and saved the daily session.");
+    const withToken = updateStage(withBroker, 2, TOKEN_ACCEPTED);
     return {
       progress: 75,
       headline: "Token validated; capture prerequisites pending",
@@ -113,7 +115,11 @@ export function downloaderInitialization(
 
   const running = Boolean(status.capture?.running);
   const brokerState = status.external_token_source_configured ? "complete" : "pending";
-  const stages = baseStages(["complete", brokerState, "complete", "complete"]);
+  const stages = updateStage(
+    baseStages(["complete", brokerState, "complete", "complete"]),
+    2,
+    TOKEN_ACCEPTED,
+  );
   const brokerDetail = status.external_token_source_configured
     ? "HTTPS token source and passcode configured."
     : "Not configured. This validated session came from the retained fallback flow.";

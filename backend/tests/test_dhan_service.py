@@ -286,7 +286,12 @@ def test_the_dashboard_is_told_the_token_and_the_days_hours(tmp_path):
         "pause_until": "16:00",
         "ends_at": "06:00",
         "pauses_today": True,
+        "stops_tomorrow": True,
     }
+    assert desk.service._told_hours()["stops_tomorrow"] is True
+    # The evening before a holiday goes on past six.
+    desk.clock.now = at(date(2026, 12, 24), "20:00")
+    assert desk.service._told_hours()["stops_tomorrow"] is False
 
 
 def test_a_token_that_is_awaited_is_told_with_its_next_try(tmp_path):

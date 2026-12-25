@@ -68,6 +68,10 @@ vi.mock("@/lib/api", async (importOriginal) => {
   };
 });
 
+vi.mock("@/lib/candles/api", () => ({
+  getCandlesStatus: vi.fn().mockResolvedValue({ now_ms: 0, is_alive: false, progress: null, error: null }),
+}));
+
 import DownloaderPage from "@/app/login/page";
 import MonitorLayout from "@/app/monitor/layout";
 import MonitorPage from "@/app/monitor/page";

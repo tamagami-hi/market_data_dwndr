@@ -2,17 +2,9 @@ import { Bar } from "@/components/candles/Bar";
 import { Metric } from "@/components/ui/Metric";
 import { Panel } from "@/components/ui/Panel";
 import type { CandlesStatus } from "@/lib/candles/api";
-import {
-  clockAt,
-  eveningSums,
-  headline,
-  isSameDay,
-  percent,
-  roughly,
-  shortDay,
-  sumAtWork,
-  timeLeft,
-} from "@/lib/candles/view";
+import { dayFilesFact, timeLeftFact } from "@/lib/candles/facts";
+import { headline, isDownloading } from "@/lib/candles/view";
+import { clockAt, isSameDay } from "@/lib/candles/words";
 import { formatIndianNumber, formatIstClock } from "@/lib/numberFormat";
 
 const TITLE_CLASS = {
@@ -29,15 +21,14 @@ function whole(value: number): string {
 export function NowPanel({ status }: { status: CandlesStatus }) {
   const { progress, now_ms: nowMs } = status;
   const now = headline(status);
-  const isAsking = status.is_alive && progress?.state === "asking";
-  const current = isAsking ? progress.current : null;
+  const current = isDownloading(status) ? (progress?.current ?? null) : null;
   return (
     <Panel
       title="Now"
       subtitle={progress ? `reported at ${formatIstClock(progress.written_at_ms)}` : undefined}
       className="panel-compact"
     >
-      <div className="space-y-3 p-3 sm:p-4">
+      <div className="space-y-3 p-3">
         <div aria-live="polite">
           {now.detail && current && <p className="label text-accent">{now.detail}</p>}
           <p className={`text-xl font-semibold tracking-tight sm:text-2xl ${TITLE_CLASS[now.severity]}`}>
@@ -68,32 +59,11 @@ function Facts({ status }: { status: CandlesStatus }) {
   const progress = status.progress;
   if (progress === null) return null;
   const { requests } = progress;
-  const { needed } = eveningSums(progress.steps);
-  const atWork = sumAtWork(progress);
-  const isAsking = status.is_alive && progress.state === "asking";
-  const left = isAsking ? timeLeft(atWork.sum, requests.per_second) : null;
   const isSlowed = requests.per_second > 0 && requests.per_second < requests.fastest;
   return (
     <div className="grid grid-cols-2 gap-2 border-t border-border p-3 lg:grid-cols-4">
-      <Metric
-        compact
-        label={progress.session ? `For the files of ${shortDay(progress.session)}` : "For the day files"}
-        value={needed.of > 0 ? `${formatIndianNumber(percent(needed.done, needed.of), 1)}%` : "--"}
-        detail={needed.of > 0 ? `${whole(needed.done)} of ${whole(needed.of)} instruments` : "nothing asked yet"}
-        severity={needed.of > 0 && needed.done >= needed.of ? "success" : "neutral"}
-      />
-      <Metric
-        compact
-        label="Time left"
-        value={left === null ? "--" : roughly(left)}
-        detail={
-          left === null
-            ? "shown while it downloads"
-            : atWork.isNeeded
-              ? "for the day files, at this speed"
-              : "for the other expiries, at this speed"
-        }
-      />
+      <Metric compact {...dayFilesFact(progress)} />
+      <Metric compact {...timeLeftFact(status)} />
       <Metric
         compact
         label={isSameDay(progress.written_at_ms, status.now_ms) ? "Requests today" : "Requests the day before"}

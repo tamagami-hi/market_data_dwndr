@@ -164,6 +164,7 @@ class Service:
             "pause_until": f"{last:%H:%M}",
             "ends_at": f"{NIGHT_ENDS:%H:%M}",
             "pauses_today": self._sessions.is_trading_day(today),
+            "stops_tomorrow": self._sessions.is_trading_day(today + DAY),
         }
 
     def _last_token_day(self) -> date:

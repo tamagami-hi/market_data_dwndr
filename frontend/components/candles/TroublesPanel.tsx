@@ -3,7 +3,7 @@ import type { CandleTrouble } from "@/lib/candles/api";
 import { troubleName } from "@/lib/candles/view";
 import { formatIndianNumber } from "@/lib/numberFormat";
 
-const SHOWN_AT_ONCE = 5;
+const SHOWN_AT_ONCE = 6;
 const TONE_CLASS = {
   neutral: "text-primary",
   success: "text-success",
@@ -57,9 +57,9 @@ function TroubleRow({ trouble }: { trouble: CandleTrouble }) {
 
 function Names({ names }: { names: string[] }) {
   return (
-    <ul className="mt-1 space-y-1 text-xs leading-relaxed text-secondary">
+    <ul className="mt-1 grid gap-x-6 gap-y-1 text-xs leading-relaxed text-secondary lg:grid-cols-2">
       {names.map((name, place) => (
-        <li key={`${place}-${name}`} className="break-words">
+        <li key={`${place}-${name}`} className="min-w-0 break-words">
           {name}
         </li>
       ))}

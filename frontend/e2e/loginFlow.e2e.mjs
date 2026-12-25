@@ -4,6 +4,8 @@ import test, { after, before } from "node:test";
 
 import puppeteer from "puppeteer";
 
+import { candlesAnswer } from "./candlesAnswer.mjs";
+
 const FRONTEND_PORT = requirePort("E2E_FRONTEND_PORT");
 const FRONTEND_URL = `http://127.0.0.1:${FRONTEND_PORT}`;
 const BACKEND_ORIGIN = requireOrigin("NEXT_PUBLIC_BACKEND_URL");
@@ -46,7 +48,11 @@ test("shows validated automatic initialization and running capture", async () =>
   await waitForText(page, "Token fetch and validation", seenRequests);
   await waitForText(page, "100%", seenRequests);
 
+  await waitForText(page, "Historical candles from Dhan", seenRequests);
+  await waitForText(page, "tomorrow, next fetch at 08:31:37", seenRequests);
+
   assert.ok(seenRequests.includes("GET /api/auth/status"));
+  assert.ok(seenRequests.includes("GET /api/candles"));
   await page.close();
 });
 
@@ -174,6 +180,10 @@ async function mockBackend(page) {
           error: null,
         },
       });
+      return;
+    }
+    if (url.pathname === "/api/candles") {
+      respondJson(request, candlesAnswer());
       return;
     }
     request.abort();

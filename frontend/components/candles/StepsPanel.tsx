@@ -1,7 +1,8 @@
 import { Bar } from "@/components/candles/Bar";
 import { Panel } from "@/components/ui/Panel";
 import type { CandleProgress, CandleStep } from "@/lib/candles/api";
-import { percent, REST_STEP, shortDay, stepName } from "@/lib/candles/view";
+import { percent, REST_STEP, stepName } from "@/lib/candles/view";
+import { shortDay } from "@/lib/candles/words";
 import { formatIndianNumber } from "@/lib/numberFormat";
 
 export function StepsPanel({ progress, isRunning }: { progress: CandleProgress; isRunning: boolean }) {
@@ -10,9 +11,9 @@ export function StepsPanel({ progress, isRunning }: { progress: CandleProgress; 
   return (
     <Panel title="Step by step" subtitle={session} className="panel-compact">
       {progress.steps.length === 0 ? (
-        <p className="p-3 text-xs text-muted">The plan is made when the next download begins.</p>
+        <p className="grid flex-1 place-items-center p-3 text-xs text-muted">The plan is made when the next download begins.</p>
       ) : (
-        <ol className="divide-y divide-border">
+        <ol className="flex flex-1 flex-col divide-y divide-border">
           {progress.steps.map((step) => (
             <StepRow key={step.step} step={step} isActive={step.step === active} />
           ))}
@@ -30,7 +31,7 @@ function StepRow({ step, isActive }: { step: CandleStep; isActive: boolean }) {
   return (
     <li
       aria-current={isActive ? "step" : undefined}
-      className={`grid gap-1.5 px-3 py-2 ${isActive ? "bg-surface-2" : ""}`}
+      className={`grid flex-1 content-center gap-1.5 px-3 py-2 ${isActive ? "bg-surface-2" : ""}`}
     >
       <div className="flex items-baseline justify-between gap-3">
         <span

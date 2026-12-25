@@ -26,12 +26,13 @@ tied to execution, strategies, and risk is dropped.
   global panels, and continuously refreshed capture history across live + archive storage.
 - **`/login` — Downloader initialization.** Read-only token retrieval/validation
   and automatic capture-readiness progress; no broker credentials or TOTP input (the
-  risk-free rate is fetched daily).
+  risk-free rate is fetched daily). A panel of its own shows the Dhan token (when it came,
+  until when it holds, when the next is due), what the candle job does now, and its hours.
 - `/option-chain` — live option-chain table + status panel (reused).
 - `/stocks` — live stock board and index-futures board (spot + 3 futures, live spread
   computed on read).
 - `/candles` — the nightly Dhan candle job: what it downloads now, the evening step by step,
-  the week, and what needs a look. It asks `/api/candles` every 3 seconds while the job works.
+  the token and the day's hours, the week, and what needs a look. It asks `/api/candles` every 3 seconds while the job works.
 - `/calendar` — holidays, special sessions and a manual token fetch.
 
 ## Capture Monitor (interactive data-saving dashboard)

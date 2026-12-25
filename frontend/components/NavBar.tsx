@@ -46,7 +46,7 @@ export default function NavBar() {
                   key={link.href}
                   href={link.href}
                   aria-current={active ? "page" : undefined}
-                  className={`control inline-flex min-h-10 items-center whitespace-nowrap px-3 text-sm ${
+                  className={`control inline-flex min-h-10 items-center whitespace-nowrap px-2.5 text-sm xl:px-3 ${
                     active
                       ? "border-border bg-surface-2 text-accent"
                       : "text-secondary hover:bg-surface-1 hover:text-primary"

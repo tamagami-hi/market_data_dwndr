@@ -31,6 +31,8 @@ describe("downloader initialization", () => {
     const state = downloaderInitialization(status);
     expect(state).toMatchObject({ progress: 100, headline: "Downloader is running", tone: "success" });
     expect(state.stages.every((stage) => stage.state === "complete")).toBe(true);
+    // What is complete does not say that it waits.
+    expect(state.stages.map((stage) => stage.detail).join(" ")).not.toMatch(/waiting/i);
     expect(status).toEqual(before);
   });
 

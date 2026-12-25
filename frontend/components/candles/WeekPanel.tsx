@@ -1,7 +1,8 @@
 import { Bar } from "@/components/candles/Bar";
 import { Panel } from "@/components/ui/Panel";
 import type { CandleProgress } from "@/lib/candles/api";
-import { missingLines, percent, shortDay } from "@/lib/candles/view";
+import { missingLines, percent } from "@/lib/candles/view";
+import { shortDay } from "@/lib/candles/words";
 import { formatIndianNumber } from "@/lib/numberFormat";
 
 export function WeekPanel({ progress }: { progress: CandleProgress }) {
@@ -11,7 +12,7 @@ export function WeekPanel({ progress }: { progress: CandleProgress }) {
       {week === null ? (
         <p className="p-3 text-xs text-muted">The week is counted once the list of the day is read.</p>
       ) : (
-        <div className="space-y-3 p-3">
+        <div className="flex flex-1 flex-col justify-between gap-3 p-3">
           <div>
             <div className="mb-1.5 flex items-baseline justify-between gap-3">
               <span className="font-mono text-lg font-semibold text-primary">

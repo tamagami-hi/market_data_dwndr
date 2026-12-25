@@ -1,8 +1,10 @@
 import { Panel } from "@/components/ui/Panel";
 import type { CandleProgress } from "@/lib/candles/api";
-import { clockAt, stepName, workTitle } from "@/lib/candles/view";
+import { stepName, workTitle } from "@/lib/candles/view";
+import { clockAt } from "@/lib/candles/words";
 import { formatIndianNumber } from "@/lib/numberFormat";
 
+/** Fills the rows of one, two and three columns alike. */
 const MOST_SHOWN = 12;
 
 export function RecentPanel({ progress, nowMs }: { progress: CandleProgress; nowMs: number }) {
@@ -12,19 +14,19 @@ export function RecentPanel({ progress, nowMs }: { progress: CandleProgress; now
       {shown.length === 0 ? (
         <p className="p-3 text-xs text-muted">Nothing since the job was started.</p>
       ) : (
-        <ul className="divide-y divide-border">
+        <ul className="grid grid-cols-1 gap-2 p-3 md:grid-cols-2 lg:grid-cols-3">
           {shown.map((work) => (
             <li
               key={`${work.at_ms}-${work.step}-${work.title}`}
-              className="flex items-baseline justify-between gap-3 px-3 py-2"
+              className="min-w-0 rounded-lg border border-border px-2 py-1.5"
             >
-              <span className="min-w-0">
-                <span className="block truncate text-sm text-primary">{workTitle(work.title)}</span>
-                <span className="block text-xs text-muted">{stepName(work.step)}</span>
+              <span className="flex items-baseline justify-between gap-3">
+                <span className="truncate text-sm text-primary">{workTitle(work.title)}</span>
+                <span className="shrink-0 font-mono text-xs text-secondary">{clockAt(work.at_ms, nowMs)}</span>
               </span>
-              <span className="shrink-0 text-right text-xs text-secondary">
-                <span className="block font-mono">{clockAt(work.at_ms, nowMs)}</span>
-                <span className="block text-muted">
+              <span className="flex items-baseline justify-between gap-3 text-xs text-muted">
+                <span className="truncate">{stepName(work.step)}</span>
+                <span className="shrink-0">
                   {formatIndianNumber(work.with_candles, 0)} of {formatIndianNumber(work.done, 0)} with candles
                 </span>
               </span>

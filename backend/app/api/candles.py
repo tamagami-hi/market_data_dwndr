@@ -94,13 +94,15 @@ class Token(_Read):
 
 
 class Hours(_Read):
-    """The job's hours today. Without a market there is no pause."""
+    """The job's hours today. Without a market there is no pause, and the evening before such
+    a day goes on over the night's end."""
 
     token_at: Text
     pause_from: Text
     pause_until: Text
     ends_at: Text
     pauses_today: bool
+    stops_tomorrow: bool = True
 
 
 class Progress(_Read):

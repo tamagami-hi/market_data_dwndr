@@ -1,61 +1,25 @@
 import { expect, test } from "vitest";
 
-import type { CandleProgress, CandlesStatus, CandleStep } from "@/lib/candles/api";
 import {
-  clockAt,
   eveningSums,
   headline,
+  isDownloading,
   missingLines,
   percent,
-  isSameDay,
   roughly,
-  shortDay,
   stepName,
   sumAtWork,
   timeLeft,
   troubleName,
   workTitle,
 } from "@/lib/candles/view";
-
-const NOW = Date.UTC(2026, 11, 29, 14, 30); // 20:00 in India
-
-function status(given: Partial<CandleProgress> | null, isAlive = true, error: string | null = null): CandlesStatus {
-  const progress: CandleProgress | null = given && {
-    version: "0.5.0",
-    written_at_ms: NOW - 3_000,
-    state: "asking",
-    why: null,
-    until_ms: null,
-    session: "2026-12-29",
-    mcx_day: "2026-12-28",
-    writes_from: null,
-    current: null,
-    steps: [],
-    recent: [],
-    requests: { today: 0, most: 80_000, per_second: 2.5, fastest: 2.5, refusals: 0 },
-    week: null,
-    troubles: [],
-    ...given,
-  };
-  return { now_ms: NOW, is_alive: isAlive, progress, error };
-}
-
-function step(name: string, done: number, of: number): CandleStep {
-  return { step: name, done, of, with_candles: 0 };
-}
+import { at, candlesStatus as status, EVENING as NOW, step } from "@/test/fixtures/candles";
 
 test("titles name the day a person would say", () => {
   expect(workTitle("NSE NIFTY 2026-12-29")).toBe("NSE NIFTY, 29 Dec");
   expect(workTitle("indices")).toBe("Indices");
-  expect(shortDay("2027-01-04", true)).toBe("4 Jan 2027");
-  expect(shortDay("soon")).toBe("soon");
   expect(stepName("MCX")).toBe("MCX");
   expect(stepName("something new")).toBe("something new");
-});
-
-test("times are Indian, with the day when it is another one", () => {
-  expect(clockAt(NOW, NOW)).toBe("20:00");
-  expect(clockAt(NOW + 13 * 3_600_000, NOW)).toMatch(/^Wed,? 30 Dec 09:00$/);
 });
 
 test("a step is never 100% while something is left", () => {
@@ -82,13 +46,14 @@ test("the time left follows the present speed", () => {
 
 test.each([
   [status(null), "no report", "neutral", /has not reported yet/],
-  [status(null, false, "The file is no use."), "no report", "danger", /has not reported yet/],
-  [status({ state: "stopped" }, false), "stopped", "danger", /is stopped/],
-  [status({}, false), "no sign of life", "danger", /no sign of life/],
+  [status(null, { isAlive: false, error: "The file is no use." }), "no report", "danger", /has not reported yet/],
+  [status({ state: "stopped" }, { isAlive: false }), "stopped", "danger", /is stopped/],
+  [status({}, { isAlive: false }), "no sign of life", "danger", /no sign of life/],
   [status({ state: "writing" }), "writing files", "success", /Writing the day files/],
-  [status({ state: "quiet", until_ms: NOW }), "market hours", "neutral", /market's hours/],
+  [status({ state: "quiet", pause: "market", until_ms: NOW }), "paused until 16:00", "neutral", /market's hours/],
+  [status({ state: "quiet", pause: "morning", until_ms: NOW }), "done for the night", "neutral", /Done for the night/],
   [status({ state: "no_account" }), "no account", "danger", /No Dhan account/],
-  [status({ state: "waiting", until_ms: NOW }), "up to date", "success", /Everything that is due/],
+  [status({ state: "waiting", until_ms: NOW }), "everything downloaded", "success", /Everything that is due/],
   [status({ state: "waiting", why: "the disk is full", until_ms: NOW }), "waiting", "warning", /^Waiting$/],
   [status({}), "downloading", "success", /Preparing/],
 ])("the first line says what the job does (%#)", (given, label, severity, title) => {
@@ -107,7 +72,7 @@ test("a run that left something is not called complete", () => {
   const noted = headline(status({ state: "waiting", until_ms, troubles: [{ kind: "notes", count: 1, names: ["x"] }] }));
   expect(short.label).toBe("run over");
   expect(failed.severity).toBe("warning");
-  expect(noted.label).toBe("up to date");
+  expect(noted.label).toBe("everything downloaded");
 });
 
 test("one failed instrument does not make hours of other expiries look like a minute", () => {
@@ -117,15 +82,59 @@ test("one failed instrument does not make hours of other expiries look like a mi
   expect(sumAtWork(status({ steps }).progress!).isNeeded).toBe(true);
 });
 
-test("days are counted in India", () => {
-  expect(isSameDay(NOW, NOW + 3 * 3_600_000)).toBe(true);
-  expect(isSameDay(NOW, NOW + 5 * 3_600_000)).toBe(false);
-});
-
 test("a wait names its reason and its end", () => {
   const now = headline(status({ state: "waiting", why: "Dhan warned", until_ms: NOW + 3_600_000 }));
   expect(now.detail).toBe("Dhan warned. It goes on at 21:00.");
-  expect(headline(status(null, false, "Broken file.")).detail).toBe("Broken file.");
+  expect(headline(status(null, { isAlive: false, error: "Broken file." })).detail).toBe("Broken file.");
+});
+
+test("a pause ends when the hours say so, whatever wakes the job before", () => {
+  const until_ms = at("09:05:12"); // the next try for a token, inside the pause
+  const paused = headline(status({ state: "quiet", pause: "market", until_ms }, { nowMs: at("09:01") }));
+  expect(paused).toMatchObject({ label: "paused until 16:00", detail: "It goes on at 16:00." });
+
+  const morning = headline(status({ state: "quiet", pause: "morning", until_ms }, { nowMs: at("06:10") }));
+  expect(morning.detail).toBe("The night's download ended at 06:00. It goes on at 08:31:37, with the morning's token.");
+});
+
+test("a pause of a job that does not report its hours goes by its waking time", () => {
+  const older = { state: "quiet", pause: null, hours: null, token: null } as const;
+  expect(headline(status({ ...older, until_ms: at("16:00") }, { nowMs: at("10:00") }))).toMatchObject({
+    label: "paused until 16:00",
+    title: "Paused for the market's hours",
+  });
+  expect(headline(status(older))).toMatchObject({ label: "paused", detail: "" });
+});
+
+test("when everything is downloaded it says when it looks again", () => {
+  expect(headline(status({ state: "waiting", until_ms: at("23:56") })).detail).toBe(
+    "Nothing is left to ask for now. It looks again at 23:56.",
+  );
+});
+
+test("without a token it waits for one, and does not claim to download", () => {
+  const token = {
+    state: "waiting",
+    fetched_at_ms: null,
+    ends_at_ms: null,
+    next_at_ms: at("08:36:40"),
+    why: "no Dhan token yet today",
+  } as const;
+  const nowMs = at("08:32");
+  for (const given of [{ state: "asking" }, { state: "waiting", why: token.why }] as const) {
+    const waiting = status({ ...given, token }, { nowMs });
+    expect(isDownloading(waiting)).toBe(false);
+    expect(headline(waiting)).toMatchObject({
+      label: "waiting for a token",
+      severity: "warning",
+      title: "Waiting for the Dhan token",
+      detail: "No Dhan token yet today. Next try at 08:36:40.",
+    });
+  }
+  const refused = status({ token: { ...token, state: "refused", next_at_ms: null } }, { nowMs });
+  expect(headline(refused)).toMatchObject({ label: "token refused", severity: "danger" });
+  expect(isDownloading(status({}))).toBe(true);
+  expect(isDownloading(status({}, { isAlive: false }))).toBe(false);
 });
 
 test("what is missing comes largest first", () => {

@@ -32,10 +32,10 @@ const DESTINATIONS = [
   {
     href: "/candles",
     title: "Dhan Candles",
-    body: "The nightly 1-minute download: what runs now, how far it is, and what is missing.",
+    body: "The daily 1-minute download: what runs now, how far it is, and what is missing.",
     className: "lg:col-span-3",
     primary: false,
-    meta: "Nightly download",
+    meta: "Daily download",
   },
   {
     href: "/login",
