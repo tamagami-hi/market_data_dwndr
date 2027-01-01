@@ -8,6 +8,8 @@ TickVault records one-second snapshots of Indian options and futures markets for
 
 **The strike list travels with every one-second index frame**, so a replay knows which contract each price belongs to even after the strike window moves. [See why that matters](#why-the-strike-list-travels-with-each-snapshot).
 
+Each evening a job of its own adds [one-minute candles of the whole market](#one-minute-candles-of-the-whole-market) from Dhan's data API: indices, NSE stocks, and the futures and options of NSE, BSE and MCX.
+
 [Run the codec tests](#try-the-codec-offline) · [Read the binary specification](docs/20-data-and-storage/bin-structure-spec.md) · [Set up the backend](backend/README.md)
 
 ## Technology stack
@@ -19,7 +21,7 @@ TickVault records one-second snapshots of Indian options and futures markets for
 | [Dashboard service](backend/app/ws/) | FastAPI, WebSockets | Send option chains, stock data and capture health to the browser |
 | [Dashboard](frontend/app/) | TypeScript, Next.js, React, Tailwind CSS | Inspect the live market and spot gaps in capture |
 | [Market data bus](market_data_bus/) | Python, ZeroMQ | Distribute updates to independent consumers without blocking capture |
-| [Candle job](backend/app/candles_dhan/) | Python, SQLite, Dhan data API | Write 1-minute day files for backtests each evening, in a container of its own |
+| [Candle job](backend/app/candles_dhan/) | Python, SQLite, Dhan data API | Ask for the whole market's one-minute candles each evening and write them as day files for backtests, in a container of its own |
 | [Deployment](compose.yaml) | Docker Compose, shell scripts | Package and run the services |
 
 ## Why the strike list travels with each snapshot
@@ -83,6 +85,50 @@ A file starts with a header frame followed by data frames. Each frame has a four
 
 The [compressor](backend/app/bin_codec/compress.py) streams the daily file through Zstandard, then compares the decompressed output with the raw file byte for byte. It publishes the verified archive before any requested removal of the source. A failed verification leaves the raw file available for retry.
 
+## One-minute candles of the whole market
+
+The live recorder keeps every second, but only of the strikes near the money, the index futures and the F&O stocks. The [candle job](backend/app/candles_dhan/) keeps the rest of the market by the minute. After the close it asks [Dhan's data API](https://docs.dhanhq.co/api/v2/historical-data/) for the day's open, high, low, close, volume and open interest of each instrument, one request at a time. On 25 December 2026 Dhan's public list held 157,760 of them.
+
+**Dhan serves a contract only while it lives.** A candle that is not fetched before the expiry is gone, so the job [asks first for what would be lost first](backend/app/candles_dhan/order.py):
+
+| Order | What is asked | When |
+| ---: | --- | --- |
+| 1 | 166 indices, India VIX, NIFTY and SENSEX first | Every trading evening |
+| 2 | Everything that expires today | The same evening, before anything else can wait |
+| 3 | The nearest expiry of every NSE underlying and of BSE's indices, every strike | Every trading evening |
+| 4 | Futures of NSE and BSE, then NSE's cash stocks | Every trading evening |
+| 5 | Every other expiry of NIFTY and SENSEX | Every trading evening |
+| 6 | MCX: what expires today, futures and the nearest options | After 23:56, when MCX has closed |
+| 7 | All other expiries | About once a week, and each evening in a contract's last seven days |
+
+Currency and NSE's commodity options are not asked for. An index the [name table](backend/app/candles_dhan/data/indices.csv) lacks is named in the report and never guessed.
+
+**It stays out of the recorder's way.** On a trading day no request leaves between 09:00 and 16:00, and the rule sits at the request itself, so a retry or a run started by hand meets the same closed door. The job has its own container with one core at the lowest priority and 1.5 GB of memory, and it cannot reach the live data or the broker's session.
+
+**It keeps to Dhan's limits:** 2.5 requests a second and a number a day that the operator sets on the dashboard, 100,000 at first. When Dhan refuses for pace the job slows down, and an hour without a refusal brings the full pace back.
+
+### What it writes
+
+One Zstandard file per day, in the [layout StrategySpace reads](docs/40-historical/dhan-candles-plan.md#3-the-files):
+
+| Folder | One file holds |
+| --- | --- |
+| `INDEX` | One index |
+| `CHAIN` | The nearest expiry of one underlying, up to 50 traded strikes on each side of the money, with its spot and India VIX |
+| `EXPIRY` | One later expiry of NIFTY or SENSEX |
+| `FUTURES` | The futures of one underlying |
+| `EQUITY` | Every NSE stock |
+| `FNO` | Every strike, expiry and future of one underlying, on NSE, BSE and MCX |
+
+These files are the only copy, so the job is careful with them:
+
+- **Whole or not at all.** Every file but `FNO` waits until each of its contracts has answered. One that fails on three evenings no longer holds the file up; the report names it instead. `FNO` grows as more is answered, and a merge never drops a minute it already holds.
+- **Read back before anything is removed.** An answer from Dhan is deleted only when [each of its candles has been found in a file](backend/app/candles_dhan/filing.py).
+- **One source a day.** A file another source wrote is never replaced. The one thing added to it is a future it lacks, and its header then names both sources.
+- **Unknown stays unknown.** Dhan gives no implied volatility or Greeks here, so those fields are marked as missing. A price that is not a whole number of paise is left out and counted, never rounded.
+
+The job writes day files only from the date set in `DHAN_CANDLES_FROM`; until then it collects answers and keeps them. Its page on the dashboard shows the evening step by step, how complete the week is, and what was lost or failed. The [plan](docs/40-historical/dhan-candles-plan.md) explains each choice, and the [tests](backend/tests/test_dhan_order.py) run against a made-up market without an account.
+
 ## Live dashboard
 
 The dashboard and archive serve different purposes. The archive preserves the feed’s integer values. The [broadcaster](backend/app/capture/broadcaster.py) converts paise to rupees and reconstructs implied volatility and Greeks for display.
@@ -93,6 +139,7 @@ The dashboard and archive serve different purposes. The archive preserves the fe
 | [Option chain](frontend/app/option-chain/page.tsx) | Calls and puts around the at-the-money strike, implied volatility and Greeks |
 | [Stocks](frontend/app/stocks/page.tsx) | Spot prices, futures and calendar spreads |
 | [Dhan Candles](frontend/app/candles/page.tsx) | What the nightly candle download is doing, how far it is, and what is missing |
+| [Downloader](frontend/app/login/page.tsx) | Token automation, readiness to capture, and the candle job's requests a day |
 | [Calendar](frontend/app/calendar/page.tsx) | Market holidays and special trading sessions |
 
 One important distinction when reading the chain is the baseline for open interest. The broadcaster calculates the change since the **previous broadcast**. A comparison with the previous trading day requires a different baseline.
@@ -106,7 +153,7 @@ The [reader](backend/app/bin_codec/reader.py) scans the frames once to build a t
 | `.bin` | Memory-maps the raw file | Convenient for repeated random reads, with a larger file on disk |
 | `.bin.zst` | Decompresses the full stream before indexing | Smaller archives, with an upfront decompression and memory cost |
 
-[StrategySpace](https://github.com/tamagami-hi/strategy_xspace) uses these snapshots for historical simulation. TickVault handles market data capture and storage. It does not place orders.
+[StrategySpace](https://github.com/tamagami-hi/strategy_xspace) uses these snapshots and the one-minute candles for historical simulation. TickVault handles market data capture and storage. It does not place orders.
 
 ## Try the codec offline
 
