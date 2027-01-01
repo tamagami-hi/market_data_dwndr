@@ -793,6 +793,14 @@
     {
       "commit": "7b9f7aa",
       "note": "the release commit of v0.7.1"
+    },
+    {
+      "commit": "e9c22d3",
+      "note": "release commit of v0.7.2: the version number only"
+    },
+    {
+      "commit": "5cc8cb6",
+      "note": "docs: the README tells what the nightly Dhan candle job asks, writes and keeps safe"
     }
   ]
 }

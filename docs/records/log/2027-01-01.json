@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "events": [
+    {
+      "at": "2027-01-01T07:25:32.753Z",
+      "session": "commits",
+      "track": "main",
+      "agent": "tally",
+      "verb": "task_other",
+      "target": "5cc8cb6, other"
+    },
+    {
+      "at": "2027-01-01T08:23:49.497Z",
+      "session": "09f47929-0304-465a-accc-4aba88e28316",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "session_open"
+    }
+  ]
+}

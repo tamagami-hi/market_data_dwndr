@@ -355,10 +355,10 @@
       "group": "40-historical",
       "text": "After a refusal for too many requests the candle job asks more slowly, and goes back to 2.5 requests a second by itself after one hour without a refusal; if Dhan refuses again it slows down again. (The builder's detail, not the operator's words: from the fifth refusal of a day it stays slower until midnight, as before, for then the limit is really lower.)",
       "since": "2026-12-25",
-      "status": "decided, built on the track, not released",
-      "state": "decided, not built",
+      "status": "Built: C1:26, released and deployed in v0.7.2 on 26 December 2026",
+      "state": "built",
       "by": "operator",
-      "on": "2026-12-25T20:19:07.898Z",
+      "on": "2026-12-25T22:35:36.286Z",
       "said": "\"the request is slowed down to 1.7, just asking that whether it will go up automatically or not.\" and, asked whether to build that after one hour without a refusal the job goes back to 2.5 a second by itself: \"Yes, build it\"",
       "via": {
         "session": "44083cfe-2850-4191-a2e5-68996ca46ece",
@@ -367,7 +367,13 @@
       },
       "paths": [
         "backend/app/candles_dhan/pace.py"
-      ]
+      ],
+      "statusVia": {
+        "session": "48966458-2ab6-45bc-9144-991b9bdf38c8",
+        "track": "main",
+        "agent": "claude-opus-5-6",
+        "at": "2026-12-25T22:35:36.286Z"
+      }
     }
   ],
   "replaced": [

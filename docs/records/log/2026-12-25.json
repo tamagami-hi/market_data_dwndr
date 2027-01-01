@@ -1637,6 +1637,63 @@
       "track": "main",
       "agent": "claude-opus-5-6",
       "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T22:35:23.657Z",
+      "session": "48966458-2ab6-45bc-9144-991b9bdf38c8",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "session_open"
+    },
+    {
+      "at": "2026-12-25T22:35:35.005Z",
+      "session": "48966458-2ab6-45bc-9144-991b9bdf38c8",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "release_mark"
+    },
+    {
+      "at": "2026-12-25T22:35:35.634Z",
+      "session": "48966458-2ab6-45bc-9144-991b9bdf38c8",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "task_other"
+    },
+    {
+      "at": "2026-12-25T22:35:36.330Z",
+      "session": "48966458-2ab6-45bc-9144-991b9bdf38c8",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "decision_status",
+      "target": "40-historical / DEC-14: built"
+    },
+    {
+      "at": "2026-12-25T22:35:45.221Z",
+      "session": "48966458-2ab6-45bc-9144-991b9bdf38c8",
+      "track": "main",
+      "agent": "claude-opus-5-6",
+      "verb": "session_close"
+    },
+    {
+      "at": "2026-12-25T22:35:47.011Z",
+      "session": "f0cf6b32-3150-421f-9748-33a6b9ea7e7c",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "session_open"
+    },
+    {
+      "at": "2026-12-25T22:36:08.379Z",
+      "session": "f0cf6b32-3150-421f-9748-33a6b9ea7e7c",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "handoff_write"
+    },
+    {
+      "at": "2026-12-25T22:36:11.035Z",
+      "session": "f0cf6b32-3150-421f-9748-33a6b9ea7e7c",
+      "track": "dhan-candles",
+      "agent": "claude-opus-5-6",
+      "verb": "session_close"
     }
   ]
 }

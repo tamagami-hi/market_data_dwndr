@@ -88,6 +88,17 @@
         "agent": "claude-opus-5-6"
       },
       "notes": "On days without a market the candle job rests from 07:30 until the token at 08:31:37, while the operator logs in. Live on beonedge since 25 December 2026, 23:09."
+    },
+    {
+      "version": "0.7.2",
+      "commit": "e9c22d3",
+      "at": "2026-12-25T22:35:34.914Z",
+      "by": {
+        "session": "48966458-2ab6-45bc-9144-991b9bdf38c8",
+        "track": "main",
+        "agent": "claude-opus-5-6"
+      },
+      "notes": "After one hour without a refusal the candle job goes back to 2.5 requests a second by itself; from the fifth refusal of a day it stays slower until midnight (C1:26, DEC-14). Deployed to beonedge on 26 December 2026 at 04:03 IST, before the test over 1,00,000 requests, on the operator's word."
     }
   ]
 }
